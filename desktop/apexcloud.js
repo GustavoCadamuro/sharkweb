@@ -1,0 +1,100 @@
+/* Apex na nuvem (GitHub Actions). Roda a cada hora, mesmo com o computador desligado.
+   Le config.json e events.json (escritos pelo app), escreve memory.json. */
+const fs = require('fs'), path = require('path'), cp = require('child_process');
+const APX = require('./apex.js'), IO = require('./apexio.js');
+const E = process.env, ROOT = E.APEX_DIR || path.join(process.cwd(), 'apex');
+const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')) } catch { return d } };
+const wr = (f, o) => { fs.mkdirSync(ROOT, { recursive: true }); fs.writeFileSync(path.join(ROOT, f), JSON.stringify(o, null, 1)) };
+const TGU = E.SL_TG_URL || 'https://api.telegram.org';
+
+/* ---------- Telegram ---------- */
+async function tg(method, body) {
+  if (!E.TG_TOKEN) return null;
+  try { const r = await fetch(TGU + '/bot' + E.TG_TOKEN + '/' + method, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }); return await r.json().catch(() => null) } catch (e) { return null }
+}
+const tgSend = (text, ask) => E.TG_CHAT ? tg('sendMessage', Object.assign({ chat_id: E.TG_CHAT, text: String(text).slice(0, 3900) }, ask ? { reply_markup: { inline_keyboard: [[{ text: '✅ Autorizar', callback_data: 'ok:' + ask }, { text: '❌ Negar', callback_data: 'no:' + ask }]] } } : {})) : null;
+
+/* ---------- Claude (so quando precisa) ---------- */
+function claude(prompt, system, ms) {
+  if (!E.CLAUDE_CODE_OAUTH_TOKEN) return null;
+  try {
+    const bin = E.APEX_CLAUDE || 'claude';
+    if (!E.APEX_CLAUDE) { const w = cp.spawnSync(bin, ['--version'], { encoding: 'utf8' }); if (w.error || w.status) cp.spawnSync('npm', ['install', '-g', '@anthropic-ai/claude-code'], { stdio: 'ignore', timeout: 240000 }) }
+    const r = cp.spawnSync(bin, ['-p', '--output-format', 'text', '--max-turns', '2', '--append-system-prompt', system || ''], { input: prompt, encoding: 'utf8', timeout: ms || 150000, env: Object.assign({}, E) });
+    if (r.status !== 0 || !String(r.stdout || '').trim()) return null;
+    return String(r.stdout).trim();
+  } catch (e) { return null }
+}
+const jparse = t => { try { const m = /\{[\s\S]*\}/.exec(String(t || '')); return m ? JSON.parse(m[0]) : null } catch { return null } };
+
+async function main() {
+  const now = Date.now(), cfg = APX.conf(rd('config.json', {})), mem = APX.memFix(rd('memory.json', {}));
+  if (!cfg.on && !mem.last) { console.log('Apex desligado'); }
+  /* eventos do app */
+  const evs = rd('events.json', []); const seen = new Set(mem.seen || []);
+  for (const ev of Array.isArray(evs) ? evs : []) {
+    if (!ev || !ev.id || seen.has(ev.id)) continue; seen.add(ev.id);
+    APX.applyEvent(mem, ev, now);
+  }
+  mem.seen = [...seen].slice(-300);
+  /* respostas do Telegram */
+  const chat = String(E.TG_CHAT || '');
+  if (E.TG_TOKEN && chat) {
+    const u = await tg('getUpdates', { offset: (mem.tgOff || 0) + 1, timeout: 0, allowed_updates: ['callback_query', 'message'] });
+    for (const up of (u && u.result) || []) {
+      mem.tgOff = Math.max(mem.tgOff || 0, up.update_id);
+      const cq = up.callback_query, ms = up.message;
+      if (cq && cq.message && String(cq.message.chat.id) == chat) {
+        const m = /^(ok|no):(.+)$/.exec(cq.data || ''); const p = m && mem.pend.find(x => x.id == m[2]);
+        if (p && now < p.exp) { if (m[1] == 'ok') p.ok = true; else p.no = true; await tg('answerCallbackQuery', { callback_query_id: cq.id, text: m[1] == 'ok' ? 'Autorizado' : 'Negado' }) }
+        else await tg('answerCallbackQuery', { callback_query_id: cq.id, text: 'Esse pedido já passou.' });
+      } else if (ms && ms.text && String(ms.chat.id) == chat) {
+        const t = ms.text.trim().toLowerCase();
+        if (/^\/?(pausar tudo|pausartudo|pausar)$/.test(t)) mem.cmd = 'panic';
+        else if (/^\/?(ligar|ligar apex)$/.test(t)) { mem.off = false; await tgSend('Ligado. Vou seguir as regras.') }
+        else if (/^\/?(desligar|desligar apex)$/.test(t)) { mem.off = true; await tgSend('Desligado. Não vou mexer em nada.') }
+        else if (/^\/?(status|oi|start)$/.test(t)) mem.cmd = 'status';
+      }
+    }
+  }
+  const io = IO.make(E);
+  const live = Object.assign({}, cfg, { on: cfg.on && !mem.off });
+  const ioc = {
+    raw: io.raw, set: io.set, copy: io.copy, check: io.check,
+    notify: async (t, o) => { await tgSend(t, o && o.ask) },
+    second: async a => {
+      const r = claude('Você é o revisor independente de um gestor de tráfego. Procure erros nesta decisão antes de ela ser executada. Seja rigoroso e curto.\nDecisão: ' + JSON.stringify({ tipo: a.type, campanha: a.name, orcamento_de: a.from, para: a.to, numeros: a.nums, motivo: a.why }) + '\nRegras: só aumentar com venda provada e CPA até R$' + cfg.cpaMax + '; aumentar mais de 2x é erro; aumento sem 2 vendas confirmadas é erro.\nResponda só com JSON: {"ok":true|false,"reason":"uma frase"}', 'Responda somente JSON.', 90000);
+      const j = jparse(r); return j && typeof j.ok == 'boolean' ? j : null;
+    }
+  };
+  if (mem.cmd == 'panic') {
+    mem.cmd = ''; let list = [];
+    try { const R = await io.raw(); const B = APX.build(R, cfg, now); for (const c of Object.values(B.camps)) if (c.on) { try { await io.set(c.cid, { status: 'PAUSED' }); list.push(c.cid) } catch (e) { } } } catch (e) { }
+    mem.off = true; const h = APX.logAct(mem, { type: 'panic', cid: '', name: 'Todas as campanhas', why: 'Você mandou pausar tudo pelo Telegram.' }, 'ok', { list }); h.list = list;
+    await tgSend('⏸ Pausei ' + list.length + ' campanha(s) e desliguei o Apex.');
+  } else {
+    const out = await APX.cycle(ioc, live, mem, now);
+    Object.assign(mem, out.mem);
+    if (mem.cmd == 'status') { mem.cmd = ''; const l = mem.last || {}; await tgSend(cfg.name + ' está ' + (live.on ? 'ligado' : 'desligado') + '. ' + (l.n != null ? 'Vigiando ' + l.n + ' campanha(s).' : '') + ' Última checagem: agora.') }
+    await morning(cfg, mem, out.B, now);
+  }
+  mem.cloud = { at: now, run: E.GITHUB_RUN_NUMBER || 0 };
+  wr('memory.json', mem);
+  console.log('Apex ok', JSON.stringify(mem.last || {}));
+}
+
+/* resumo da manha: uma vez por dia */
+async function morning(cfg, mem, B, now) {
+  const today = APX.spDay(now), hr = APX.hourSP(now); if (!B || mem.sentDay == today || hr < (cfg.morning == null ? 8 : cfg.morning)) return;
+  mem.sentDay = today;
+  const Cs = Object.values(B.camps); const sum = k => Cs.reduce((q, c) => q + (c.Y[k] || 0), 0);
+  const spend = sum('spend'), rev = sum('rev'), profit = sum('profit'), main = sum('main');
+  const acts = mem.hist.filter(h => now - h.at < 24 * 36e5 && h.status == 'ok');
+  const base = '☀️ Resumo de ontem\nLucro ' + APX.brl(profit) + ' · Faturamento ' + APX.brl(rev) + ' · Gasto ' + APX.brl(spend) + ' · ' + main + ' vendas.\n' + (acts.length ? 'Ações: ' + acts.slice(0, 6).map(h => ({ pause: 'pausei', scale: 'aumentei', down: 'baixei', react: 'reativei', dup: 'dupliquei' }[h.type] || h.type) + ' ' + h.name).join('; ') + '.' : 'Não precisei mexer em nada.');
+  let text = base;
+  const ai = claude('Escreva em português do Brasil, em até 5 linhas curtas e simples, o resumo da manhã para o dono das campanhas. Dados de ontem: ' + JSON.stringify({ lucro: profit, faturamento: rev, gasto: spend, vendas: main, acoes: acts.slice(0, 8).map(h => ({ tipo: h.type, campanha: h.name, motivo: h.why, resultado: h.out && h.out.t })), licoes: mem.les.slice(0, 6).map(l => l.t) }) + '\nDepois, se aprendeu algo útil e novo, devolva até 2 lições curtas. Responda só JSON: {"resumo":"...","licoes":["..."]}', 'Você é o ' + cfg.name + ', gestor de tráfego pago. Sem enrolação.', 120000);
+  const j = jparse(ai); if (j && j.resumo) { text = '☀️ ' + String(j.resumo).slice(0, 900); (Array.isArray(j.licoes) ? j.licoes : []).slice(0, 2).forEach(t => { if (t && String(t).length > 8) APX.addLesson(mem, String(t).slice(0, 240), 'auto', '') }) }
+  await tgSend(text);
+}
+
+main().catch(async e => { console.error('Apex falhou:', e && e.stack || e); try { await tgSend('⚠️ O Apex na nuvem teve um erro: ' + String(e && e.message || e).slice(0, 200)) } catch { } process.exit(1) });

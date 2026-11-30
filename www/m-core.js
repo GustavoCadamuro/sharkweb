@@ -659,6 +659,14 @@ Regras:
         return { ok: true, text: text.trim(), ops, cut: j.stop_reason == 'max_tokens' };
       } catch (e) { return { ok: false, error: String(e.message || e) } }
     },
+    aiPlain: async ({ key, model, system, prompt }) => {
+      try {
+        if (!key) return { ok: false, error: 'Falta a chave da Anthropic.' };
+        const r = await nfetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: model || 'claude-sonnet-5-5', max_tokens: 1500, system: String(system || ''), messages: [{ role: 'user', content: String(prompt || '') }] }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok) return { ok: false, error: (j.error && j.error.message) || ('Erro ' + r.status) };
+        let text = ''; for (const b of j.content || []) if (b.type == 'text') text += b.text; return { ok: true, text: text.trim() };
+      } catch (e) { return { ok: false, error: String(e.message || e) } }
+    },
     dash: async ({ ck, mt, tt, tb, gg, trk, from, to, lvl }) => {
       const R = { ok: true, orders: null, ads: null, err: {} };
       if (ck && ck.id && ck.sec) { try { R.orders = await ckOrders(ck.id.trim(), ck.sec.trim(), from) } catch (e) { R.err.ck = e.status == 401 || e.status == 400 ? 'A Cakto recusou as credenciais (' + (e.message || e.status) + '). Confira o client_id e o client_secret.' : String(e.message || e) } }

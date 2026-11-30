@@ -37,4 +37,5 @@ for f in ['speed.js', 'clonefix.js', 'm-core.js', 'm-ui.js', 'sw.js', 'boot.js',
 for f in ['patch.js', 'patch-x.js', 'agent.js', 'diag.js', 'acorn.js', 'h2i.js']: shutil.copy(D + '/' + f, W + '/__sl/' + f)
 shutil.copy(D + '/icon.png', W + '/icon.png')
 shutil.copy(D + '/trkx.js', W + '/trkx.js')
+shutil.copy(D + '/apex.js', W + '/apex.js')
 print('www gerado:', len(out), 'bytes html,', len(js), 'bytes js')
