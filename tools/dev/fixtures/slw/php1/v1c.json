@@ -1,0 +1,1 @@
+{"secret":"x","event":"purchase_approved","data":{"id":"dddd-4444","refId":"DOWN001","status":"paid","offer_type":"downsell","parent_order":"UP001","baseAmount":"9.90","amount":null,"discount":"0.00","fees":0.5,"paymentMethod":"pix","customer":{"email":"ana@x.com"},"product":{"name":"Downsell D"},"createdAt":"2026-11-25T01:06:00-03:00","paidAt":"2026-11-25T01:06:02-03:00"}}

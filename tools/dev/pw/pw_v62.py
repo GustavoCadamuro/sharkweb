@@ -1,0 +1,21 @@
+import sys,time
+sys.path.insert(0,'/tmp/v63fx')
+from pwlib import *
+ok=lambda n,c,x='':print(('OK   ' if c else 'FAIL ')+n+((' '+str(x)) if x!='' else ''))
+with sync_playwright() as p:
+    b,ctx,pg=boot(p,390,844)
+    pg.evaluate("cfg.mt={tok:'T',acct:'1'};cfg.cm={hs:false};sc()")
+    pg.evaluate("go('dash')");time.sleep(.5);pg.evaluate("dDemo(1)");time.sleep(2)
+    pg.evaluate("go('camp')");time.sleep(1.8)
+    ok('sem rodapé/legenda',pg.evaluate("!document.querySelector('.cft2')&&!document.querySelector('.cor')"))
+    ok('filtros extras recolhidos',pg.evaluate("[...document.querySelectorAll('.cfb .cfx')].every(e=>getComputedStyle(e).display=='none')"))
+    ok('botão Código de rastreio (ícone)',pg.evaluate("!!document.querySelector('.dtop .crt')"))
+    pg.evaluate("document.querySelector('.dtop .crt').click()");time.sleep(.5)
+    ok('abre o modal com o código do Facebook',pg.evaluate("document.getElementById('ktv').innerText==UTMP.fb[1]"))
+    ok('modal cabe na tela',pg.evaluate("(()=>{const r=document.querySelector('#ktm .md').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth+1})()"))
+    pg.screenshot(path='/tmp/v62m1.png')
+    pg.evaluate("document.querySelector('#ktm .ktp button:nth-child(2)').click()");time.sleep(.3)
+    ok('trocar plataforma',pg.evaluate("document.getElementById('ktv').innerText==UTMP.tt[1]"))
+    pg.evaluate("document.querySelector('#ktm .b').click()");time.sleep(.4)
+    ok('copiar responde',pg.evaluate("/Copiado|Toque e segure/.test(document.getElementById('toast').innerText)"))
+    b.close()

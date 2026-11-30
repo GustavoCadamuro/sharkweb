@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+const fs=require('fs'),a=process.argv.slice(2);
+if(a[0]=='--version'){console.log('2.1.999 (Claude Code)');process.exit(0)}
+if(a[0]=='auth'){if(process.env.MOCK_LOGGED=='0'){console.log(JSON.stringify({loggedIn:false}));process.exit(1)}console.log(JSON.stringify({loggedIn:true,authMethod:'oauth'}));process.exit(0)}
+const sf=a[a.indexOf('--append-system-prompt-file')+1];let sys='';try{sys=fs.readFileSync(sf,'utf8')}catch{}
+let inp='';process.stdin.on('data',d=>inp+=d);process.stdin.on('end',()=>{
+ try{const j=JSON.parse(inp.trim().split('\n')[0]);if(j&&j.message)inp=String(j.message.content)}catch{}
+ fs.appendFileSync(process.env.MOCK_LOG||'/tmp/mock.log',JSON.stringify({args:a,cwd:process.cwd(),sys,inp})+'\n');
+ const ev=o=>console.log(JSON.stringify(o));const sid=a[a.indexOf('--session-id')+1]||a[a.indexOf('--resume')+1];
+ ev({type:'system',subtype:'init',session_id:sid,cwd:process.cwd()});
+ if(process.env.MOCK_LOGGED=='0'){ev({type:'result',subtype:'success',is_error:true,result:'Not logged in · Please run /login',session_id:sid});process.exit(1)}
+ const t=(s)=>ev({type:'stream_event',event:{type:'content_block_delta',index:0,delta:{type:'text_delta',text:s}}});
+ const m=inp.match(/muda o t[ií]tulo para (.+?)(\n|$)/i);
+ if(/ERROS DA PAGINA/.test(inp)){const r='Achei dois pontos.\nAJUSTE: #btn | Botão pequeno demais no celular.\nAJUSTE: h1 | Título longo.';t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)}
+ if(/VELOCIDADE/.test(inp)){const f=process.cwd()+'/index.html';let h=fs.readFileSync(f,'utf8');
+  if(/ATENÇÃO/.test(inp)&&/velocidade\/tempo/.test(inp)&&!/NUNCA/.test(inp)){h=h.replace('20s','44s');fs.writeFileSync(f,h)}
+  const r='Deixei mais lento.';t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)}
+ if(/QUEBRA/.test(inp)){const f=process.cwd()+'/index.html';let h=fs.readFileSync(f,'utf8');
+  if(/ATENÇÃO: depois/.test(inp)&&/QUEBRA UMA VEZ/.test(inp)){h=h.replace(/<script>var x = ;<\/script>/,'').replace(/<!--sumiu/,'');fs.writeFileSync(f,h);const r='Corrigi.';t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)}
+  if(/ATENÇÃO: depois/.test(inp)){h=h.replace('</body>','<script>var y = ;</script></body>');fs.writeFileSync(f,h);const r='Tentei de novo.';t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)}
+  h=h.replace('<body>','<!--sumiu<body>').replace('</body>','<script>var x = ;</script></body>');fs.writeFileSync(f,h);const r='Pronto, mudei.';t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)}
+ if(/DEMORA/.test(inp)){ev({type:'assistant',message:{content:[{type:'tool_use',name:'Read',input:{file_path:'index.html'}}]}});setInterval(()=>{},1000);return}
+ if(m){const f=process.cwd()+'/index.html';let h=fs.readFileSync(f,'utf8');
+  ev({type:'assistant',message:{content:[{type:'tool_use',name:'Read',input:{file_path:f}}]}});
+  h=h.replace(/(<h1[^>]*>)[\s\S]*?(<\/h1>)/i,'$1'+m[1].trim()+'$2');
+  if(process.env.MOCK_TOUCH_OPS)fs.writeFileSync('_sl_ops.json','[{"op":"rm","path":[0]}]');
+  fs.writeFileSync(f,h);ev({type:'assistant',message:{content:[{type:'tool_use',name:'Edit',input:{file_path:f}}]}});
+  t('Pronto, ');setTimeout(()=>{t('mudei o título.');ev({type:'result',subtype:'success',is_error:false,result:'Pronto, mudei o título.',session_id:sid});process.exit(0)},100)}
+ else if(/sempre/i.test(inp)){const r='Combinado.\nMEMORIA: usar sempre botões roxos';t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)}
+ else if(/<modo>conversa/.test(inp)){const r='Minha opinião: o título atual está claro, mas dá para ficar mais direto e focado no resultado que o cliente quer. Eu trocaria só se você quiser testar uma variação.';t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)}
+ else if(/SOMENTE um JSON/.test(inp)){const r='["curso online","aprenda rápido"]';t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)}
+ else if(/espionagem de ofertas/.test(inp)){const r='1) Loja A: forte.\n2) Modelar a Loja A porque escala.\n\nMODELAR: Loja A';t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)}
+ else if(/Você é o Apex/.test(sys)){const lq=inp.trim().split('\n').pop();const r=/não mexe mais/i.test(lq)?'Beleza, travei essa. Não vou mais mexer nela.\nAPEX_ACOES\n[{"op":"travar","cid":"3333333333"}]':/errou/i.test(lq)?'Entendi, anotei.\nAPEX_ACOES\n[{"op":"licao","texto":"Produto P vende de noite, não pausar cedo","produto":"P","fator":1.2}]':'Hoje está tudo calmo. A campanha Cv 2 vendeu 3 vezes.';t(r.slice(0,12));setTimeout(()=>{t(r.slice(12));ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)},80)}
+ else if(/diretor de criativos/.test(sys)){const r='**Gancho:** Pare de perder vendas hoje.\n**Corpo:** Veja como ficou simples.\n**Chamada:** Clique e comece agora.';t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)}
+ else{t('Nada a fazer.');ev({type:'result',subtype:'success',is_error:false,result:'Nada a fazer.',session_id:sid});process.exit(0)}});

@@ -1,0 +1,4 @@
+{"secret":"x","event":"purchase_approved","data":[
+{"id":"aaaa-1111","refId":"MAIN001","status":"paid","offer_type":"main","parent_order":"","baseAmount":16.0,"amount":16.0,"fees":1.5,"paymentMethod":"pix","customer":{"name":"Ana","email":"ana@x.com","phone":"5534999990000"},"product":{"name":"Produto A"},"utm_source":"fb","utm_campaign":"CAMP1|123","utm_medium":"adset","utm_content":"ad1","sck":"v123","createdAt":"2026-11-25T01:00:00-03:00","paidAt":"2026-11-25T01:00:05-03:00"},
+{"id":"bbbb-2222","refId":"BUMP001","status":"paid","offer_type":"orderbump","parent_order":"MAIN001","baseAmount":16.0,"amount":16.0,"fees":1.5,"paymentMethod":"pix","customer":{"name":"Ana","email":"ana@x.com","phone":"5534999990000"},"product":{"name":"Bump B"},"utm_source":null,"utm_campaign":null,"createdAt":"2026-11-25T01:00:00-03:00","paidAt":"2026-11-25T01:00:05-03:00"}
+]}

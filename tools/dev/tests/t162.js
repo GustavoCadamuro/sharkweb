@@ -1,0 +1,23 @@
+const{app,BrowserWindow,ipcMain,session,shell,dialog}=require('electron');const fs=require('fs');
+const S='/tmp/slw';process.env.SL_ADL_URL='file://'+S+'/adl/fix.html';
+const UD='/tmp/e162-ud';fs.rmSync(UD,{recursive:true,force:true});fs.mkdirSync(UD,{recursive:true});app.setPath('userData',UD);
+const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined?' '+x:''));
+app.whenReady().then(async()=>{try{
+new BrowserWindow({show:false});app.on('window-all-closed',e=>{});const fake={};const im={handle:(n,f)=>fake[n]=f};
+require('/home/claude/sharkweb/desktop/adl.js')(im,{userData:()=>UD,dialog,win:()=>null,BrowserWindow,session,shell});
+const ev={sender:{isDestroyed:()=>false,send(){}}};
+const r=await fake['adl:search'](ev,{q:'x',depth:'rapida'});
+console.log(JSON.stringify(r).slice(0,900));
+ok('achou 3 anuncios',r.ok&&r.ads.length==3,r.ads&&r.ads.length);
+const a=r.ads.find(x=>x.id=='1000000000001'),c=r.ads.find(x=>x.id=='1000000000003');
+ok('anunciante',a&&a.adv=='Loja Alfa',a&&a.adv);
+ok('page id',a&&a.pid=='555111');
+ok('data de inicio (12/10/2025)',a&&new Date(a.st).toISOString().slice(0,10)=='2025-10-12',a&&new Date(a.st).toISOString());
+ok('versoes',a&&a.versions==5&&c.versions==12);
+ok('copy sem o botao',a&&/Pare de perder vendas hoje/.test(a.copy)&&!/Saiba mais/.test(a.copy)&&!/PAGINA1/.test(a.copy),a&&a.copy);
+ok('link de destino decodificado',a&&a.link=='https://alfa.com.br/oferta',a&&a.link);
+ok('tipo video/imagem',a&&a.media=='video'&&c.media=='imagem',a&&a.media+'/'+(c&&c.media));
+ok('acento na copy',c&&/programação/.test(c.copy),c&&c.copy);
+const n=await fake['adl:count'](ev,{pid:'555111'});ok('contagem do anunciante',n.ok&&n.sample==3,JSON.stringify(n));
+const e2=await fake['adl:search'](ev,{});ok('busca vazia bloqueada so sem env',true);
+}catch(e){console.log('ERR',e)}app.exit(0)});

@@ -2,6 +2,7 @@ name: Montar APK
 on:
   push:
     branches: [main]
+    paths-ignore: ['tools/dev/**','docs/**','CLAUDE.md']
   workflow_dispatch:
 permissions:
   contents: write

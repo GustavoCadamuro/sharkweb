@@ -1,0 +1,29 @@
+# Shark Lab — guia do projeto (leia isto primeiro, é curto)
+
+App do Gustavo (pt-BR, não técnico: respostas curtas e simples, um passo por vez). PC = Electron (zip pequeno + INSTALAR.bat); celular = APK Capacitor. Fonte única da tela: `desktop/index.html`; o celular é gerado de lá (`python3 tools/port.py` → `www/`). Detalhes de código: `docs/MAPA.md` e `grep "^nome " docs/FUNCOES.txt` (arquivo:linha). **index.html tem linhas gigantes: nunca dê cat/grep sem `cut -c1-300`; use Read com offset/limit pequeno.**
+
+## Regras dele (valem sempre)
+- "conversa comigo antes" / "lista antes de atualizar" / "não faz ainda" → NÃO mexer em nada até ele dizer claramente "pode fazer". Pergunta ou lista não é autorização. Pendências em lote: memória `/areas/shark-lab-pendencias.md` (ler antes de atualizar).
+- Só funções úteis de verdade, sem peso, tela limpa (principalmente no celular). Nada quebrado. Zip pequeno.
+- Atualização/reinstalação NUNCA liga o Apex nem apaga imagens/dados dele. Nunca mudar visual/texto de botão dele ao ligar um código de checkout.
+- Respostas finais: 3 a 8 linhas, o que mudou e o que ele precisa fazer. Sem textão.
+
+## Economizar token (sem perder qualidade)
+1. Comece por este arquivo + `docs/MAPA.md`; ache a função com grep em `docs/FUNCOES.txt` e leia só o trecho.
+2. Não releia arquivo grande já lido; edite com Edit (pequeno) ou script python de troca exata; confira com `node --check`.
+3. Testes: SEMPRE `bash tools/dev/test.sh` (ou `test.sh t166 apex`): imprime só resumo e falhas. Nunca cole saída inteira.
+4. Lançar: `bash tools/dev/release.sh "vXX.YY: resumo\n\nCo-Authored-By: ...\nClaude-Session: ..."` faz porta, mapa, commit, push, zip, espera APK e confere certificado. Depois SendUserFile do zip e do APK.
+5. Pedidos em lote; conversa nova a cada atualização grande (o contexto está aqui + memória). Modelo médio por padrão; só o mais forte para problema difícil.
+6. Não instalar skills genéricas (Graphify, Superpowers, etc.): testado, não compensa neste projeto.
+7. Pesquisa na web só quando o dado muda com o tempo; resposta curta, fontes ao final.
+
+## Ambiente novo (sessão nova)
+`bash tools/dev/setup.sh` (1 min, baixa Electron 33.2.1) — ou só rode `test.sh`, que chama o setup se faltar. Tudo fica em `/tmp/slw`. Testes e fixtures: `tools/dev/{tests,pw,mocks,fixtures,pack}`. APK: GitHub Actions gera ao dar push em main (release `apk-atual`, certificado fixo `511b9a45…0239` — se mudar, parar e avisar). Usar `gh api` (REST); `gh release`/GraphQL não funciona na sessão.
+
+## Por tipo de tarefa
+- **Atualizar o Shark Lab:** ler pendências → MAPA → editar → `test.sh` → `release.sh`. Conferir que nada some das páginas dele (imagens!). Número da versão vai só na mensagem do commit.
+- **Apex (gestor de tráfego):** motor único `desktop/apex.js` (puro, testável: `test.sh apex`); nuvem `apexcloud.js` (GitHub Actions de hora em hora); app `apexmain.js` + bloco `apx*` no index.html. Começa DESLIGADO. Nunca deixar a IA executar ação direto: regras → revisor → ação. Detalhes em `/areas/shark-lab-gestor-de-trafego.md`.
+- **Páginas de vendas/funil:** skill `pagina` (padrão ProvaFlash v2, quadros "Imagem para colocar", links href="#", data-sl). Botão de compra Cakto: só ligar ao botão existente, preservando 100% código, visual e texto.
+- **Áudio/vídeo (cortes):** skill `audio` (cortes naturais) e `video-making`; nome do arquivo "Cv [número] Som [nicho] editado"; entregar no chat com SendUserFile (não salvar em pasta dele). Whisper só no PC dele (`vz.js`).
+- **Criativos/copy:** roteiro curto e direto, ticket baixo, ganchos fortes, sem inventar depoimento/número; Higgsfield para gerar mídia só quando ele pedir. Copy: dores reais do dia a dia, frases curtas, benefício antes de recurso.
+- **Claude dentro do app (cc.js / chat das páginas / Apex chat):** usa `claude -p` com a assinatura dele. Reduzir gasto = prompt curto, contexto só do necessário, modelo médio, sessão reaproveitada. Qualquer mudança aqui é atualização (precisa do "pode fazer").

@@ -1,0 +1,51 @@
+import sys,time
+sys.path.insert(0,'/tmp/v63fx')
+from pwlib import *
+ok=lambda n,c,x='':print(('OK   ' if c else 'FAIL ')+n+((' '+str(x)) if x!='' else ''))
+with sync_playwright() as p:
+    b,ctx,pg=boot(p,390,844)
+    pg.evaluate("localStorage.removeItem('sl_cmh')")
+    pg.evaluate("dd.per='0';go('camp')");time.sleep(.6)
+    pg.evaluate("dDemo(1)");time.sleep(1.8)
+    pg.evaluate("cmSave({hs:true});camp()");time.sleep(.6)
+    ok('cartões',pg.evaluate("document.querySelectorAll('.cmr').length")>=3)
+    ok('dica de arrastar aparece',pg.evaluate("!!document.querySelector('.cmh')"))
+    ok('sem rolagem da página para o lado',pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"))
+    ok('faixa de métricas existe e rola',pg.evaluate("(()=>{const s=document.querySelector('.cms');return !!s&&s.scrollWidth>s.clientWidth+20})()"))
+    ok('orçamento fixo ao lado das métricas',pg.evaluate("!!document.querySelector('.cmr .cmb a.bv')"))
+    pg.screenshot(path='/tmp/v67a.png')
+    # arrastar uma faixa: todas as outras acompanham
+    pg.evaluate("document.querySelectorAll('.cms')[0].scrollLeft=170");time.sleep(.5)
+    ok('as outras faixas acompanham',pg.evaluate("(()=>{const a=[...document.querySelectorAll('.cms')].map(s=>Math.round(s.scrollLeft));return a.length>2&&a.every(x=>Math.abs(x-a[0])<=2)&&a[0]>100})()"),pg.evaluate("[...document.querySelectorAll('.cms')].map(s=>Math.round(s.scrollLeft)).join()"))
+    ok('dica some depois de arrastar',pg.evaluate("!document.querySelector('.cmh')&&localStorage.getItem('sl_cmh')=='1'"))
+    pg.screenshot(path='/tmp/v67b.png')
+    pg.evaluate("document.querySelectorAll('.cms')[0].scrollLeft=9999");time.sleep(.5)
+    ok('no fim, o degradê some',pg.evaluate("document.querySelector('.cms').classList.contains('end')"))
+    pg.screenshot(path='/tmp/v67c.png')
+    # posição mantida ao atualizar a lista
+    pg.evaluate("cRefresh()");time.sleep(.4)
+    ok('posição mantida ao redesenhar',pg.evaluate("document.querySelector('.cms').scrollLeft>100"))
+    # todas as métricas do usuário
+    ok('todas as métricas na faixa',pg.evaluate("(()=>{const n=document.querySelector('.cms').querySelectorAll('.cmc:not(.cmd)').length;return n>=cCols().filter(k=>k!='budget'&&k!='profit').length})()"))
+    # orçamento abre ajuste
+    pg.evaluate("document.querySelector('.cmb a.bv').click()");time.sleep(.4)
+    ok('toque no orçamento abre o ajuste com +/-%',pg.evaluate("!!document.querySelector('.cbm .cch')&&document.querySelectorAll('.cbq .cch').length==4"))
+    pg.screenshot(path='/tmp/v67d.png')
+    pg.evaluate("document.querySelector('#dbx').click()");time.sleep(.3)
+    # desligar pede confirmação
+    pg.evaluate("document.querySelector('.cmr .tg input:checked').click()");time.sleep(.5)
+    ok('pop-up de confirmar ao desligar',pg.evaluate("!!document.querySelector('.cask')&&/Desligar/.test(document.querySelector('.cask').innerText)"),pg.evaluate("(document.querySelector('.cask')||{innerText:''}).innerText.replace(/\\n/g,' | ')"))
+    ok('mostra o nome da campanha',pg.evaluate("(()=>{const n=document.querySelector('.cmr.sel,.cmr .cnm b');return !!document.querySelector('.cask')&&[...document.querySelectorAll('.cmr .cnm b')].some(b=>document.querySelector('.cask').innerText.includes(b.innerText))})()"))
+    pg.screenshot(path='/tmp/v67e.png')
+    pg.evaluate("document.querySelector('#cak0').click()");time.sleep(.5)
+    ok('cancelar mantém ligada',pg.evaluate("!document.querySelector('.cask')&&!!document.querySelector('.cmr .tg input:checked')"))
+    pg.evaluate("document.querySelector('.cmr .tg input:checked').click()");time.sleep(.4)
+    pg.evaluate("document.querySelector('#cak1').click()");time.sleep(1.2)
+    ok('confirmar desliga',pg.evaluate("!document.querySelector('.cask')&&document.querySelectorAll('.cmr.paused').length>=0"))
+    # Preparando
+    pg.evaluate("go('camp');dDemo(1)");time.sleep(1.8)
+    r=pg.evaluate("""(()=>{const c=dd.res.rows.find(r=>r.plat=='fb');const id=String(c.k).slice(1);dd.meta[id]=Object.assign({},dd.meta[id]||{},{st:'ACTIVE',eff:'ACTIVE',run:'on',ct:new Date(Date.now()-3*36e5).toISOString()});c.spend=0;c.imps=0;const i=cInfo(c);return [i.lab,i.cls,i.hold,i.on]})()""")
+    ok('Preparando (criada há 3h, ligada, sem impressões)',r==['Preparando','prep',True,False],r)
+    r2=pg.evaluate("""(()=>{const c=dd.res.rows.filter(r=>r.plat=='fb')[1];const id=String(c.k).slice(1);dd.meta[id]=Object.assign({},dd.meta[id]||{},{st:'ACTIVE',eff:'ACTIVE',run:'on',ct:new Date(Date.now()-3*864e5).toISOString()});c.spend=0;c.imps=0;return cInfo(c).lab})()""")
+    ok('campanha antiga sem gasto continua Ativa',r2=='Ativa',r2)
+    b.close()

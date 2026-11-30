@@ -1,0 +1,21 @@
+import sys,time
+sys.path.insert(0,'/tmp/v63fx')
+from pwlib import *
+ok=lambda n,c,x='':print(('OK   ' if c else 'FAIL ')+n+((' '+str(x)) if x!='' else ''))
+with sync_playwright() as p:
+    b,ctx,pg=boot(p,390,844)
+    pg.evaluate("go('camp')");time.sleep(.5);pg.evaluate("dDemo(1)");time.sleep(1.8)
+    ok('sem rolagem lateral',pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),pg.evaluate("document.documentElement.scrollWidth"))
+    ok('topo cabe (olho, escudo, personalizar, atualizar)',pg.evaluate("[...document.querySelectorAll('.dtop button')].every(b=>b.getBoundingClientRect().right<=innerWidth)"))
+    ok('botões Selecionar e Desativadas hoje',pg.evaluate("!!document.querySelector('.csel')"))
+    pg.screenshot(path='/tmp/v57m1.png')
+    pg.evaluate("cSelMode(1)");time.sleep(.3)
+    ok('caixinhas nos cartões',pg.evaluate("document.querySelectorAll('.cmr .cck').length>=2"))
+    pg.evaluate("document.querySelector('.cmr .cck').closest('.cmr').click()");time.sleep(.2)
+    ok('tocar no cartão seleciona',pg.evaluate("csS.size==1"))
+    ok('barra acima do menu de baixo',pg.evaluate("(()=>{const r=document.querySelector('#cbb').getBoundingClientRect(),s=document.querySelector('#side').getBoundingClientRect();return r.bottom<=s.top+1&&r.left>=0&&r.right<=innerWidth})()"))
+    pg.screenshot(path='/tmp/v57m2.png')
+    pg.evaluate("cBulkAsk()");time.sleep(.3)
+    ok('janela de confirmação cabe',pg.evaluate("(()=>{const r=document.querySelector('.cbk').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"))
+    pg.screenshot(path='/tmp/v57m3.png')
+    b.close()

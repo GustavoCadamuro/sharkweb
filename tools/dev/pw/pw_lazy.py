@@ -1,0 +1,30 @@
+import sys,time
+sys.path.insert(0,'/tmp/v63fx')
+from pwlib import *
+exec(open('/tmp/v63fx/pw_sync.py').read().split("with sync_playwright()")[0].split("from pwlib import *")[1])
+with sync_playwright() as p:
+    bA,cA,A=boot(p,412,860);bB,cB,B=boot(p,412,860)
+    setup(A,'A');setup(B,'B')
+    add_page(A,'plA','Pagina pesada','lp1');add_page(A,'plB','Outra pagina','lp1')
+    A.evaluate("""()=>{const n={id:'rt1',kind:'product',name:'Prod',color:'#22c55e',img:'',items:[],created:Date.now(),updated:Date.now()};pages.push(n);pages.find(x=>x.id=='plA').role='up';pages.find(x=>x.id=='plA').rtag='1';sv()}""")
+    t0=time.time()
+    while not B.evaluate("pages.some(p=>p.id=='plA')") and time.time()-t0<30:B.wait_for_timeout(100)
+    ok('B ve a ficha de plA',B.evaluate("pages.some(p=>p.id=='plA')"),round(time.time()-t0,1))
+    B.evaluate("go('list')");B.wait_for_timeout(300)
+    print('estado B',B.evaluate("pages.map(p=>p.id+':'+(p.stub?'stub':'ok')).join()"))
+    t1=time.time()
+    while B.evaluate("pages.some(p=>p.stub)") and time.time()-t1<40:B.wait_for_timeout(150)
+    ok('arquivos baixaram',not B.evaluate("pages.some(p=>p.stub)"),round(time.time()-t1,1))
+    ok('arquivos existem',B.evaluate("api.sfList('plA').then(l=>l.length)")>0)
+    ok('tipo veio',B.evaluate("[pages.find(p=>p.id=='plA').role,pages.find(p=>p.id=='plA').rtag]")==['up','1'])
+    # metadados: renomear no A so muda ficha
+    A.evaluate("pages.find(x=>x.id=='plB').name='Renomeada';pages.find(x=>x.id=='plB').grp=undefined;sv()")
+    t2=time.time()
+    while B.evaluate("pages.find(p=>p.id=='plB').name")!='Renomeada' and time.time()-t2<20:B.wait_for_timeout(100)
+    ok('rename chegou',B.evaluate("pages.find(p=>p.id=='plB').name")=='Renomeada',round(time.time()-t2,1))
+    # pagina nova com B parado: stub e abrir
+    add_page(A,'plC','Nova C','lp1');A.evaluate("sv()")
+    t3=time.time()
+    while not B.evaluate("pages.some(p=>p.id=='plC')") and time.time()-t3<20:B.wait_for_timeout(100)
+    ok('nova pagina chegou',B.evaluate("pages.some(p=>p.id=='plC')"),round(time.time()-t3,1))
+    print(A.errs,B.errs)

@@ -1,0 +1,35 @@
+const{app,BrowserWindow,ipcMain}=require('electron');const fs=require('fs');
+const UD='/tmp/e132-ud';fs.rmSync(UD,{recursive:true,force:true});fs.mkdirSync(UD,{recursive:true});app.setPath('userData',UD);const sl=t=>new Promise(r=>setTimeout(r,t));
+fs.writeFileSync(UD+'/pages.json','[]');require('/home/claude/sharkweb/desktop/main.js');
+let MAP={};ipcMain.removeHandler('mtX');ipcMain.handle('mtX',async(_,a)=>a.k=='utm'?{ok:true,map:MAP}:{ok:false,error:'?'});
+const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined?' '+x:''));
+app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50);w=BrowserWindow.getAllWindows().find(x=>x.webContents.getURL().startsWith('file:'))}
+w.webContents.on('console-message',(e,l,m)=>{if(l>=3)console.log('CONSOLE',m)});
+const ev=c=>w.webContents.executeJavaScript(c);w.setSize(1500,900);await sl(800);
+const FB='utm_source=FB&utm_medium={{adset.name}}|{{adset.id}}&utm_campaign={{campaign.name}}|{{campaign.id}}&utm_content={{ad.name}}|{{ad.id}}&utm_term={{placement}}';
+ok('código completo = ok',await ev(`utChk(${JSON.stringify(FB)}).st=='ok'`));
+ok('vazio = sem UTM',await ev("utChk('').st=='no'&&utChk(null).st=='no'"));
+ok('sem campanha = incompleta',await ev("(()=>{const r=utChk('utm_source=FB&utm_medium=x&utm_content=y');return r.st=='bad'&&r.miss.includes('utm_campaign')})()"));
+ok('campanha sem macro = incompleta',await ev("utChk('utm_source=FB&utm_medium=a&utm_campaign=teste&utm_content=b').st=='bad'"));
+ok('id fixo da campanha vale',await ev("utChk('utm_source=FB&utm_medium=a&utm_campaign=Camp|120210000000001&utm_content=b').st=='ok'"));
+await ev("go('dash')");await sl(300);await ev("dDemo(1)");await sl(1800);await ev("go('camp')");await sl(1500);
+ok('botão Verificar UTM na barra',await ev("!!document.querySelector('.dtop .cvu')&&/Verificar UTM/.test(document.querySelector('.dtop .cvu').innerText)"));
+await ev("document.querySelector('.dtop .cvu').click()");await sl(700);
+ok('demo: mostra resumo e campanhas',await ev("!!document.querySelector('#utm .uts')&&document.querySelectorAll('#utm .utr').length>=3"),await ev("document.querySelector('#utm').innerText.slice(0,160)"));
+ok('problemas aparecem primeiro',await ev("(()=>{const r=[...document.querySelectorAll('#utm .utr')].map(e=>e.classList.contains('ok')?2:e.classList.contains('part')?1:0);return r.every((x,i)=>i==0||x>=r[i-1])})()"));
+ok('lista os anúncios sem UTM',await ev("/Sem UTM/.test(document.querySelector('#utm .utl').innerText)"));
+fs.writeFileSync('/tmp/v65a.png',(await w.webContents.capturePage()).toPNG());
+await ev("document.querySelector('#utm .b2').click()");await sl(500);
+ok('Ver código para colar abre o código',await ev("!document.getElementById('utm')&&!!document.getElementById('ktm')"));await ev("document.getElementById('ktm').remove()");
+// caminho real (Facebook): mapa falso
+const rows=JSON.parse(await ev("JSON.stringify(dd.res.rows.filter(r=>r.plat=='fb').slice(0,3).map(r=>[String(r.k).slice(1),r.name]))"));
+MAP={};rows.forEach(([id],i)=>{MAP['a'+i+'1']={c:id,n:'Ad '+i+'A',u:i==0?FB:''};MAP['a'+i+'2']={c:id,n:'Ad '+i+'B',u:i==2?'':FB};MAP['a'+i+'3']={c:id,n:'Ad '+i+'C',u:i==0?FB:i==1?'utm_source=FB&utm_campaign={{campaign.id}}':''}});
+await ev("dd.res.rows.forEach(r=>r.vis=0);dd.demo=0;cfg.mt={tok:'T',acct:'1'};utOpen()");await sl(900);
+const txt=await ev("document.querySelector('#utm').innerText");
+ok('real: 1 certa, 1 incompleta, 1 sem UTM',/1 certa/.test(txt)&&/1 incompleta/.test(txt)&&/1 sem UTM/.test(txt),txt.replace(/\n+/g,' | ').slice(0,260));
+ok('real: aponta o que falta',/falta utm_medium, utm_content/.test(txt));
+await ev("document.getElementById('utm').remove();cfg.mt=null;utOpen()");await sl(500);
+ok('sem Facebook conectado avisa',await ev("/Conecte o Facebook/.test(document.getElementById('utm').innerText)"));
+await ev("document.getElementById('utm').remove();cClean()");await sl(500);
+ok('modo limpo não mostra o botão',await ev("!document.querySelector('.cvu')"));
+}catch(e){console.log('ERR',e.message)}app.exit(0)});

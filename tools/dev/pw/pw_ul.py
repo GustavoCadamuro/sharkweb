@@ -1,0 +1,26 @@
+import sys,time
+sys.path.insert(0,'/tmp/v63fx')
+from pwlib import *
+ok=lambda n,c,x='':print(('OK   ' if c else 'FAIL ')+n+((' '+str(x)) if x!='' else ''))
+with sync_playwright() as p:
+    b,ctx,pg=boot(p,412,860)
+    ctx.grant_permissions(['clipboard-read','clipboard-write'])
+    add_page(pg,'pl1','Front','lp1')
+    pg.evaluate("render()");time.sleep(.4)
+    pg.evaluate("abrir('pl1')");time.sleep(3)
+    pg.evaluate("tab='ai';side()");time.sleep(.8);pg.evaluate("document.querySelectorAll('.clmore').forEach(d=>d.open=true)")
+    ok('bloco existe fechado',pg.evaluate("!!document.querySelector('details.ulb')&&!document.querySelector('details.ulb').open"))
+    pg.evaluate("document.querySelector('details.ulb summary').click()");time.sleep(.3)
+    pg.fill('#ulq','6 apostilas por R$12,90');
+    pg.screenshot(path='/tmp/v63fx/ul_1.png')
+    pg.tap('#ult button:nth-child(1)');pg.tap('#ulc');time.sleep(3)
+    t=pg.evaluate("navigator.clipboard.readText()")
+    ok('copiou upsell',('UPSELL' in t) and '6 apostilas por R$12,90' in t and '<html' in t.lower(),len(t))
+    ok('sem scripts do editor','__SL_OPS' not in t and '/__sl/' not in t and 'data-sel' not in t)
+    ok('tem o html da pagina','Método Foco Total' in t and 'DOCTYPE' in t.upper())
+    pg.tap('#ult button:nth-child(2)');pg.tap('#ulc');time.sleep(2.5)
+    t2=pg.evaluate("navigator.clipboard.readText()")
+    ok('downsell diferente','Crie a página de DOWNSELL abaixo' in t2 and 'Crie a página de UPSELL abaixo' not in t2,len(t2))
+    ok('sem rolagem horizontal',pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"))
+    import re;print([m for m in ['__SL_OPS','/__sl/','data-sel'] if m in t]);i=t.find('CÓDIGO COMPLETO');print(t[i:i+1800])
+    print(t[:0].replace('\n',' | ')); print('erros:',[e for e in pg.errs if '404' not in e][:4]);b.close()

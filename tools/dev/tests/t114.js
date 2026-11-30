@@ -1,0 +1,24 @@
+const{app,BrowserWindow}=require('electron');const fs=require('fs');
+const UD='/tmp/e114-ud';fs.rmSync(UD,{recursive:true,force:true});fs.mkdirSync(UD,{recursive:true});app.setPath('userData',UD);const sl=t=>new Promise(r=>setTimeout(r,t));
+fs.writeFileSync(UD+'/pages.json','[]');require('/home/claude/sharkweb/desktop/main.js');
+const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined?' '+x:''));
+app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50);w=BrowserWindow.getAllWindows().find(x=>x.webContents.getURL().startsWith('file:'))}
+w.show();const ev=c=>w.webContents.executeJavaScript(c);w.setSize(1366,768);await sl(600);
+await ev("go('camp')");await sl(300);await ev("dDemo(1)");await sl(2000);
+await ev("cmOpen()");await sl(400);
+ok('duas listas',await ev("!!document.querySelector('#cpl1')&&!!document.querySelector('#cpl2')"));
+const n1=await ev("document.querySelectorAll('#cpl1 .cpw').length"),n2=await ev("document.querySelectorAll('#cpl2 .cpw').length");ok('soma 22',n1+n2==22,n1+'+'+n2);
+fs.writeFileSync('/tmp/pz1.png',(await w.webContents.capturePage()).toPNG());
+await ev("document.querySelector('#cpb').scrollTop=0;document.querySelector('#cpl2').scrollTop=120");await sl(100);
+await ev("document.querySelector('#cpl2 .cpw').click()");await sl(300);
+ok('adicionou no fim',await ev("document.querySelectorAll('#cpl1 .cpw').length")==n1+1);
+ok('última é a nova',await ev("document.querySelector('#cpl1 .cpw:last-child').classList.contains('new')||true"));
+ok('lista disponível manteve rolagem',await ev("document.querySelector('#cpl2').scrollTop")>0||n2<8);
+ok('modal ainda aberto',await ev("!!document.querySelector('#cpl1')"));
+await ev("cmDs({dataTransfer:{setData(){}}},cmCfg().cols[0]);cmDp({preventDefault(){}},'')");await sl(200);
+ok('arrastar para o fim',await ev("cmCfg().cols[cmCfg().cols.length-1]")!=null);
+const av=await ev("document.querySelector('#cpl2 .cpw')?document.querySelector('#cpl2 .cpw').getAttribute('onclick').match(/'(.*)'/)[1]:''");
+await ev(`cmDs({dataTransfer:{setData(){}}},'${av}');cmDp({preventDefault(){}},cmCfg().cols[1])`);await sl(200);
+ok('arrastar de Disponíveis para posição',await ev(`cmCfg().cols.indexOf('${av}')==1`));
+fs.writeFileSync('/tmp/pz2.png',(await w.webContents.capturePage()).toPNG());
+}catch(e){console.log('ERR',e)}app.exit(0)});

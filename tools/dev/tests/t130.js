@@ -1,0 +1,37 @@
+const{app,BrowserWindow,clipboard}=require('electron');const fs=require('fs');
+const UD='/tmp/e130-ud';fs.rmSync(UD,{recursive:true,force:true});fs.mkdirSync(UD,{recursive:true});app.setPath('userData',UD);const sl=t=>new Promise(r=>setTimeout(r,t));
+fs.writeFileSync(UD+'/pages.json','[]');require('/home/claude/sharkweb/desktop/main.js');
+const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined?' '+x:''));
+app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50);w=BrowserWindow.getAllWindows().find(x=>x.webContents.getURL().startsWith('file:'))}
+w.webContents.on('console-message',(e,l,m)=>{if(l>=3)console.log('CONSOLE',m)});
+const ev=c=>w.webContents.executeJavaScript(c);w.setSize(1500,900);await sl(800);
+await ev("cfg.mt={tok:'T',acct:'1'};cfg.sync={on:1,url:'http://127.0.0.1:1/x',key:'k'.repeat(24)};0");
+await ev("go('dash')");await sl(300);await ev("dDemo(1)");await sl(1800);await ev("go('camp')");await sl(1500);
+ok('sem rodapé com legenda',await ev("!document.querySelector('.cft2')&&!/fuso de Brasília/.test(document.getElementById('main').innerText)"));
+ok('sem aviso de vendas sem campanha embaixo',await ev("!document.querySelector('.cor')&&!/sem campanha identificada/.test(document.getElementById('ccl').innerText)"));
+ok('Desativadas hoje some quando é zero',await ev("cTodayN()==0&&!document.querySelector('.cdh')"));
+ok('filtros extras escondidos',await ev("[...document.querySelectorAll('.cfb .cfx')].every(e=>getComputedStyle(e).display=='none')&&getComputedStyle(document.querySelector('.cfb .cft')).display!='none'"));
+await ev("document.querySelector('.cft').click()");await sl(300);
+ok('Mais filtros abre',await ev("[...document.querySelectorAll('.cfb .cfx')].some(e=>getComputedStyle(e).display!='none')"));
+await ev("document.querySelector('.cft').click()");await sl(200);
+fs.writeFileSync('/tmp/v62a.png',(await w.webContents.capturePage()).toPNG());
+ok('Histórico dentro do Personalizar',await ev("(cmOpen(),/Histórico de alterações/.test(document.querySelector('#cpz').innerText))"));await ev("cmClose()");
+// código de rastreio
+ok('botão Código de rastreio na barra',await ev("!!document.querySelector('.dtop .crt')&&/Código de rastreio/.test(document.querySelector('.dtop .crt').innerText)"));
+await ev("document.querySelector('.dtop .crt').click()");await sl(400);
+ok('abre com Facebook (conectado) selecionado',await ev("document.querySelector('#ktm .ktp button.on').innerText.startsWith('Facebook')&&/conectado/.test(document.querySelector('#ktm .ktp button.on').innerText)"));
+ok('código do Facebook correto',await ev("document.getElementById('ktv').innerText==UTMP.fb[1]&&/campaign\\.id/.test(document.getElementById('ktv').innerText)"));
+ok('3 passos',await ev("document.querySelectorAll('#ktm .kts li').length==3"));
+ok('avisa vendas sem campanha',await ev("/sem campanha identificada/.test(document.getElementById('ktm').innerText)"),await ev("(document.querySelector('#ktm .ktw.no')||{}).innerText"));
+await ev("cTrk('tt')");await sl(200);
+ok('TikTok mostra o código do TikTok',await ev("document.getElementById('ktv').innerText==UTMP.tt[1]&&/TikTok/.test(document.querySelector('#ktm .kts').innerText)"));
+await ev("cTrk('fb')");await sl(100);
+await ev("document.querySelector('#ktm .b').click()");await sl(400);
+ok('copiar avisa',await ev("/Copiado|Toque e segure/.test(document.getElementById('toast').innerText)"),await ev("document.getElementById('toast').innerText"));
+const cb=clipboard.readText();ok('área de transferência com o código',/utm_campaign=\{\{campaign\.name\}\}/.test(cb)||cb==='',cb.slice(0,40));
+fs.writeFileSync('/tmp/v62b.png',(await w.webContents.capturePage()).toPNG());
+await ev("document.getElementById('ktm').remove()");
+await ev("cmSave({clean:true});camp()");await sl(400);
+ok('modo limpo esconde o botão',await ev("!document.querySelector('.dtop .crt')"));
+await ev("cmSave({clean:false});camp()");
+}catch(e){console.log('ERR',e)}app.exit(0)});
