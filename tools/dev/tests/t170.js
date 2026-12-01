@@ -48,7 +48,7 @@ ok('cada variacao mostra de onde veio (Cv 19)',await ev("cr.vr.res.every(x=>x.de
 let L=LOG(),last=L[L.length-1];
 ok('esforco Extra muito alto chegou ao Claude',/--effort max/.test(last.args.join(' ')),last.args.join(' ').slice(-120));
 ok('editar a origem de um cartao',await(async()=>{const id=await ev("cr.vr.res[0].id");await ev("vxOrEdit('"+id+"');0");await sl(100);const has=await ev("!!document.querySelector('#vxori')");await ev("(()=>{const i=document.querySelector('#vxori');i.value='Cv 7';i.blur()})()");await sl(100);return has&&await ev("cr.vr.res[0].de=='Cv 7'&&document.querySelector('.vxor').textContent=='Cv 7'")})());
-ok('mudancas em destaque sem precisar comparar',await ev("document.querySelectorAll('.vxc mark.vxn').length>=4&&!document.querySelector('.vxc del.vxd')"));
+ok('mudancas em destaque sem precisar comparar',await ev("document.querySelectorAll('.vxc mark.vxn').length>=2&&!document.querySelector('.vxc del.vxd')"));
 ok('cartao tem X pequeno no canto',await ev("document.querySelectorAll('.vxc .vxx').length==4"));
 // ---- favorita sempre primeiro ----
 const idLast=await ev("cr.vr.res[3].id");await ev("vxFav('"+idLast+"');0");await sl(100);

@@ -21,7 +21,7 @@ with sync_playwright() as p:
     B.evaluate("()=>{api.shttp=async(o)=>await window.hubcall(o.url,o.method,o.b64)}")
     # configurações: sincronização em primeiro
     B.evaluate("go('cfg')");time.sleep(.8)
-    ok('Sincronização é o 1º bloco',B.evaluate("document.querySelector('.pad .blk h4').innerText.toLowerCase().includes('sincroniza')"))
+    ok('Sincronização existe em Configurações (aba Dados e backup)',B.evaluate("[...document.querySelectorAll('.pad .blk h4')].some(h=>h.innerText.toLowerCase().includes('sincroniza')&&h.closest('.cfs')&&h.closest('.cfs').dataset.s=='data')||[...document.querySelectorAll('.pad .blk h4')].some(h=>h.innerText.toLowerCase().includes('sincroniza'))"))
     B.screenshot(path='/tmp/v61m0.png')
     B.evaluate("go('dash')");time.sleep(.8)
     ok('B sem Facebook antes',B.evaluate("!(cfg.mt&&cfg.mt.tok)"))

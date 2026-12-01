@@ -38,6 +38,21 @@ O criativo enviado é VALIDADO: já vende e o usuário aprovou. Seu trabalho nã
 - Tipos "Vortex escolhe" (códigos que começam com V_): VOCÊ decide qual elemento variar, com todo o seu conhecimento de criativos, o que já vendeu (validadas, ganchos, lições) e o contexto do vídeo. Em cada variação escolha uma opção diferente, coloque em "mudou" o que escolheu (ex.: "Ângulo: Prova · escolha da Vortex") e em "nota" o porquê, em uma frase.
 - Tipo "full" (variação completa): mesma ideia central, oferta, promessa, público e estilo do original, mas reescrito do começo ao fim (gancho, ângulo, corpo, narrativa e chamada), com outra estrutura e outras palavras. Ainda precisa ser reconhecível como irmão do original.
 - Se vier "Contexto visual do vídeo": serve só para entender o sentido do que é dito (o que aparece na tela, legendas, cenas). Não copie nem varie esse contexto: a variação continua sendo o texto falado e não pode contradizer o que aparece.`;
+const MODELSYS=`
+
+MODO MODELAR (vale só para este pedido):
+O usuário colou uma copy/criativo de um concorrente que está escalando e pediu para você MODELAR. Modelar é aprender a estrutura do que funcionou e reescrever do zero para o produto DELE (brief.md) — nunca copiar.
+1) ESTRUTURA: em no máximo 7 linhas curtas, diga como o original funciona: gancho, promessa, mecanismo, prova, objeção quebrada, chamada e ritmo.
+2) CRIATIVO MODELADO: escreva o criativo completo para o produto e o nicho do usuário, seguindo a mesma estrutura e o mesmo ritmo, com frases e exemplos novos, falando das dores reais do público dele.
+3) O QUE FOI ADAPTADO: 2 ou 3 linhas dizendo o que mudou de propósito.
+Regras: não repita frases do original (nem trocando só uma palavra); não invente depoimento, número, resultado ou prova que o usuário não tenha dito; se faltar dado do produto, escreva com o que há em brief.md e avise numa linha o que falta; frases curtas, benefício antes de recurso.`;
+const VIPERSYS=`
+
+MODO VIPER (vale só para este pedido):
+Você é o Viper, espião de ofertas e especialista em CRO (conversão). Trabalha sozinho e entrega pronto, sem fazer perguntas.
+- Use SÓ os dados que vieram no pedido (anunciantes, dias no ar, duplicados, copies). Nunca invente número, resultado, depoimento ou preço.
+- A Meta não mostra gasto nem vendas: dias no ar, criativos duplicados e quantidade de anúncios ativos são sinais de escala, não prova. Diga isso numa frase quando for relevante.
+- Seja curto e organizado, em português do Brasil, frases curtas. Nada de textão.`;
 const SEESYS=`
 
 MODO OLHAR O VÍDEO (vale só para este pedido):
@@ -77,11 +92,11 @@ module.exports=function setup(ipcMain,H){
     wfile('validadas.md',(Array.isArray(ctx.validadas)?ctx.validadas:[]).slice(0,25).map(x=>'## '+String(x.title||'Copy').slice(0,80)+(x.nicho?' ('+String(x.nicho).slice(0,40)+')':'')+(x.res?'\nResultado: '+String(x.res).slice(0,200):'')+'\n'+String(x.txt||'').slice(0,3500)).join('\n\n'));
     wfile('ganchos.md',(Array.isArray(ctx.ganchos)?ctx.ganchos:[]).slice(0,60).map(x=>'- '+String(x.txt||x).slice(0,300)).join('\n'));
     wfile('licoes.md',(Array.isArray(ctx.licoes)?ctx.licoes:[]).slice(-20).map(x=>'- '+String(x).slice(0,240)).join('\n'));
-    const sysF=path.join(D(),'sys.txt');try{fs.writeFileSync(sysF,SYS+(mode=='var'?VARSYS:mode=='see'?SEESYS:''))}catch{}
+    const sysF=path.join(D(),'sys.txt');try{fs.writeFileSync(sysF,SYS+(mode=='var'?VARSYS:mode=='see'?SEESYS:mode=='model'?MODELSYS:mode=='viper'?VIPERSYS:''))}catch{}
     const imgDir=path.join(D(),'img-'+rid),imgP=[];
     try{if(Array.isArray(imgs)&&imgs.length){fs.mkdirSync(imgDir,{recursive:true});imgs.slice(0,4).forEach((x,i)=>{const m=/^data:image\/(png|jpe?g|webp|gif);base64,(.+)$/i.exec(String(x&&x.data||''));if(!m)return;const f=path.join(imgDir,'imagem'+(i+1)+'.'+(m[1].toLowerCase()=='jpeg'?'jpg':m[1].toLowerCase()));fs.writeFileSync(f,Buffer.from(m[2],'base64'));imgP.push(f)})}}catch{}
     try{if(mode=='see'&&Array.isArray(ctx.frames)){fs.mkdirSync(imgDir,{recursive:true});const base=path.resolve(FRD());ctx.frames.slice(0,14).forEach((x,i)=>{const q=path.resolve(String(x&&x.path||''));if(q.indexOf(base)!==0||!fs.existsSync(q))return;const f=path.join(imgDir,'quadro'+String(i+1).padStart(2,'0')+'.jpg');fs.copyFileSync(q,f);imgP.push(f)})}}catch{}
-    const solo=mode=='var'||mode=='see';const useWeb=!solo&&(!!web||/mercado|concorr|tend[êe]ncia|pesquis|estud|bibliotec|an[úu]ncio d[eo]s?\s|oferta d[eo]/i.test(String(prompt||'')));
+    const solo=mode=='var'||mode=='see';const useWeb=!solo&&(!!web||mode!='viper'&&/mercado|concorr|tend[êe]ncia|pesquis|estud|bibliotec|an[úu]ncio d[eo]s?\s|oferta d[eo]/i.test(String(prompt||'')));
     const msg=(imgP.length?`[O usuário anexou ${imgP.length} imagem(ns): ${imgP.join(' ; ')}. Olhe com Read.]\n\n`:'')+String(prompt||'');
     let sessionId=!solo&&sid&&/^[0-9a-f-]{36}$/i.test(sid)?sid:uuid(),resume=!solo&&!!(sid&&/^[0-9a-f-]{36}$/i.test(sid));
     const tools='Read,Glob,Grep'+(useWeb?',WebSearch,WebFetch':'');
@@ -131,15 +146,17 @@ module.exports=function setup(ipcMain,H){
     catch(x){ffBusy=0;return{ok:false,error:String(x.message||x)}}});
 
   /* ---------- arquivos ---------- */
-  const MEDIA=/\.(mp4|mov|mkv|webm|weba|avi|m4v|wmv|3gp|flv|mp3|wav|m4a|aac|ogg|oga|flac|wma|opus|mka)$/i,VID=/\.(mp4|mov|mkv|webm|avi|m4v)$/i;
-  ipcMain.handle('av:pick',async()=>{try{const r=await H.dialog.showOpenDialog(H.win(),{title:'Escolha vídeos ou áudios',properties:['openFile','multiSelections'],filters:[{name:'Vídeo e áudio',extensions:['mp4','mov','mkv','webm','weba','avi','m4v','wmv','3gp','flv','mp3','wav','m4a','aac','ogg','oga','flac','wma','opus','mka']}]});return r.canceled?[]:r.filePaths.filter(p=>MEDIA.test(p)).map(p=>({path:p,name:path.basename(p)}))}catch{return[]}});
-  ipcMain.handle('av:chk',(_,{paths})=>(Array.isArray(paths)?paths:[]).filter(p=>typeof p=='string'&&MEDIA.test(p)&&fs.existsSync(p)).slice(0,60).map(p=>({path:p,name:path.basename(p)})));
+  const MEDIA=/\.(mp4|mov|mkv|webm|weba|avi|m4v|wmv|3gp|3g2|flv|f4v|asf|ts|mts|m2ts|mpg|mpeg|m2v|vob|ogv|ogg|oga|opus|mp3|mp2|wav|m4a|m4b|aac|ac3|aif|aiff|amr|caf|flac|wma|wv|ape|dts|mka|mxf|rm|rmvb|divx)$/i,EXTRAM=new Set(),isM=p=>MEDIA.test(p)||EXTRAM.has(p),VID=/\.(mp4|mov|mkv|webm|avi|m4v)$/i;
+  ipcMain.handle('av:pick',async()=>{try{const r=await H.dialog.showOpenDialog(H.win(),{title:'Escolha vídeos ou áudios',properties:['openFile','multiSelections'],filters:[{name:'Vídeo e áudio',extensions:['mp4','mov','mkv','webm','weba','avi','m4v','wmv','3gp','flv','mp3','wav','m4a','aac','ogg','oga','flac','wma','opus','mka']}]});return r.canceled?[]:r.filePaths.filter(p=>isM(p)).map(p=>({path:p,name:path.basename(p)}))}catch{return[]}});
+  ipcMain.handle('av:chk',async(_,{paths})=>{const out=[];for(const p of (Array.isArray(paths)?paths:[]).slice(0,60)){if(typeof p!='string'||!fs.existsSync(p))continue;try{if(fs.statSync(p).isDirectory())continue}catch{continue}
+    if(!isM(p)){if(!ffOk())continue;try{const pr=await probe(p);if(pr&&(pr.audio||pr.video))EXTRAM.add(p);else continue}catch{continue}}
+    out.push({path:p,name:path.basename(p)})}return out});
 
 
   /* ---------- v63.84: quadros do video (a Vortex enxerga o criativo) ---------- */
   const FRD=()=>path.join(D(),'quadros');
   ipcMain.handle('av:frames',async(_,{file,max})=>{try{
-    if(typeof file!='string'||!MEDIA.test(file)||!fs.existsSync(file))return{ok:false,error:'Não achei o arquivo.'};
+    if(typeof file!='string'||!isM(file)||!fs.existsSync(file))return{ok:false,error:'Não achei o arquivo.'};
     if(!ffOk())return{ok:false,error:'O programa de edição ainda não está instalado.'};
     const pr=await probe(file);if(!pr.video||!pr.dur)return{ok:false,novideo:1};
     try{const d=FRD();for(const n of fs.readdirSync(d)){const q=path.join(d,n);if(Date.now()-fs.statSync(q).mtimeMs>864e5)fs.rmSync(q,{recursive:true,force:true})}}catch{}
@@ -148,9 +165,33 @@ module.exports=function setup(ipcMain,H){
       const r=await ff(['-y','-ss',t.toFixed(2),'-i',file,'-frames:v','1','-vf','scale=640:-2','-q:v','5',out]);if(r.ok&&fs.existsSync(out))items.push({t:Math.round(t),path:out})}
     if(!items.length)return{ok:false,error:'Não consegui tirar quadros do vídeo.'};return{ok:true,dur:pr.dur,items}}catch(x){return{ok:false,error:String(x&&x.message||x)}}});
 
+  /* ---------- v63.85 Viper: baixar o video do anuncio, salvar em Downloads e transcrever a fala ---------- */
+  const VDIR=()=>{const d=path.join(D(),'viper');try{fs.mkdirSync(d,{recursive:true})}catch{}return d};
+  const vOk=u=>{try{const x=new URL(String(u));return x.protocol=='https:'&&/(^|\.)(fbcdn\.net|fbsbx\.com|facebook\.com|cdninstagram\.com|akamaihd\.net)$/i.test(x.hostname)||(!!process.env.SL_VGET_OK&&x.protocol=='http:')}catch{return false}};
+  const vGet=(url,dest,hops)=>new Promise((res,rej)=>{hops=hops||0;if(hops>5)return rej(new Error('Muitos redirecionamentos.'));const lib=/^https:/i.test(url)?require('https'):require('http');
+    const rq=lib.get(url,{headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'},timeout:25000},r=>{
+      if(r.statusCode>=300&&r.statusCode<400&&r.headers.location){r.resume();let n;try{n=new URL(r.headers.location,url).href}catch{return rej(new Error('Link inválido.'))}if(!vOk(n))return rej(new Error('Link não permitido.'));return vGet(n,dest,hops+1).then(res,rej)}
+      if(r.statusCode!=200){r.resume();return rej(new Error('O vídeo não está mais disponível ('+r.statusCode+'). Abra o anúncio na Meta e busque de novo.'))}
+      let n=0;const out=fs.createWriteStream(dest+'.part');r.on('data',d=>{n+=d.length;if(n>250e6){rq.destroy(new Error('Vídeo grande demais.'))}});r.pipe(out);out.on('finish',()=>{try{fs.renameSync(dest+'.part',dest);res(dest)}catch(x){rej(x)}});out.on('error',rej);r.on('error',rej)});
+    rq.on('timeout',()=>rq.destroy(new Error('A conexão demorou demais.')));rq.on('error',rej)});
+  const vFile=async(id,url)=>{const f=path.join(VDIR(),String(id).replace(/[^\w-]/g,'_').slice(0,40)+'.mp4');try{if(fs.statSync(f).size>1000)return f}catch{}
+    try{const d=VDIR();for(const n of fs.readdirSync(d)){const q=path.join(d,n);if(Date.now()-fs.statSync(q).mtimeMs>3*864e5)fs.rmSync(q,{force:true})}}catch{}
+    await vGet(url,f);return f};
+  ipcMain.handle('adl:vget',async(_,{id,url,mode,name})=>{try{
+    if(!vOk(url))return{ok:false,error:'Este anúncio não tem um vídeo que eu consiga baixar.'};
+    if(mode=='save'){const f=await vFile(id,url);let dir;try{dir=require('electron').app.getPath('downloads')}catch{dir=require('os').homedir()}try{fs.mkdirSync(dir,{recursive:true})}catch{}
+      const base=String(name||'anuncio '+id).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'anuncio';let out=path.join(dir,base+'.mp4'),k=2;while(fs.existsSync(out))out=path.join(dir,base+' ('+(k++)+').mp4');fs.copyFileSync(f,out);return{ok:true,out,name:path.basename(out)}}
+    if(mode=='text'){if(!ffOk())return{ok:false,need:'ffmpeg'};if(!(H.vz&&H.vz.ready()))return{ok:false,need:'voz'};
+      const f=await vFile(id,url),pr=await probe(f);if(!pr.audio)return{ok:false,error:'Este vídeo não tem áudio (sem fala para transcrever).'};
+      const wav=path.join(H.vz.tmp(),'sl-vp-'+Date.now()+'.wav');const r0=await ff(['-y','-i',f,'-vn','-ac','1','-ar','16000','-c:a','pcm_s16le',wav]);if(!r0.ok)return{ok:false,error:'Não consegui ler o áudio do vídeo.'};
+      const r=await H.vz.run(['-f',wav,'-nt','-np','-pp','--prompt','Certo. Oferta, curso, método, resultado, garantia, oferta limitada, clique no botão.'],{});try{fs.rmSync(wav,{force:true})}catch{}
+      if(!r.ok)return{ok:false,error:r.error||'Não consegui transcrever.'};let t=H.vz.fixTerms(String(r.out||'').replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean).join(' ').replace(/\s+/g,' ').trim());
+      if(!t)return{ok:false,error:'Não ouvi fala neste vídeo (pode ser só música).'};const ss=t.split(/(?<=[.!?…])\s+/),pa=[];for(let i=0;i<ss.length;i+=3)pa.push(ss.slice(i,i+3).join(' '));return{ok:true,text:pa.join('\n\n'),dur:pr.dur}}
+    return{ok:false,error:'Pedido inválido.'}}catch(x){return{ok:false,error:String(x&&x.message||x)}}});
+
   /* ---------- v63.84: editor manual (ondas do audio + exportar a linha do tempo) ---------- */
   ipcMain.handle('ed:peaks',async(_,{file})=>{try{
-    if(typeof file!='string'||!MEDIA.test(file)||!fs.existsSync(file))return{ok:false,error:'Não achei o arquivo.'};
+    if(typeof file!='string'||!isM(file)||!fs.existsSync(file))return{ok:false,error:'Não achei o arquivo.'};
     if(!ffOk())return{ok:false,error:'O programa de edição ainda não está instalado.'};
     const pr=await probe(file);if(!pr.audio&&!pr.video)return{ok:false,error:'Não consegui ler este arquivo.'};
     if(!pr.audio)return{ok:true,dur:pr.dur,video:pr.video,peaks:''};
@@ -167,12 +208,12 @@ module.exports=function setup(ipcMain,H){
     try{
       if(!ffOk())return fail('O programa de edição ainda não está instalado.');
       fmt=['mp3','wav','m4a','mp4'].includes(fmt)?fmt:'mp3';q=['alta','media','baixa'].includes(q)?q:'alta';
-      const F=new Map();for(const f of Array.isArray(files)?files:[]){if(f&&typeof f.path=='string'&&MEDIA.test(f.path)&&fs.existsSync(f.path))F.set(String(f.id),{path:f.path})}
+      const F=new Map();for(const f of Array.isArray(files)?files:[]){if(f&&typeof f.path=='string'&&isM(f.path)&&fs.existsSync(f.path))F.set(String(f.id),{path:f.path})}
       let C=(Array.isArray(clips)?clips:[]).map(c=>({f:String(c.f),a:+c.a,b:+c.b,t:+c.t})).filter(c=>F.has(c.f)&&isFinite(c.a)&&isFinite(c.b)&&isFinite(c.t)&&c.b-c.a>0.01&&c.a>=0&&c.t>=0).sort((x,y)=>x.t-y.t).slice(0,600);
       if(!C.length)return fail('Não há nada na linha do tempo para exportar.');
       const used=[...new Set(C.map(c=>c.f))],info={};let anyV=false;
       for(const k of used){info[k]=await probe(F.get(k).path);if(info[k].video)anyV=true}
-      if(fmt=='mp4'&&!anyV)return fail('Estes arquivos não têm vídeo. Escolha MP3, WAV ou M4A.');
+      /* v63.85: so audio tambem sai em MP4 (imagem preta) */
       const wantV=fmt=='mp4',segs=[];let cur=0;
       for(const c of C){const d=c.b-c.a;if(c.t>cur+.004)segs.push({gap:1,d:c.t-cur});segs.push({c,d});cur=Math.max(cur,c.t)+d}
       const f3=n=>n.toFixed(3),idx=Object.fromEntries(used.map((k,i)=>[k,i]));let fc='';
@@ -189,7 +230,7 @@ module.exports=function setup(ipcMain,H){
       ev(4,'Exportando…');const r=await ff(a,{reg,onTime:t=>ev(4+Math.min(1,t/(tot||1))*95,'Exportando…')});try{fs.rmSync(sf,{force:true})}catch{}
       if(j.canceled)return fail('Parado.');if(!r.ok)return fail('Não consegui exportar. Confira se os arquivos ainda estão no mesmo lugar.');
       J.delete(id);ev(100,'Pronto');return{ok:true,id,name:path.basename(out),out,dur:tot}}catch(x){try{J.delete(id)}catch{}return{ok:false,error:String(x&&x.message||x),canceled:j.canceled}}});
-  ipcMain.handle('usage:get',()=>USO.get());
+  ipcMain.handle('usage:get',()=>USO.refresh());
 
   /* nome no padrao do usuario: "Cv 21 Som Pro editado" */
   function outName(nm){const base=nm.replace(/\.[^.]+$/,'');const m=/cv[\s_\-]*(\d+)[\s_\-]+(?:som[\s_\-]+)?([^\s_\-]+)[\s_\-]+som/i.exec(base)||/cv[\s_\-]*(\d+)[\s_\-]+som[\s_\-]+([^\s_\-]+)/i.exec(base);
@@ -210,7 +251,7 @@ module.exports=function setup(ipcMain,H){
     const ev=(pct,txt)=>send(wc,'av:evt',{k:'job',id,pct:Math.max(0,Math.min(100,Math.round(pct))),txt});
     const fail=m=>{J.delete(id);return{ok:false,error:m,canceled:j.canceled}};
     try{
-      if(typeof file!='string'||!MEDIA.test(file)||!fs.existsSync(file))return fail('Não achei o arquivo.');
+      if(typeof file!='string'||!isM(file)||!fs.existsSync(file))return fail('Não achei o arquivo.');
       if(!ffOk())return fail('O programa de edição ainda não está instalado.');
       const needV=kind=='clean'||kind=='text'||kind=='srt';if(needV&&!(H.vz&&H.vz.ready()))return fail('O reconhecimento de voz ainda não está instalado.');
       const name=path.basename(file),base=outName(name),jd=path.join(OUT(),id);fs.mkdirSync(jd,{recursive:true});

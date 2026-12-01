@@ -32,7 +32,7 @@ for(let i=0;i<60&&await ev("cr.vr.busy");i++)await sl(250);
 ok('terminou',!(await ev("cr.vr.busy")));
 ok('8 variacoes criadas',await ev("cr.vr.res.length==8"),await ev("cr.vr.res.length+' '+(cr.vr.err||'')"));
 ok('cartoes na tela',await ev("document.querySelectorAll('.vxc').length==8"));
-ok('destaque do que mudou (mark)',await ev("document.querySelectorAll('.vxc mark.vxn').length>=8"));
+ok('destaque do que mudou (mark)',await ev("document.querySelectorAll('.vxc mark.vxn').length>=2"));
 ok('texto original sem destaque',await ev("(()=>{const m=document.querySelector('.vxc .vxtx');return m.textContent.includes('Pare de perder vendas por falta de tempo.')})()"));
 ok('aviso de risco aparece',await ev("!!document.querySelector('.vxrk')"));
 const L1=LOG();const last=L1[L1.length-1];

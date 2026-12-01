@@ -14,18 +14,19 @@ var RX=/(?:Identifica[çc][ãa]o da biblioteca|ID da biblioteca|Library ID)\\s*:
 var MP={jan:0,fev:1,mar:2,abr:3,mai:4,jun:5,jul:6,ago:7,set:8,out:9,nov:10,dez:11,feb:1,apr:3,may:4,aug:7,sep:8,oct:9,dec:11};
 function pdate(s){s=String(s||'');var m=/(\\d{1,2})\\s+de\\s+([A-Za-zçÇ]+)\\.?\\s+de\\s+(\\d{4})/i.exec(s);if(m){var k=MP[m[2].slice(0,3).toLowerCase()];if(k!=null)return Date.UTC(+m[3],k,+m[1])}
 m=/([A-Za-z]{3,9})\\.?\\s+(\\d{1,2}),?\\s+(\\d{4})/.exec(s);if(m){var k2=MP[m[1].slice(0,3).toLowerCase()];if(k2!=null)return Date.UTC(+m[3],k2,+m[2])}return 0}
+function eng(t,re){var m=re.exec(t);return m?m[1].replace(/\\s+/g,' ').trim().slice(0,12):''}
 var out=[],seen={},all=document.querySelectorAll('span,div');
 for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length>2)continue;var t=e.textContent||'';if(t.length>90||t.length<12)continue;var m=RX.exec(t);if(!m||seen[m[1]])continue;
  var card=e,p=e.parentElement;while(p&&p!==document.body){var tx=p.innerText||'';if(tx.length>7000)break;var c=tx.match(RXG);if(c&&c.length>1)break;card=p;p=p.parentElement}
  seen[m[1]]=1;var tx=(card.innerText||'').trim(),lines=tx.split('\\n').map(function(x){return x.trim()}).filter(Boolean);
  var sm=/(?:Veicula[çc][ãa]o iniciada em|Started running on)\\s*:?\\s*([^\\n]+)/i.exec(tx),st=sm?pdate(sm[1]):0,vm=/(\\d+)\\s+an[úu]ncios?\\s+(?:usam|usa|utilizam)\\s+este\\s+criativo/i.exec(tx)||/(\\d+)\\s+ads?\\s+(?:use|uses)\\s+this\\s+creative/i.exec(tx);
  var sp=-1;for(var k=0;k<lines.length;k++){if(/^(Patrocinado|Sponsored)$/i.test(lines[k])){sp=k;break}}
- var adv=sp>0?lines[sp-1]:'',cp=[];if(sp>=0){for(var q=sp+1;q<lines.length&&cp.length<7;q++){var L=lines[q];if(/^(Saiba mais|Comprar agora|Learn more|Shop now|Cadastre-se|Sign up|Enviar mensagem|Send message|Ver mais|See more|Baixar|Download|Obter oferta|Get offer|Assistir|Watch more|Reservar|Book now|Fale conosco|Contact us|Ligar agora|Call now|Instalar agora|Install now|Inscreva-se|Subscribe)$/i.test(L))break;if(/^[A-Z0-9][A-Z0-9.\\-]+\\.[A-Z]{2,}(\\/.*)?$/.test(L))break;if(/^\\d{1,2}:\\d{2}\\s*\\/\\s*\\d{1,2}:\\d{2}$/.test(L))continue;cp.push(L)}}
+ var adv=sp>0?lines[sp-1]:'',cp=[];if(sp>=0){for(var q=sp+1;q<lines.length&&cp.length<10;q++){var L=lines[q];if(/^(Saiba mais|Comprar agora|Learn more|Shop now|Cadastre-se|Sign up|Enviar mensagem|Send message|Ver mais|See more|Baixar|Download|Obter oferta|Get offer|Assistir|Watch more|Reservar|Book now|Fale conosco|Contact us|Ligar agora|Call now|Instalar agora|Install now|Inscreva-se|Subscribe)$/i.test(L))break;if(/^[A-Z0-9][A-Z0-9.\\-]+\\.[A-Z]{2,}(\\/.*)?$/.test(L))break;if(/^\\d{1,2}:\\d{2}\\s*\\/\\s*\\d{1,2}:\\d{2}$/.test(L))continue;cp.push(L)}}
  var link='',pid='',ps=card.querySelectorAll('a[href]');
  for(var a=0;a<ps.length;a++){var h=ps[a].getAttribute('href')||'';var pm=/view_all_page_id=(\\d+)/.exec(h);if(pm&&!pid)pid=pm[1];if(!link){var lm=/l\\.facebook\\.com\\/l\\.php\\?u=([^&]+)/.exec(h);if(lm){try{link=decodeURIComponent(lm[1])}catch(x){}}else if(/^https?:\\/\\//.test(h)&&!/facebook\\.com|fb\\.com|instagram\\.com|fbcdn/.test(h))link=h}}
  if(!adv){for(var a2=0;a2<ps.length;a2++){var h2=ps[a2].getAttribute('href')||'';if(/facebook\\.com\\/[^\\/?]+\\/?$/.test(h2)&&(ps[a2].innerText||'').trim()){adv=ps[a2].innerText.trim();break}}}
- var vid=!!card.querySelector('video'),thumb='',bs=0,im=card.querySelectorAll('img[src]');for(var b=0;b<im.length;b++){var r=im[b].getBoundingClientRect(),sz=r.width*r.height;if(sz>bs&&sz>6000){bs=sz;thumb=im[b].src}}
- out.push({id:m[1],adv:adv.slice(0,120),pid:pid,st:st,versions:vm?+vm[1]:1,copy:cp.join(' ').slice(0,700),link:link.slice(0,500),media:vid?'video':(thumb?'imagem':''),thumb:thumb.slice(0,600)})}
+ var vd=card.querySelector('video'),vid=!!vd,vsrc='',poster='';if(vd){vsrc=vd.currentSrc||vd.getAttribute('src')||'';if(!vsrc){var so=vd.querySelector('source[src]');if(so)vsrc=so.getAttribute('src')||''}poster=vd.getAttribute('poster')||''}var thumb='',bs=0,im=card.querySelectorAll('img[src]');for(var b=0;b<im.length;b++){var r=im[b].getBoundingClientRect(),sz=r.width*r.height;if(sz>bs&&sz>6000){bs=sz;thumb=im[b].src}}if(!thumb&&poster)thumb=poster;
+ out.push({id:m[1],adv:adv.slice(0,120),pid:pid,st:st,versions:vm?+vm[1]:1,copy:cp.join(' ').slice(0,1000),link:link.slice(0,500),media:vid?'video':(thumb?'imagem':''),thumb:thumb.slice(0,600),vsrc:/^https?:\\/\\//.test(vsrc)?vsrc.slice(0,1500):'',likes:eng(tx,/([\\d][\\d.,]*\\s*(?:mil|mi|k|m)?)\\s*(?:curtidas|rea[çc][õo]es|likes|reactions)/i),shares:eng(tx,/([\\d][\\d.,]*\\s*(?:mil|mi|k|m)?)\\s*(?:compartilhamentos|compartilhadas|shares)/i),comments:eng(tx,/([\\d][\\d.,]*\\s*(?:mil|mi|k|m)?)\\s*(?:coment[áa]rios|comments)/i)})}
 return JSON.stringify(out)})()`;
 
 const COOKIE=`(function(){var b=document.querySelectorAll('button,div[role=button],span[role=button]');for(var i=0;i<b.length;i++){var t=(b[i].innerText||'').trim();if(/^(Permitir todos os cookies|Permitir cookies essenciais e opcionais|Allow all cookies|Aceitar tudo|Recusar cookies opcionais|Decline optional cookies|Aceitar todos os cookies)$/i.test(t)){try{b[i].click()}catch(x){}return 1}}return 0})()`;
@@ -52,7 +53,7 @@ module.exports=function setup(ipcMain,H){
   ipcMain.handle('adl:search',async(e,o)=>{
     o=o&&typeof o=='object'?o:{};if(cur)return{ok:false,error:'Já estou buscando. Espere terminar ou toque em Parar.'};
     if(!o.pid&&!String(o.q||'').trim()&&!process.env.SL_ADL_URL)return{ok:false,error:'Digite o que buscar (palavra-chave ou nome do anunciante).'};
-    const wc=e.sender,depth=DEPTH[o.depth]||DEPTH.normal,st={canceled:0};cur=st;const w=mkWin(!!o.visible);const ads=new Map();
+    const wc=e.sender,mx=Math.max(0,Math.min(300,+o.max||0)),depth=mx?Math.min(45,Math.max(3,Math.ceil(mx/6)+3)):(DEPTH[o.depth]||DEPTH.normal),st={canceled:0};cur=st;const w=mkWin(!!o.visible);const ads=new Map();
     try{
       send(wc,{k:'p',n:0,txt:'Abrindo a Biblioteca de Anúncios…'});
       await Promise.race([w.loadURL(urlFor(o)).catch(()=>{}),sl(30000)]);
@@ -62,7 +63,7 @@ module.exports=function setup(ipcMain,H){
       await grab();
       if(!ads.size&&cnt.login)return{ok:false,needVisible:1,error:'A Meta pediu login ou uma verificação. Marque "Mostrar a janela" e tente de novo.'};
       let still=0,lastH=0;
-      for(let i=0;i<depth&&!st.canceled;i++){
+      for(let i=0;i<depth&&!st.canceled&&!(mx&&ads.size>=mx);i++){
         send(wc,{k:'p',n:ads.size,txt:'Lendo anúncios… '+ads.size+' encontrados'});
         const h=await ex(w,'(function(){window.scrollTo(0,document.documentElement.scrollHeight);return document.documentElement.scrollHeight})()',5000);
         await sl(2200+Math.floor(Math.random()*900));await grab();
