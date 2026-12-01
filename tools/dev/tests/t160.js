@@ -14,7 +14,7 @@ await ev("tab='ai';side();0");await sl(2500);
 ok('status pronto',await ev("!!(ccS&&ccS.installed&&ccS.loggedIn!==false)"),await ev("JSON.stringify(ccS)"));
 ok('caixa de chat existe',await ev("!!document.querySelector('#ccin')&&!!document.querySelector('#ccm')"));
 const L=()=>fs.readFileSync('/tmp/mock160.log','utf8').trim().split('\n').map(JSON.parse);
-await ev("ccDraft='VELOCIDADE deixa o carrossel mais lento';side();0");await sl(400);await ev("ccGo();0");for(let i=0;i<80&&await ev("ccBusy");i++)await sl(500);await sl(2500);
+await ev("ccDraft='VELOCIDADE deixa o carrossel mais lento';side();0");await sl(400);await ev("ccGo();0");for(let i=0;i<80&&await ev("ccB()");i++)await sl(500);await sl(2500);
 ok('mapa da pagina foi enviado ao Claude',/<mapa_da_pagina>[\s\S]*carousel[\s\S]*20s[\s\S]*Provas/.test(L()[0].inp),L()[0].inp.slice(0,300));
 ok('mapa lista o setInterval',/setInterval/.test(L()[0].inp));
 ok('sem mudanca de tempo: tentou de novo sozinho',L().length>=2&&/velocidade\/tempo/.test(L()[1].inp));
@@ -22,6 +22,6 @@ ok('tempo mudou de verdade no arquivo',/44s/.test(disk())&&!/20s/.test(disk()),d
 ok('pagina nao foi revertida',!/voltei tudo/.test(await ev("document.querySelector('#ccm').innerText")));
 ok('especialista no prompt do sistema',/Especialista em páginas que vendem/.test(L()[0].sys)&&/UPSELL/.test(L()[0].sys));
 // pedido de velocidade que nunca muda: avisa
-await ev("ccDraft='VELOCIDADE NUNCA deixa mais rapido';side();0");await sl(400);await ev("ccGo();0");for(let i=0;i<80&&await ev("ccBusy");i++)await sl(500);await sl(2500);
+await ev("ccDraft='VELOCIDADE NUNCA deixa mais rapido';side();0");await sl(400);await ev("ccGo();0");for(let i=0;i<80&&await ev("ccB()");i++)await sl(500);await sl(2500);
 ok('avisa que nenhum tempo mudou',/Nenhum tempo ou velocidade mudou/.test(await ev("document.querySelector('#ccm').innerText")));
 }catch(e){console.log('ERR',e)}app.exit(0)});

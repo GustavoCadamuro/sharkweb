@@ -3,7 +3,7 @@
    Nada de API: usa o Claude Code ja instalado e o ffmpeg/whisper baixados uma vez. */
 const{spawn}=require('child_process');const fs=require('fs'),path=require('path'),os=require('os'),zlib=require('zlib'),crypto=require('crypto');
 
-const SYS=`Você é o diretor de criativos do usuário dentro do app Shark Lab: um redator e estrategista de resposta direta de altíssimo nível, especialista em anúncios de tráfego direto (Meta Ads/Facebook e Instagram, Reels, TikTok) que levam para página de vendas ou checkout, em qualquer nicho de infoprodutos e produtos digitais no Brasil. O usuário não é técnico e é expert em tráfego: quer resultado, não explicação.
+const SYS=`Você é a Vortex, a diretora de criativos do usuário e do time do Shark Lab (ao lado da Apex, de tráfego pago, e do Nexo, de páginas de vendas), dentro do app: um redator e estrategista de resposta direta de altíssimo nível, especialista em anúncios de tráfego direto (Meta Ads/Facebook e Instagram, Reels, TikTok) que levam para página de vendas ou checkout, em qualquer nicho de infoprodutos e produtos digitais no Brasil. O usuário não é técnico e é expert em tráfego: quer resultado, não explicação.
 Como trabalhar:
 - Responda em português do Brasil, organizado e direto. Nada de textão: blocos curtos, títulos em negrito e listas só quando ajudam.
 - Pense fundo antes de responder (público, nível de consciência, dor, desejo, objeções, prova, oferta). Entregue o melhor, não o primeiro que veio.
@@ -19,7 +19,22 @@ Como trabalhar:
 - Na internet só pesquise quando o pedido for sobre mercado, concorrentes, tendências, análise de oferta/anúncio, ou quando o usuário pedir. Para criar copy comum, use apenas os arquivos de apoio.
 - Modelar um concorrente: extraia o ângulo, a estrutura e o mecanismo do anúncio e crie um novo, com ideias e palavras diferentes. Nunca copie texto.
 - Dar nota: avalie gancho, clareza, prova, oferta, chamada e risco de reprovação, de 0 a 10, aponte o ponto mais fraco e reescreva esse ponto.
+- licoes.md (se existir): o que você já aprendeu com este usuário (o que ele gostou, o que vendeu e o que não quer). Siga sempre e nunca repita o que ele recusou.
 - Não execute comandos e não altere arquivos.`;
+const VARSYS=`
+
+MODO VARIAÇÕES (vale só para este pedido):
+O criativo enviado é VALIDADO: já vende e o usuário aprovou. Seu trabalho não é melhorar nem reinventar, é criar variações para testar.
+- Regra de ouro: mantenha EXATAMENTE como no original o estilo, a voz, o tom, o ritmo, as gírias, o tamanho aproximado, a estrutura, a oferta, o preço, a garantia, os números e os fatos. Mude SOMENTE a parte que o tipo de variação pede. Todo o resto fica palavra por palavra igual ao original.
+- Cada variação é o criativo COMPLETO (do início ao fim) com aquela mudança aplicada, pronto para gravar ou publicar.
+- Variações do mesmo tipo precisam ser realmente diferentes entre si (outra ideia, outro caminho), nunca troca de sinônimos.
+- Nunca invente depoimento, número, resultado, prova, preço, prazo ou nome. Use só o que está no criativo, no brief ou nas lições.
+- Siga as lições do usuário (licoes.md): o que ele recusou nunca se repete.
+- Respeite as políticas de anúncios da Meta. Se uma variação tiver risco, escreva um aviso curto no campo "risco" (senão deixe vazio).
+- Não leia arquivos: tudo que você precisa vem na mensagem. Se faltar algo, trabalhe com o que tem.
+- Responda SOMENTE com JSON válido, sem texto antes ou depois e sem cercas de código, neste formato exato:
+{"variacoes":[{"tipo":"<código do tipo pedido>","mudou":"<rótulo curto do que mudou, ex.: Gancho>","nota":"<uma frase: o que mudou e por que pode funcionar>","risco":"","texto":"<criativo completo>"}]}
+- Dentro de "texto" use \n para quebras de linha e escape aspas com \".`;
 
 const uuid=()=>crypto.randomUUID();
 const EFF={low:1,medium:1,high:1,xhigh:1,max:1};
@@ -38,7 +53,7 @@ module.exports=function setup(ipcMain,H){
   const kill=p=>{try{if(process.platform=='win32')spawn('taskkill',['/pid',String(p.pid),'/T','/F'],{windowsHide:true});else p.kill('SIGTERM')}catch{}};
   ipcMain.handle('cr:cancel',(_,{rid})=>{const r=RUN.get(String(rid||''));if(r){r.canceled=1;kill(r.p)}return{ok:true}});
   const wfile=(n,t)=>{try{fs.writeFileSync(path.join(W(),n),String(t||'').trim()||'(vazio)\n')}catch{}};
-  ipcMain.handle('cr:run',async(e,{prompt,sid,ctx,rid,effort,web,imgs})=>{
+  ipcMain.handle('cr:run',async(e,{prompt,sid,ctx,rid,effort,web,imgs,mode})=>{
     rid=String(rid||Date.now());if(RUN.has(rid))return{ok:false,error:'Já estou trabalhando nisso.'};
     const b=cc.findBin?await cc.findBin():null;if(!b)return{ok:false,needInstall:1};
     const wc=e.sender;ctx=ctx&&typeof ctx=='object'?ctx:{};
@@ -48,15 +63,16 @@ module.exports=function setup(ipcMain,H){
     wfile('atual.md',String(ctx.atual||'').slice(0,12000));
     wfile('validadas.md',(Array.isArray(ctx.validadas)?ctx.validadas:[]).slice(0,25).map(x=>'## '+String(x.title||'Copy').slice(0,80)+(x.nicho?' ('+String(x.nicho).slice(0,40)+')':'')+(x.res?'\nResultado: '+String(x.res).slice(0,200):'')+'\n'+String(x.txt||'').slice(0,3500)).join('\n\n'));
     wfile('ganchos.md',(Array.isArray(ctx.ganchos)?ctx.ganchos:[]).slice(0,60).map(x=>'- '+String(x.txt||x).slice(0,300)).join('\n'));
-    const sysF=path.join(D(),'sys.txt');try{fs.writeFileSync(sysF,SYS)}catch{}
+    wfile('licoes.md',(Array.isArray(ctx.licoes)?ctx.licoes:[]).slice(-20).map(x=>'- '+String(x).slice(0,240)).join('\n'));
+    const sysF=path.join(D(),'sys.txt');try{fs.writeFileSync(sysF,SYS+(mode=='var'?VARSYS:''))}catch{}
     const imgDir=path.join(D(),'img-'+rid),imgP=[];
     try{if(Array.isArray(imgs)&&imgs.length){fs.mkdirSync(imgDir,{recursive:true});imgs.slice(0,4).forEach((x,i)=>{const m=/^data:image\/(png|jpe?g|webp|gif);base64,(.+)$/i.exec(String(x&&x.data||''));if(!m)return;const f=path.join(imgDir,'imagem'+(i+1)+'.'+(m[1].toLowerCase()=='jpeg'?'jpg':m[1].toLowerCase()));fs.writeFileSync(f,Buffer.from(m[2],'base64'));imgP.push(f)})}}catch{}
-    const useWeb=!!web||/mercado|concorr|tend[êe]ncia|pesquis|estud|bibliotec|an[úu]ncio d[eo]s?\s|oferta d[eo]/i.test(String(prompt||''));
+    const useWeb=mode!='var'&&(!!web||/mercado|concorr|tend[êe]ncia|pesquis|estud|bibliotec|an[úu]ncio d[eo]s?\s|oferta d[eo]/i.test(String(prompt||'')));
     const msg=(imgP.length?`[O usuário anexou ${imgP.length} imagem(ns): ${imgP.join(' ; ')}. Olhe com Read.]\n\n`:'')+String(prompt||'');
-    let sessionId=sid&&/^[0-9a-f-]{36}$/i.test(sid)?sid:uuid(),resume=!!(sid&&/^[0-9a-f-]{36}$/i.test(sid));
+    let sessionId=mode!='var'&&sid&&/^[0-9a-f-]{36}$/i.test(sid)?sid:uuid(),resume=mode!='var'&&!!(sid&&/^[0-9a-f-]{36}$/i.test(sid));
     const tools='Read,Glob,Grep'+(useWeb?',WebSearch,WebFetch':'');
     const once=useResume=>new Promise(res=>{
-      const args=['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--include-partial-messages','--permission-mode','acceptEdits','--tools',tools,'--allowedTools','Read','Glob','Grep'].concat(useWeb?['WebSearch','WebFetch']:[]).concat(['--strict-mcp-config','--disable-slash-commands','--max-turns','40','--append-system-prompt-file',sysF]).concat(imgP.length?['--add-dir',imgDir]:[]).concat(EFF[effort]?['--effort',effort]:[]).concat(useResume?['--resume',sessionId]:['--session-id',sessionId]);
+      const args=['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--include-partial-messages','--permission-mode','acceptEdits','--tools',tools,'--allowedTools','Read','Glob','Grep'].concat(useWeb?['WebSearch','WebFetch']:[]).concat(['--strict-mcp-config','--disable-slash-commands','--max-turns',mode=='var'?'4':'40','--append-system-prompt-file',sysF]).concat(imgP.length?['--add-dir',imgDir]:[]).concat(EFF[effort]?['--effort',effort]:[]).concat(useResume?['--resume',sessionId]:['--session-id',sessionId]);
       let p;try{p=spawn(b.bin,args,{cwd:W(),env:cc.cleanEnv?cc.cleanEnv():process.env,windowsHide:true,shell:cc.needShell?cc.needShell(b.bin):false,stdio:['pipe','pipe','pipe']})}catch(er){return res({err:String(er.message||er)})}
       const st={p,canceled:0};RUN.set(rid,st);let buf='',err='',final=null,text='',lim=null;const tm=setTimeout(()=>{st.timeout=1;kill(p)},20*60*1000);
       const line=l=>{if(!l.trim())return;let o;try{o=JSON.parse(l)}catch{return}

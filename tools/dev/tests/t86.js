@@ -61,7 +61,7 @@ ok('rede falhou: mantém aviso',/Renova em/.test(await ev("document.querySelecto
 ok('mostra erro',/Sem conexão/.test(await ev("document.querySelector('#hsr').textContent")),await ev("document.querySelector('#hsr').textContent"));
 FAIL=null;
 // 8) proteção: painel no estado vazio
-await ev("abrir('pm1')");await sl(3500);
+await ev("abrir('pm1')");await sl(3500);await ev("tab='el';side();0");await sl(500);
 ok('painel proteção',await ev("document.querySelectorAll('.prt .psw').length")==3);
 ok('padrão: baixar ON, zoom OFF, print OFF',await ev("JSON.stringify([...document.querySelectorAll('.prt .psw')].map(x=>x.checked))")=='[true,false,false]');
 fs.writeFileSync('/tmp/hs86c.png',(await w.webContents.capturePage()).toPNG());

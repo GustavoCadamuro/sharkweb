@@ -10,8 +10,9 @@ const errs=[];w.webContents.on('console-message',(e,l,m)=>{if(l>=3)errs.push(m)}
 await sl(1500);const ev=c=>w.webContents.executeJavaScript(c);
 ok('itens no menu (Criativos 1o)',await ev("(()=>{const n=[...document.querySelectorAll('#side .nav')].map(x=>x.dataset.v);return n[2]=='cri'&&n.indexOf('adl')==n.indexOf('prod')+1})()"));
 await ev("go('cri');0");await sl(2500);
-ok('tela criativos abre',await ev("!!document.querySelector('.crgrid')"),await ev("document.querySelector('#main').innerText.slice(0,200)"));
-ok('3 abas',await ev("document.querySelectorAll('.crtabs button').length")==3);
+ok('tela inicial da Vortex abre',await ev("cr.tab=='home'&&document.querySelectorAll('.vxcd').length==5"),await ev("document.querySelector('#main').innerText.slice(0,200)"));
+await ev("vxGoTab('criar');0");await sl(1200);
+ok('criar com a Vortex abre',await ev("!!document.querySelector('.crgrid')"),await ev("document.querySelector('#main').innerText.slice(0,200)"));
 ok('painel de briefing',await ev("!!document.querySelector('.crbrief')"));
 ok('botoes de acao',(await ev("document.querySelectorAll('.crab').length"))>=10,await ev("document.querySelectorAll('.crab').length"));
 await ev("crSend('Crie um gancho para um curso de inglês');0");for(let i=0;i<60&&await ev("cr.busy");i++)await sl(300);await sl(800);

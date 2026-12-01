@@ -13,7 +13,7 @@ const disk=()=>fs.readFileSync(d+'/index.html','utf8');
 await ev("tab='ai';side();0");await sl(2500);
 const sz0=fs.statSync(d+'/img/grande.png').size;
 await ev("document.querySelector('#ccin').value='otimiza as imagens pesadas do site';ccGo();0");
-for(let i=0;i<120&&await ev("ccBusy");i++)await sl(500);await sl(1500);
+for(let i=0;i<120&&await ev("ccB()");i++)await sl(500);await sl(1500);
 const L=fs.readFileSync('/tmp/mock158.log','utf8').trim().split('\n').map(JSON.parse);const msg=fs.existsSync('/tmp/mock158.log')?L[L.length-1]:null;
 console.log('SRC',(disk().match(/<img[^>]*>/)||[''])[0]);
 ok('claude foi avisado do resultado',!!msg);

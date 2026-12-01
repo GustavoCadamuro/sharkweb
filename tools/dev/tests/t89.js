@@ -6,7 +6,7 @@ require('/home/claude/sharkweb/desktop/main.js');
 const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined?' '+x:''));
 app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50);w=BrowserWindow.getAllWindows().find(x=>x.webContents.getURL().startsWith('file:'))}
 w.webContents.on('console-message',(e,l,m)=>{if(l>=3)console.log('CONSOLE',m)});w.show();w.focus();await sl(1500);const ev=c=>w.webContents.executeJavaScript(c);
-await ev("abrir('pm1')");await sl(3000);
+await ev("abrir('pm1')");await sl(3000);await ev("tab='el';side();0");await sl(500);
 ok('publicada sem alterações',await ev("dirty()")===false,await ev("dirty()"));
 await ev("document.querySelectorAll('.prt .psw')[2].click()");await sl(400);
 ok('mexeu na proteção -> com alterações',await ev("dirty()")===true);

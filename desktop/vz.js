@@ -1,6 +1,6 @@
 'use strict';
 /* v63.77: reconhecimento de voz no proprio PC (whisper.cpp), com pontuacao. Baixa uma vez (programa + modelo) e depois funciona offline, sem API e sem custo. */
-const{spawn}=require('child_process');const fs=require('fs'),path=require('path'),os=require('os');
+const{spawn}=require('child_process');const netm=require('net');const fs=require('fs'),path=require('path'),os=require('os');
 const ZIPS=()=>process.env.SL_VZ_ZIP_URL?[process.env.SL_VZ_ZIP_URL]:['https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip','https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-x64.zip'];
 const MODEL=()=>process.env.SL_VZ_MODEL_URL||'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin';
 const PROMPT='Certo. Chat, upsell, downsell, front, hook, copy, criativo, checkout, pixel, Shark Lab, Cakto, Facebook.';
@@ -46,7 +46,7 @@ module.exports=function setup(ipcMain,H,net){
       busy=0;return{ok:true}}
     catch(x){busy=0;return{ok:false,error:String(x.message||x)}}});
 
-  ipcMain.handle('vz:run',(_,{wav,prev})=>new Promise(res=>{
+  const runCli=({wav,prev})=>new Promise(res=>{
     if(!ready())return res({ok:false,error:'O reconhecimento de voz ainda não está instalado.'});if(run)return res({ok:false,error:'Já estou transcrevendo.'});
     let buf;try{buf=Buffer.from(wav)}catch{return res({ok:false,error:'áudio inválido'})}if(buf.length<2000||buf.length>60e6)return res({ok:false,error:'áudio inválido'});
     const f=path.join(tmpBase(),'sl-voz-'+Date.now()+'.wav');try{fs.writeFileSync(f,buf)}catch(x){return res({ok:false,error:String(x.message||x)})}
@@ -55,7 +55,42 @@ module.exports=function setup(ipcMain,H,net){
     let p;try{p=spawn(bin,['-m',model(),'-f',f,'-l','pt','-nt','-np','-bs','1','-bo','1','-nf','-t',String(th),'--prompt',PROMPT+(typeof prev=='string'&&prev.trim()?' '+prev.trim().slice(-160):'')],{cwd:path.dirname(bin),windowsHide:true})}catch(x){return fin({ok:false,error:String(x.message||x)})}
     const tm=setTimeout(()=>{try{p.kill()}catch{}fin({ok:false,error:'Demorou demais para transcrever.'})},150000);
     p.stdout.on('data',d=>out+=d);p.stderr.on('data',d=>er+=d);p.on('error',x=>fin({ok:false,error:String(x.message||x)}));
-    p.on('close',c=>{let t=out.replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean).join(' ').replace(/\s+/g,' ').trim();if(GHOST.test(t))t='';if(c!==0&&!t)return fin({ok:false,error:'Não consegui transcrever.'+(er?' '+er.trim().split('\n').slice(-1)[0].slice(0,100):'')});fin({ok:true,text:fixTerms(t)})})}));
+    p.on('close',c=>{let t=out.replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean).join(' ').replace(/\s+/g,' ').trim();if(GHOST.test(t))t='';if(c!==0&&!t)return fin({ok:false,error:'Não consegui transcrever.'+(er?' '+er.trim().split('\n').slice(-1)[0].slice(0,100):'')});fin({ok:true,text:fixTerms(t)})})});
+  /* modo servidor: o modelo fica carregado na memoria enquanto voce usa o microfone, entao cada trecho de fala
+     transcreve bem mais rapido (sem recarregar o modelo toda vez). Se algo falhar, volta sozinho para o modo antigo. */
+  const findSrv=dir=>{try{for(const e of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,e.name);if(e.isDirectory()){const r=findSrv(p);if(r)return r}else if(/^whisper-server(\.exe)?$/i.test(e.name))return p}}catch{}return null};
+  const srvExe=()=>process.env.SL_WHISPER_SERVER||findSrv(BIN_DIR());
+  const freePort=()=>new Promise(res=>{const s=netm.createServer();s.once('error',()=>res(0));s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>res(p))})});
+  let SRV=null,srvFail=0,srvIdle=null;
+  const srvKill=()=>{clearTimeout(srvIdle);if(SRV){try{SRV.p.kill()}catch{}SRV=null}};
+  process.on('exit',srvKill);
+  async function srvUp(){
+    if(SRV&&SRV.ok)return SRV;if(SRV&&SRV.starting)return SRV.starting;
+    const ex=srvExe();if(!ex||!ready()||srvFail>=2)return null;
+    const th=Math.max(2,Math.min(8,(os.cpus()||[]).length-1||4)),port=await freePort();if(!port)return null;
+    let p;try{p=spawn(ex,['-m',model(),'--host','127.0.0.1','--port',String(port),'-t',String(th),'-l','pt','-nf','-bs','1','-bo','1'],{cwd:path.dirname(ex),windowsHide:true,stdio:['ignore','pipe','pipe']})}catch{srvFail++;return null}
+    const me={p,port,ok:false};SRV=me;p.stdout.on('data',()=>{});p.stderr.on('data',()=>{});
+    p.on('error',()=>{if(SRV===me)SRV=null;srvFail++});p.on('close',()=>{if(SRV===me)SRV=null});
+    me.starting=(async()=>{const t0=Date.now();while(Date.now()-t0<45000&&SRV===me){try{const r=await fetch('http://127.0.0.1:'+port+'/',{signal:AbortSignal.timeout(1500)});if(r.status<500){me.ok=true;break}}catch{}await sl(350)}
+      delete me.starting;if(!me.ok){try{p.kill()}catch{}if(SRV===me)SRV=null;srvFail++;return null}return me})();
+    return me.starting}
+  const sl=ms=>new Promise(r=>setTimeout(r,ms));
+  async function runSrv({wav,prev}){
+    const s=await srvUp();if(!s)return null;
+    let buf;try{buf=Buffer.from(wav)}catch{return null}if(buf.length<2000||buf.length>60e6)return null;
+    try{const fd=new FormData();fd.append('file',new Blob([buf],{type:'audio/wav'}),'a.wav');fd.append('temperature','0');fd.append('temperature_inc','0');fd.append('response_format','text');fd.append('language','pt');
+      fd.append('prompt',PROMPT+(typeof prev=='string'&&prev.trim()?' '+prev.trim().slice(-160):''));
+      const r=await fetch('http://127.0.0.1:'+s.port+'/inference',{method:'POST',body:fd,signal:AbortSignal.timeout(90000)});
+      if(!r.ok)throw new Error('HTTP '+r.status);let t=(await r.text()).replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
+      if(/^\{/.test(t)){try{t=String(JSON.parse(t).text||'').replace(/\s+/g,' ').trim()}catch{}}
+      if(GHOST.test(t))t='';clearTimeout(srvIdle);srvIdle=setTimeout(srvKill,10*60*1000);srvFail=0;return{ok:true,text:fixTerms(t)}}
+    catch{srvFail++;srvKill();return null}}
+  ipcMain.handle('vz:run',async(_,a)=>{
+    if(!ready())return{ok:false,error:'O reconhecimento de voz ainda não está instalado.'};
+    if(run)return{ok:false,error:'Já estou transcrevendo.'};
+    run=1;try{const r=await runSrv(a||{});if(r)return r}catch{}finally{run=0}
+    return runCli(a||{})});
+  ipcMain.handle('vz:warm',()=>{if(ready())srvUp().catch(()=>{});return{ok:true}});
   /* uso por outros modulos (edicao de audio/video): roda o whisper com argumentos proprios */
   return{ready,exe,model,fixTerms,tmp:tmpBase,
     run(args,o){o=o||{};return new Promise(res=>{if(!ready())return res({ok:false,error:'O reconhecimento de voz ainda não está instalado.'});

@@ -3,8 +3,8 @@
    só com ferramentas de arquivo (ler/editar). Guarda cópia antes de cada alteração para o botão Desfazer. */
 const{spawn,execFile}=require('child_process');const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto');
 
-const TEXT=/\.(html?|css|js|mjs|json|svg|txt|xml|map)$/i,SKIP=/^(_sl|node_modules$|\.git$)/i,MAXT=3e6;
-const SYS=`Você edita a página de vendas do usuário dentro do app Shark Lab. A sua pasta de trabalho é a pasta da página (o arquivo principal é index.html ou o HTML indicado na mensagem). O usuário não é técnico.
+const TEXT=/\.(html?|css|js|mjs|json|svg|txt|xml|map)$/i,SKIP=/^(_sl|node_modules$|\.git$)/i,MAXT=40e6;
+const SYS=`Você é o Nexo, o especialista em páginas de vendas do time do Shark Lab (junto da Apex, de tráfego, e da Vortex, de criativos). Você edita a página de vendas do usuário dentro do app Shark Lab. A sua pasta de trabalho é a pasta da página (o arquivo principal é index.html ou o HTML indicado na mensagem). O usuário não é técnico.
 Regras:
 - Responda em português do Brasil, bem curto (1 a 3 frases), dizendo o que mudou, sem jargão.
 - Leia o arquivo antes de editar: ele pode ter mudado desde a última mensagem. Faça só o que foi pedido, com a menor edição possível, e preserve o resto exatamente como está (scripts, pixels, links de checkout, ids, classes).
@@ -30,6 +30,7 @@ Especialista em páginas que vendem: quando o usuário pedir para criar, melhora
 - Memória: se o usuário disser uma preferência que deve valer sempre daqui para frente (ex.: "sempre", "nunca", "de agora em diante", "lembre que", "eu prefiro"), termine a resposta com uma última linha exatamente assim: MEMORIA: <regra curta em português>. Só faça isso quando ele disser claramente; nunca para pedidos pontuais e nunca invente preferências.`;
 
 const uuid=()=>crypto.randomUUID();
+const dLoad=f=>{try{const j=JSON.parse(fs.readFileSync(f,'utf8'));return j&&typeof j=='object'&&!Array.isArray(j)?j:{}}catch{return{}}};
 /* o texto vai para o Claude em JSON só com caracteres ASCII (\\uXXXX): acento nunca vira interrogação, qualquer que seja a página de código do Windows */
 const sendIn=t=>JSON.stringify({type:'user',message:{role:'user',content:String(t)}}).replace(/[\u007f-\uffff]/g,c=>'\\u'+('0000'+c.charCodeAt(0).toString(16)).slice(-4))+'\n';
 /* tira do HTML as pecinhas do editor (alca de arrastar etc.) que nunca devem ir para a pagina */
@@ -72,19 +73,27 @@ async function status(){
 /* ---- cópias de segurança ---- */
 function walk(dir,rel,out){let l;try{l=fs.readdirSync(path.join(dir,rel),{withFileTypes:true})}catch{return out}for(const f of l){if(SKIP.test(f.name))continue;const r=rel?rel+'/'+f.name:f.name;if(f.isDirectory())walk(dir,r,out);else if(f.isFile())out.push(r)}return out}
 const hashOf=b=>crypto.createHash('sha1').update(b).digest('hex');
+/* cofre de imagens: antes de cada pedido ao Claude, cada imagem da pagina fica guardada (pelo conteudo, sem duplicar). Assim nenhuma mudanca consegue perder uma imagem de vez */
+let IMGDIR='';
+const isImg=r=>/\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(r);
+function imgSafe(b){try{const h=hashOf(b),f=path.join(IMGDIR,h);if(fs.existsSync(f)){try{const t=new Date();fs.utimesSync(f,t,t)}catch{}}else{fs.mkdirSync(IMGDIR,{recursive:true});fs.writeFileSync(f,b)}return h}catch{return''}}
+function imgPrune(){try{const lim=Date.now()-60*864e5;for(const n of fs.readdirSync(IMGDIR)){const f=path.join(IMGDIR,n);if(fs.statSync(f).mtimeMs<lim)fs.rmSync(f,{force:true})}}catch{}}
+const imgStat=h=>({n:(h.match(/<img\b/gi)||[]).length,d:(h.match(/data:image\/[a-z+.-]+;base64,[A-Za-z0-9+\/=]+/gi)||[]).reduce((a,x)=>a+x.length,0)});
 function snapshot(dir,bkDir){const files={};fs.mkdirSync(path.join(bkDir,'files'),{recursive:true});
   for(const r of walk(dir,'',[])){const fp=path.join(dir,r);let st;try{st=fs.statSync(fp)}catch{continue}
     if(TEXT.test(r)&&st.size<=MAXT){const b=fs.readFileSync(fp);files[r]={t:1,h:hashOf(b)};const o=path.join(bkDir,'files',r);fs.mkdirSync(path.dirname(o),{recursive:true});fs.writeFileSync(o,b)}
+    else if(isImg(r)&&st.size<=25e6){let h='';try{h=imgSafe(fs.readFileSync(fp))}catch{}files[r]={t:0,s:st.size,h,img:1}}
     else files[r]={t:0,s:st.size}}
   return files}
 function diffSnap(dir,files){const now={};for(const r of walk(dir,'',[])){const fp=path.join(dir,r);let st;try{st=fs.statSync(fp)}catch{continue}now[r]=st}
-  const ch=[];for(const r of Object.keys(now)){const o=files[r];if(!o){ch.push(r);continue}if(o.t){if(now[r].size>MAXT){ch.push(r);continue}let b;try{b=fs.readFileSync(path.join(dir,r))}catch{continue}if(hashOf(b)!==o.h)ch.push(r)}else if(now[r].size!==o.s)ch.push(r)}
+  const ch=[];for(const r of Object.keys(now)){const o=files[r];if(!o){ch.push(r);continue}if(o.t){if(now[r].size>MAXT){ch.push(r);continue}let b;try{b=fs.readFileSync(path.join(dir,r))}catch{continue}if(hashOf(b)!==o.h)ch.push(r)}else if(now[r].size!==o.s)ch.push(r);else if(o.img&&o.h){try{if(hashOf(fs.readFileSync(path.join(dir,r)))!==o.h)ch.push(r)}catch{}}}
   for(const r of Object.keys(files))if(!now[r])ch.push(r);return ch}
 
 function restoreBk(dir,bkDir){const was=walk(path.join(bkDir,'files'),'',[]);
   for(const r of was){const o=path.join(dir,r);fs.mkdirSync(path.dirname(o),{recursive:true});fs.copyFileSync(path.join(bkDir,'files',r),o)}
   let snapList=null;try{snapList=JSON.parse(fs.readFileSync(path.join(bkDir,'list.json'),'utf8'))}catch{}
-  if(snapList)for(const r of walk(dir,'',[]))if(!snapList.includes(r)){try{fs.rmSync(path.join(dir,r),{force:true})}catch{}}}
+  if(snapList)for(const r of walk(dir,'',[]))if(!snapList.includes(r)){try{fs.rmSync(path.join(dir,r),{force:true})}catch{}}
+  try{const m=JSON.parse(fs.readFileSync(path.join(bkDir,'imgs.json'),'utf8'));for(const r of Object.keys(m)){const o=path.join(dir,r),sf=path.join(IMGDIR,m[r]);if(!fs.existsSync(sf))continue;let ok=false;try{ok=hashOf(fs.readFileSync(o))===m[r]}catch{}if(!ok){fs.mkdirSync(path.dirname(o),{recursive:true});fs.copyFileSync(sf,o)}}}catch{}}
 /* a pagina "quebrou"? compara como ela carregava antes e depois da mudanca */
 function brokenWhy(a,b){if(!a||!b)return'';
   if(b.load===0&&a.load!==0)return'a página não abre mais';
@@ -131,33 +140,37 @@ function intentOf(p){const t=String(p||'').trim();if(!t)return'edit';
   return'edit'}
 
 module.exports=function setup(ipcMain,H){
-  const BK=()=>path.join(H.userData(),'ccbak'),RUN=new Map();
+  const BK=()=>path.join(H.userData(),'ccbak'),RUN=new Map(),LASTMAP=new Map();IMGDIR=path.join(H.userData(),'imgsafe');setTimeout(imgPrune,20000);
   const send=(wc,o)=>{try{if(!wc.isDestroyed())wc.send('cc:evt',o)}catch{}};
   const okId=id=>/^[\w-]{2,40}$/.test(String(id||''));
   ipcMain.handle('cc:status',async()=>{try{return await status()}catch(e){return{installed:false,error:String(e.message||e)}}});
   ipcMain.handle('cc:cancel',(_,{id})=>{const r=RUN.get(id);if(!r)return{ok:true};r.canceled=1;kill(r.p);return{ok:true}});
   function kill(p){if(!p)return;try{if(process.platform=='win32')spawn('taskkill',['/pid',String(p.pid),'/T','/F'],{windowsHide:true});else p.kill('SIGTERM')}catch{}}
 
-  ipcMain.handle('cc:run',async(e,{id,prompt,sid,html,ops,keep,sel,rid,effort,imgs})=>{
+  ipcMain.handle('cc:run',async(e,{id,prompt,sid,html,ops,keep,sel,rid,effort,imgs,prod,prodName,pageName})=>{
     if(!okId(id))return{ok:false,error:'página inválida'};if(RUN.has(id))return{ok:false,error:'Já estou trabalhando nesta página. Espere terminar.'};
     const dir=path.join(H.MD(),id);if(!fs.existsSync(dir))return{ok:false,error:'Página não encontrada.'};
     const b=await findBin();if(!b)return{ok:false,needInstall:1};
     const wc=e.sender,stamp=Date.now()+'-'+Math.random().toString(36).slice(2,6),bkDir=path.join(BK(),id,stamp);
     const main=H.mainHtml(dir);if(!main)return{ok:false,error:'Esta página não tem HTML.'};
     try{const cur0=fs.readFileSync(dir+main,'utf8'),cl=cleanJunk(cur0);if(cl!==cur0)fs.writeFileSync(dir+main,cl)}catch{}
-    let files,FLAT=false;try{files=snapshot(dir,bkDir);const flat=typeof html=='string'&&html.length>200&&Array.isArray(ops)&&ops.length>0&&Array.isArray(keep)&&keep.length<ops.length;fs.writeFileSync(path.join(bkDir,'list.json'),JSON.stringify(Object.keys(files)));fs.writeFileSync(path.join(bkDir,'meta.json'),JSON.stringify({ops:flat?ops:null,time:Date.now(),prompt:String(prompt||'').slice(0,200)}));FLAT=flat}catch(er){try{fs.rmSync(bkDir,{recursive:true,force:true})}catch{}return{ok:false,error:'Não consegui guardar a cópia de segurança: '+String(er.message||er)}}
+    let IS0=null;try{IS0=imgStat(fs.readFileSync(dir+main,'utf8'))}catch{}
+    let files,FLAT=false;try{files=snapshot(dir,bkDir);try{fs.writeFileSync(path.join(bkDir,'imgs.json'),JSON.stringify(Object.fromEntries(Object.entries(files).filter(([r,o])=>o.img&&o.h).map(([r,o])=>[r,o.h]))))}catch{}const flat=typeof html=='string'&&html.length>200&&Array.isArray(ops)&&ops.length>0&&Array.isArray(keep)&&keep.length<ops.length;fs.writeFileSync(path.join(bkDir,'list.json'),JSON.stringify(Object.keys(files)));fs.writeFileSync(path.join(bkDir,'meta.json'),JSON.stringify({ops:flat?ops:null,time:Date.now(),prompt:String(prompt||'').slice(0,200)}));FLAT=flat}catch(er){try{fs.rmSync(bkDir,{recursive:true,force:true})}catch{}return{ok:false,error:'Não consegui guardar a cópia de segurança: '+String(er.message||er)}}
     const opsF=path.join(dir,'_sl_ops.json');
     /* edições visuais pendentes: a página como está na tela (com elas aplicadas) vira o arquivo principal e a lista zera */
     if(FLAT){try{fs.writeFileSync(dir+main,cleanJunk(html));fs.writeFileSync(opsF,JSON.stringify(keep));const m=main.replace(/^\//,'');if(files[m]&&files[m].t)files[m].h=hashOf(fs.readFileSync(dir+main))}catch(er){try{fs.rmSync(bkDir,{recursive:true,force:true})}catch{}return{ok:false,error:String(er.message||er)}}}
-    const memF=path.join(H.userData(),'cc-memoria.json'),mem=memLoad(memF);const sysF=path.join(H.userData(),'cc-sys.txt');try{fs.writeFileSync(sysF,SYS+(mem.length?'\n\nPreferências já combinadas com o usuário (siga sempre):\n'+mem.map(x=>'- '+x).join('\n'):''))}catch{}
+    const dF=path.join(H.userData(),'cc-diario.json'),pk=String(prod||'_').slice(0,40);let dj=dLoad(dF);const dOther=(Array.isArray(dj[pk])?dj[pk]:[]).filter(x=>x&&x.id!==id&&x.q).slice(-6),DIARY=dOther.length?'\n\nO que já foi pedido e feito nas OUTRAS páginas deste produto'+(prodName?' ('+String(prodName).slice(0,60)+')':'')+' (contexto para manter tudo coerente; não refaça nada disso aqui, a menos que peçam):\n'+dOther.map(x=>'- '+(x.n||'outra página')+': '+x.q+(x.a?' → '+x.a:'')).join('\n'):'';
+    const memF=path.join(H.userData(),'cc-memoria.json'),mem=memLoad(memF);const sysF=path.join(H.userData(),'cc-sys.txt');try{fs.writeFileSync(sysF,SYS+(mem.length?'\n\nPreferências já combinadas com o usuário (siga sempre):\n'+mem.map(x=>'- '+x).join('\n'):'')+DIARY)}catch{}
     const imgDir=path.join(H.userData(),'ccimg',id+'-'+stamp),imgP=[];
     try{if(Array.isArray(imgs)&&imgs.length){fs.mkdirSync(imgDir,{recursive:true});imgs.slice(0,4).forEach((x,i)=>{const m=/^data:image\/(png|jpe?g|webp|gif);base64,(.+)$/i.exec(String(x&&x.data||''));if(!m)return;const f=path.join(imgDir,'imagem'+(i+1)+'.'+(m[1].toLowerCase()=='jpeg'?'jpg':m[1].toLowerCase()));fs.writeFileSync(f,Buffer.from(m[2],'base64'));imgP.push(f)})}}catch{}
     const MODE=intentOf(prompt),MAP=pageMap(dir,main),SIG0=timingSig(dir),speedQ=MODE=='edit'&&SPEEDQ.test(String(prompt||''));
-    const effR=MODE=='chat'&&(!EFF[effort]||effort=='low'||effort=='medium')?'high':effort;
-    const msg=(imgP.length?`[O usuário anexou ${imgP.length} imagem(ns) para você olhar com a ferramenta Read: ${imgP.join(' ; ')}. São só referência visual: não copie para a página.]\n\n`:'')+`[Arquivo principal: ${main.replace(/^\//,'')}]\n\n`+(MAP?`<mapa_da_pagina>\n${MAP}\n</mapa_da_pagina>\n\n`:'')+'<modo>'+(MODE=='chat'?'conversa':'alterar')+'</modo>\n\n'+String(prompt||'')+(sel?`\n\n<selecionado>\n${String(sel).slice(0,6000)}\n</selecionado>`:'');
+    const pl=String(prompt||'').length,SIMPLE=MODE=='edit'&&pl<=220&&!imgP.length&&!sel&&!speedQ;
+    const effR=MODE=='chat'?((!EFF[effort]||effort=='low'||effort=='medium')&&pl>260?'high':effort):(SIMPLE&&(effort=='high'||effort=='xhigh'||effort=='max')?'medium':effort);
+    const mkMsg=withMap=>(imgP.length?`[O usuário anexou ${imgP.length} imagem(ns) para você olhar com a ferramenta Read: ${imgP.join(' ; ')}. São só referência visual: não copie para a página.]\n\n`:'')+`[Arquivo principal: ${main.replace(/^\//,'')}]\n\n`+(MAP&&withMap?`<mapa_da_pagina>\n${MAP}\n</mapa_da_pagina>\n\n`:'')+'<modo>'+(MODE=='chat'?'conversa':'alterar')+'</modo>\n\n'+String(prompt||'')+(sel?`\n\n<selecionado>\n${String(sel).slice(0,6000)}\n</selecionado>`:'');
     let sessionId=sid&&/^[0-9a-f-]{36}$/i.test(sid)?sid:uuid(),resume=!!(sid&&/^[0-9a-f-]{36}$/i.test(sid));
+    const MAPH=hashOf(MAP||''),msg=mkMsg(!(resume&&LASTMAP.get(id)===MAPH));
     const once=(useResume,m2)=>new Promise(res=>{
-      const args=['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--include-partial-messages','--permission-mode','acceptEdits','--tools',MODE=='chat'?'Read,Glob,Grep':'Read,Edit,Write,Glob,Grep','--strict-mcp-config','--disable-slash-commands','--max-turns','40','--append-system-prompt-file',sysF].concat(imgP.length?['--add-dir',imgDir]:[]).concat(EFF[effR]?['--effort',effR]:[]).concat(useResume?['--resume',sessionId]:['--session-id',sessionId]);
+      const args=['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--include-partial-messages','--permission-mode','acceptEdits','--tools',MODE=='chat'?'Read,Glob,Grep':'Read,Edit,Write,Glob,Grep','--strict-mcp-config','--disable-slash-commands','--max-turns','40','--append-system-prompt-file',sysF].concat(SIMPLE?['--model','sonnet']:[]).concat(imgP.length?['--add-dir',imgDir]:[]).concat(EFF[effR]?['--effort',effR]:[]).concat(useResume?['--resume',sessionId]:['--session-id',sessionId]);
       let p;try{p=spawn(b.bin,args,{cwd:dir,env:cleanEnv(),windowsHide:true,shell:needShell(b.bin),stdio:['pipe','pipe','pipe']})}catch(er){return res({err:String(er.message||er)})}
       const st={p,canceled:0};RUN.set(id,st);let buf='',err='',final=null,text='',lim=null;const tm=setTimeout(()=>{st.timeout=1;kill(p)},12*60*1000);
       const line=l=>{if(!l.trim())return;let o;try{o=JSON.parse(l)}catch{return}
@@ -174,8 +187,9 @@ module.exports=function setup(ipcMain,H){
     const rmImg=()=>{try{fs.rmSync(imgDir,{recursive:true,force:true})}catch{}};
     const baseP=H.probe&&MODE!='chat'?H.probe(id).catch(()=>null):Promise.resolve(null);
     let r=await once(resume);
-    if(resume&&r&&!r.canceled&&r.final&&r.final.is_error&&/no conversation found|session/i.test(String(r.final.result||r.err||''))&&!(r.text||'').trim()){sessionId=uuid();resume=false;r=await once(false)}
+    if(resume&&r&&!r.canceled&&r.final&&r.final.is_error&&/no conversation found|session/i.test(String(r.final.result||r.err||''))&&!(r.text||'').trim()){sessionId=uuid();resume=false;r=await once(false,mkMsg(true))}
     rmImg();
+    if(r&&r.final&&!r.final.is_error&&!r.canceled&&!r.timeout)LASTMAP.set(id,MAPH);else LASTMAP.delete(id);
     /* nada de mexer nos arquivos internos do Shark Lab */
     const changed=diffSnap(dir,files),out={ok:true,sid:sessionId,changed:changed.slice(0,40),n:changed.length,bk:(changed.length||FLAT)?stamp:null,flat:FLAT,main,mode:MODE};
     let reverted='',fixed=0,speedNo=0;
@@ -185,6 +199,10 @@ module.exports=function setup(ipcMain,H){
       if(r3&&r3.final&&!r3.final.is_error)r=r3;
       if(timingSig(dir)===SIG0)speedNo=1}
     {const c0=diffSnap(dir,files);changed.length=0;c0.forEach(x=>changed.push(x))}
+    /* guarda de imagens: se o pedido tirar ou apagar imagens sem você ter pedido, volta tudo ao que era antes */
+    if(MODE!='chat'&&changed.length&&!r.canceled&&IS0&&!/remov|tir[ae]\b|tira\b|apag|delet|exclu|elimin|sem (a |as )?(imagem|imagens|foto|fotos)|esconde|oculta/i.test(String(prompt||''))){let lost='';try{const IS1=imgStat(fs.readFileSync(dir+main,'utf8')),gone=changed.filter(x=>isImg(x)&&!fs.existsSync(path.join(dir,x)));
+      if(gone.length)lost='apagaria '+gone.length+' imagem'+(gone.length>1?'ns':'');else if(IS1.n<IS0.n)lost='tiraria '+(IS0.n-IS1.n)+' imagem'+(IS0.n-IS1.n>1?'ns':'')+' da página';else if(IS0.d>20000&&IS1.d<IS0.d*0.9)lost='perderia imagens que estão dentro da página'}catch{}
+      if(lost){try{restoreBk(dir,bkDir)}catch{}reverted='imagem: '+lost;changed.length=0}}
     if(MODE!='chat'&&changed.length&&!r.canceled&&!r.timeout&&H.probe){
       send(wc,{rid,k:'note',t:'Conferindo se a página ficou certa…'});
       const base=await baseP;let post=await H.probe(id).catch(()=>null),why=brokenWhy(base,post);
@@ -207,6 +225,7 @@ module.exports=function setup(ipcMain,H){
     if(!fin){out.error=/not logged|\/login|log in/i.test(errTxt)?'':(String(r.err||'').trim().split('\n').slice(-2).join(' ').slice(0,220)||'O Claude não respondeu.');if(/not logged|\/login|log in/i.test(errTxt))out.needLogin=1;return out}
     if(fin.is_error){if(/not logged|\/login|invalid api key|authentication|credentials/i.test(errTxt))out.needLogin=1;else if(r.lim||/limit|usage|quota|overload|rate/i.test(errTxt))out.limit=1;else out.error=String(fin.result||'Erro do Claude').slice(0,220);out.text=(r.text||'').trim();return out}
     const lr=learn(fin.result||r.text||'');out.text=lr.t;out.mode=MODE;{const fx=[];out.text=out.text.replace(/^[ \t]*AJUSTE:[ \t]*(.+)$/gim,(_,x)=>{const i=x.indexOf('|'),sel=(i<0?x:x.slice(0,i)).trim().replace(/^["'`]|["'`]$/g,''),why=(i<0?'':x.slice(i+1)).trim();if(sel&&fx.length<20)fx.push({sel:sel.slice(0,200),why:why.slice(0,260)});return''}).replace(/\n{3,}/g,'\n\n').trim();if(fx.length)out.fixes=fx}if(lr.L.length){const cur=memLoad(memF),add=lr.L.filter(x=>!cur.some(c=>c.toLowerCase()==x.toLowerCase()));if(add.length){try{fs.writeFileSync(memF,JSON.stringify(cur.concat(add).slice(-40)));out.learned=add}catch{}}}
+    if(MODE!='chat'&&changed.length&&!reverted){try{dj=dLoad(dF);const a=Array.isArray(dj[pk])?dj[pk]:[];a.push({id,n:String(pageName||'').slice(0,40),q:String(prompt||'').replace(/\s+/g,' ').slice(0,160),a:String(out.text||'').replace(/\s+/g,' ').slice(0,120),t:Date.now()});dj[pk]=a.slice(-20);fs.writeFileSync(dF,JSON.stringify(dj))}catch{}}
     return out});
   ipcMain.handle('cc:mem',()=>memLoad(path.join(H.userData(),'cc-memoria.json')));
   ipcMain.handle('cc:memdel',(_,{i})=>{const f=path.join(H.userData(),'cc-memoria.json'),a=memLoad(f);if(Number.isInteger(i)&&i>=0&&i<a.length)a.splice(i,1);try{fs.writeFileSync(f,JSON.stringify(a))}catch{}return a});
