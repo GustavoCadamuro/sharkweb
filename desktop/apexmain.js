@@ -148,6 +148,7 @@ module.exports = function (ipcMain, H) {
       const tm = setTimeout(() => { st.timeout = 1; kill(p) }, 6 * 60 * 1000);
       const line = l => { if (!l.trim()) return; let o; try { o = JSON.parse(l) } catch { return }
         if (o.type == 'stream_event' && o.event && o.event.type == 'content_block_delta' && o.event.delta && o.event.delta.type == 'text_delta') { text += o.event.delta.text; send({ k: 'delta', t: o.event.delta.text }) }
+        else if (o.type == 'rate_limit_event' && o.rate_limit_info && (require('./usage.js').note(o.rate_limit_info), 0));
         else if (o.type == 'rate_limit_event' && o.rate_limit_info && /reject|exceed|limit_reached/i.test(String(o.rate_limit_info.status || ''))) lim = o.rate_limit_info;
         else if (o.type == 'result') final = o };
       p.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1) } });

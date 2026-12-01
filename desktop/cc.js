@@ -177,6 +177,7 @@ module.exports=function setup(ipcMain,H){
         if(o.type=='stream_event'&&o.event&&o.event.type=='content_block_delta'&&o.event.delta&&o.event.delta.type=='text_delta'){text+=o.event.delta.text;send(wc,{rid,k:'delta',t:o.event.delta.text})}
         else if(o.type=='stream_event'&&o.event&&o.event.type=='message_start'){if(text&&!/\n$/.test(text)){text+='\n\n';send(wc,{rid,k:'delta',t:'\n\n'})}}
         else if(o.type=='assistant'&&o.message&&Array.isArray(o.message.content)){for(const c of o.message.content)if(c.type=='tool_use'){const i=c.input||{};send(wc,{rid,k:'tool',n:c.name,f:path.basename(String(i.file_path||i.path||i.pattern||''))})}}
+        else if(o.type=='rate_limit_event'&&o.rate_limit_info&&(require('./usage.js').note(o.rate_limit_info),0));
         else if(o.type=='rate_limit_event'&&o.rate_limit_info&&/reject|exceed|limit_reached/i.test(String(o.rate_limit_info.status||'')))lim=o.rate_limit_info;
         else if(o.type=='result')final=o};
       p.stdout.on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\n'))>=0){line(buf.slice(0,i));buf=buf.slice(i+1)}});

@@ -10,10 +10,10 @@ const errs=[];w.webContents.on('console-message',(e,l,m)=>{if(l>=3)errs.push(m)}
 await sl(1500);const ev=c=>w.webContents.executeJavaScript(c);
 ok('itens no menu (Criativos 1o)',await ev("(()=>{const n=[...document.querySelectorAll('#side .nav')].map(x=>x.dataset.v);return n[2]=='cri'&&n.indexOf('adl')==n.indexOf('prod')+1})()"));
 await ev("go('cri');0");await sl(2500);
-ok('tela inicial da Vortex abre',await ev("cr.tab=='home'&&document.querySelectorAll('.vxcd').length==5"),await ev("document.querySelector('#main').innerText.slice(0,200)"));
+ok('tela inicial da Vortex abre',await ev("cr.tab=='home'&&document.querySelectorAll('.vxcd').length==6"),await ev("document.querySelector('#main').innerText.slice(0,200)"));
 await ev("vxGoTab('criar');0");await sl(1200);
-ok('criar com a Vortex abre',await ev("!!document.querySelector('.crgrid')"),await ev("document.querySelector('#main').innerText.slice(0,200)"));
-ok('painel de briefing',await ev("!!document.querySelector('.crbrief')"));
+ok('criar com a Vortex abre',await ev("!!document.querySelector('.crw2')"),await ev("document.querySelector('#main').innerText.slice(0,200)"));
+ok('painel de briefing',await ev("!!document.querySelector('.crtb2')"));
 ok('botoes de acao',(await ev("document.querySelectorAll('.crab').length"))>=10,await ev("document.querySelectorAll('.crab').length"));
 await ev("crSend('Crie um gancho para um curso de inglês');0");for(let i=0;i<60&&await ev("cr.busy");i++)await sl(300);await sl(800);
 const L=()=>fs.readFileSync('/tmp/mock163.log','utf8').trim().split('\n').map(JSON.parse);
@@ -26,12 +26,12 @@ ok('negrito renderizado',await ev("!!document.querySelector('#crm .crm.a b')"));
 await ev("crToLib(cr.chat.length-1);0");await sl(500);
 ok('copy foi para a biblioteca',await ev("cr.lib.length")==1);
 await ev("cr.tab='lib';criView();0");await sl(500);
-ok('biblioteca lista a copy',await ev("document.querySelectorAll('.crit').length")==1);
+ok('biblioteca lista a copy',await ev("document.querySelectorAll('.lbc').length")==1);
 await ev("crSt(0);0");await sl(300);
 ok('status muda (testando->validada)',await ev("cr.lib[0].status")=='validada',await ev("cr.lib[0].status"));
 // busca
 await ev("cr.q='zzzz';criView();0");await sl(300);
-ok('busca filtra',await ev("document.querySelectorAll('.crit').length")==0);
+ok('busca filtra',await ev("document.querySelectorAll('.lbc').length")==0);
 await ev("cr.q='';criView();0");
 // ganchos
 await ev("cr.tab='lib';criView();0");
@@ -71,8 +71,8 @@ await ev("alAutoSave();0");await sl(300);
 ok('salva modelo na biblioteca',await ev("cr.lib.some(x=>/Modelo: Loja A/.test(x.title))"));
 // biblioteca organizada
 await ev("go('cri');cr.tab='lib';cr.open=null;criView();0");await sl(800);
-ok('biblioteca em linhas',await ev("document.querySelectorAll('.crrow').length")>=1);
-await ev("document.querySelector('.crrow').click();0");await sl(300);
-ok('linha abre com texto completo',await ev("!!document.querySelector('.crit.open .crbd')"));
+ok('biblioteca em linhas',await ev("document.querySelectorAll('.lbc').length")>=1);
+await ev("document.querySelector('.lbc').click();0");await sl(300);
+ok('linha abre com texto completo',await ev("!!document.querySelector('.lbc.open .lbd')"));
 console.log('ERROS CONSOLE:',JSON.stringify(errs).slice(0,600));
 }catch(e){console.log('ERR',e)}app.exit(0)});

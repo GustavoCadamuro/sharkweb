@@ -10,7 +10,7 @@ const LOG=()=>{try{return fs.readFileSync('/tmp/mock168.log','utf8').trim().spli
 app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50);w=BrowserWindow.getAllWindows().find(x=>x.webContents.getURL().startsWith('file:'))}
 await sl(1500);const ev=c=>w.webContents.executeJavaScript(c);
 await ev("go('cri');0");await sl(1200);
-ok('abre na tela inicial (cartoes)',await ev("cr.tab=='home'&&document.querySelectorAll('.vxcd').length==5"),await ev("document.querySelectorAll('.vxcd').length"));
+ok('abre na tela inicial (cartoes)',await ev("cr.tab=='home'&&document.querySelectorAll('.vxcd').length==6"),await ev("document.querySelectorAll('.vxcd').length"));
 ok('nome Vortex visivel',await ev("/Vortex/.test(document.querySelector('.vxhd').textContent)"));
 ok('cartao Variacoes em destaque',await ev("!!document.querySelector('.vxcd.main')"));
 await ev("ccS={installed:true,loggedIn:true};0");
@@ -87,7 +87,7 @@ ok('estado salvo (base, tipos, resultados, licoes)',st.vr&&st.vr.base.includes('
 await ev("document.querySelector('.vxback').click();0");await sl(300);
 ok('voltar leva a tela inicial',await ev("cr.tab=='home'&&!!document.querySelector('.vxcards')"));
 // funcoes antigas continuam
-await ev("vxGoTab('lib');0");await sl(300);ok('biblioteca abre',await ev("!!document.querySelector('.crlh')"));
+await ev("vxGoTab('lib');0");await sl(300);ok('biblioteca abre',await ev("!!document.querySelector('.lbh')"));
 await ev("vxGoTab('av');0");await sl(300);ok('audio e video abre',await ev("!!document.querySelector('.avdz')"));
 await ev("vxGoTab('criar');0");await sl(400);ok('criar com a Vortex abre (chat)',await ev("!!document.querySelector('#crm')&&!!document.querySelector('#crin')"));
 // chat usa persona Vortex
