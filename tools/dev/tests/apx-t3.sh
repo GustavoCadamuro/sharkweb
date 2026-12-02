@@ -3,7 +3,7 @@ rm -rf work && mkdir -p work/apex && cd work
 node ../mock.js 8766 > ../mock.out 2>&1 & MP=$!
 sleep 1
 U=http://127.0.0.1:8766
-echo '{"on":true,"cpaMax":15,"ask":200,"name":"Apex"}' > apex/config.json
+echo '{"on":true,"observe":false,"cpaMax":15,"ask":200,"name":"Apex"}' > apex/config.json
 export APEX_DIR=$PWD/apex SL_META_URL=$U SL_CAKTO_URL=$U SL_TG_URL=$U FB_TOKEN=t FB_ACCT=123 CK_ID=a CK_SEC=b TG_TOKEN=T TG_CHAT=55
 node /home/claude/sharkweb/desktop/apexcloud.js >/dev/null
 PID=$(python3 -c "import json;print(json.load(open('apex/memory.json'))['pend'][0]['id'])")

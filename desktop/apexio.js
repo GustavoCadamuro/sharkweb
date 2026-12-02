@@ -46,6 +46,7 @@ function make(env, opt) {
   const set = (id, ch) => X.metaSet(tok, ver, String(id), ch).then(ok => { if (!ok) throw new Error('O Facebook não confirmou'); return true });
   const copy = id => X.metaCopy(tok, ver, String(id), 'c');
   const check = async id => { const j = await jf(FB + '/' + ver + '/' + encodeURIComponent(id) + '?' + new URLSearchParams({ fields: 'status,effective_status,daily_budget', access_token: tok })); return { st: j.status, eff: j.effective_status, db: j.daily_budget ? (+j.daily_budget) / 100 : 0 } };
-  return { raw, set, copy, check, X };
+  async function utm() { const out = {}; for (const a of accts) Object.assign(out, await X.metaUtm(tok, a, ver)); return out }
+  return { raw, set, copy, check, utm, X };
 }
 module.exports = { make, jf, spDay, addDay };

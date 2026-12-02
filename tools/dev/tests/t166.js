@@ -9,7 +9,8 @@ await ev(`cfg.mt={tok:'t',acct:'123'};cfg.ck={id:'a',sec:'b'};cfg.apex={};window
 for(let i=0;i<40;i++){await sl(300);if(await ev("!!document.querySelector('#apx')&&!dd.busy"))break}
 ok('barra do Apex aparece nas Campanhas',await ev("!!document.querySelector('#apx')"));
 ok('comeca DESLIGADO',await ev("!document.querySelector('#apxsw').checked&&!apxOn()"));
-ok('texto de desligado',(await ev("document.querySelector('#apxst').textContent")).startsWith('Desligado'));
+ok('selo mostra Desligada',(await ev("document.querySelector('#apxmd').textContent"))=='Desligada');
+ok('sem borda neon desligada',!(await ev("document.querySelector('.cx').classList.contains('apxob')")));
 ok('sem botao Pausar tudo quando desligado',!(await ev("!![...document.querySelectorAll('#apx .apb')].find(b=>/Pausar tudo/.test(b.textContent))")));
 // ligar: pede confirmacao
 await ev("(()=>{const e=document.querySelector('#apxsw');e.checked=true;apxToggle(e)})();0");await sl(300);
@@ -19,16 +20,35 @@ ok('cancelar nao liga',!(await ev("apxOn()")));
 await ev("(()=>{const e=document.querySelector('#apxsw');e.checked=true;apxToggle(e)})();0");await sl(300);await ev("document.querySelector('#ac_y').click();0");
 for(let i=0;i<40;i++){await sl(400);if(await ev("(apxMemLoc().hist||[]).length>0"))break}
 ok('ligou depois de confirmar',await ev("apxOn()"));
+ok('ligou so observando (selo e borda neon)',await ev("apxMode()==1&&document.querySelector('#apxmd').textContent=='Observando'&&document.querySelector('.cx').classList.contains('apxob')"));
+const m0=JSON.parse(await ev("JSON.stringify(apxMemLoc())"));
+ok('observando: registrou o que faria',m0.hist.some(h=>h.type=='pause'&&h.cid=='1111111111'&&h.status=='obs'),JSON.stringify(m0.hist.map(h=>[h.type,h.cid,h.status])));
+ok('observando: Facebook nao recebeu nada',!(await get('/_state')).sets.length);
+ok('mapa guardado com a campanha',await ev("!!(apxMemLoc().map||{})['1111111111']"));
+await ev("apxMap();0");await sl(500);
+ok('botao Mapa abre e mostra o que faria',await ev("!!document.querySelector('#apxmap')&&/Só observando/.test(document.querySelector('#apxmap').textContent)&&/Desativaria/.test(document.querySelector('#apxmap').textContent)"),await ev("(document.querySelector('#apxmap')||{textContent:''}).textContent.slice(0,200)"));
+await ev("document.querySelector('#apxmap').remove();0");
+await ev("(()=>{const e=document.querySelector('#apxob');e.checked=false;apxObToggle(e)})();0");await sl(300);
+ok('desligar Só observar pede confirmacao',await ev("!!document.querySelector('#ac_y')"));
+await ev("document.querySelector('#ac_y').click();0");
+for(let i=0;i<50;i++){await sl(400);if(await ev("(apxMemLoc().hist||[]).some(h=>h.status=='ok')"))break}
+ok('agora esta Agindo',await ev("apxMode()==2&&document.querySelector('#apxmd').textContent=='Agindo'&&!document.querySelector('.cx').classList.contains('apxob')"));
 const m=JSON.parse(await ev("JSON.stringify(apxMemLoc())"));
 ok('Apex pausou a campanha que gastou sem vender',m.hist.some(h=>h.type=='pause'&&h.cid=='1111111111'&&h.status=='ok'),JSON.stringify(m.hist.map(h=>[h.type,h.cid,h.status])));
 const S1=await get('/_state');
 ok('Facebook recebeu a pausa',S1.sets.some(x=>x.id=='1111111111'&&x.status=='PAUSED'),JSON.stringify(S1.sets));
+ok('campanha SEM UTM nao foi mexida',!S1.sets.some(x=>x.id=='4444444444'));
 ok('nao mexeu na campanha vendendo bem sem motivo',!S1.sets.some(x=>x.id=='2222222222'&&x.status=='PAUSED'));
 ok('botao Pausar tudo aparece ligado',await ev("(()=>{render();return !![...document.querySelectorAll('#apx .apb')].find(b=>/Pausar tudo/.test(b.textContent))})()"));
+ok('SEM UTM aparece marcado',await ev("(()=>{apxS.mem.utm=Object.assign({},apxS.mem.utm,{'4444444444':{st:'no'}});dd.lvl='c';return /SEM UTM/.test(apxTag({id:'4444444444',on:true}))})()"));
+ok('botao Desativadas mostra o numero',await ev("(()=>{render();const b=document.querySelector('#apx .apoff');return !!b&&/1/.test(b.textContent)&&!b.classList.contains('dim')})()"));
+await ev("apxOff();0");await sl(500);
+ok('Desativadas lista nome e motivo de hoje',await ev("/Cv 1/.test(document.querySelector('#apxoff').textContent)&&/sem vender/.test(document.querySelector('#apxoff').textContent)"),await ev("document.querySelector('#apxoff').textContent.slice(0,200)"));
+await ev("document.querySelector('#apxoff').remove();0");
 // historico
 await ev("apxHist();0");await sl(500);
 const hh=await ev("document.querySelector('#apxhist').textContent");
-ok('historico mostra a acao e Desfazer',/Pausou/.test(hh)&&/Desfazer/.test(hh)&&/sem vender/.test(hh),hh.slice(0,160));
+ok('historico mostra a acao e Desfazer',/Desativou/.test(hh)&&/Desfazer/.test(hh)&&/sem vender/.test(hh),hh.slice(0,160));
 const hid=m.hist.find(h=>h.type=='pause').id;
 await ev(`apxUndo('${hid}');0`);await sl(400);await ev("document.querySelector('#ac_y').click();0");await sl(1200);
 ok('desfazer pergunta se quer travar',await ev("/Travar esta campanha/.test(document.body.textContent)"));
@@ -46,18 +66,21 @@ ok('chat mostra a campanha selecionada',await ev("document.querySelector('#apxch
 const thk=await ev("(()=>{document.querySelector('#apxin').value='essa não mexe mais';apxSend();return apxS.think==1&&document.querySelector('#apxch').classList.contains('thk')&&document.querySelector('#apx')==null||apxS.think==1})()");
 ok('mascote pula enquanto pensa',thk&&await ev("document.querySelector('#apxch').classList.contains('thk')"));
 for(let i=0;i<40;i++){await sl(300);if(!(await ev("apxS.busy")))break}
-ok('resposta do chat aparece',await ev("document.querySelector('#apxmsg').textContent.includes('travei essa')"));
+ok('resposta do chat aparece',await ev("document.querySelector('#apxmsg').textContent.includes('travei essa')"),await ev("document.querySelector('#apxmsg').textContent.slice(-300)"));
 ok('chat travou a campanha escolhida',await ev("apxLocked('3333333333')"));
 ok('mascote para de pular',await ev("!apxS.think"));
 await ev("document.querySelector('#apxin').value='errou porque produto P vende de noite';apxSend();0");
 for(let i=0;i<40;i++){await sl(300);if(!(await ev("apxS.busy")))break}
 await sl(500);
 ok('licao guardada pelo chat',await ev("(apxMemLoc().les||[]).some(l=>/vende de noite/.test(l.t))"));
+await ev("apxAsk('/info');0");await sl(300);
+ok('/info lista as regras reais',await ev("/Teto/.test(document.querySelector('#apxmsg').textContent)&&/23h30/.test(document.querySelector('#apxmsg').textContent)&&/30 minutos/.test(document.querySelector('#apxmsg').textContent)"));
+ok('atalho /info visivel no chat',await ev("!!document.querySelector('#apxchh .apinf')"));
 await ev("apxChat();0");
 // ajustes
 await ev("apxSet();0");await sl(300);
-ok('ajustes mostram permissao com padrao 200',await ev("document.querySelector('#apx_ask')&&document.querySelector('#apx_ask').value=='200'&&/Pedir minha permissão/.test(document.body.textContent)"));
-await ev("document.querySelector('#apx_ask').value='350';document.querySelector('#apx_cpa').value='18';[...document.querySelectorAll('.md button')].find(b=>b.textContent=='Salvar').click();0");await sl(300);
+ok('ajustes mostram permissao com padrao 200',await ev("document.querySelector('#apx_ask')&&document.querySelector('#apx_ask').value=='200'&&/Teto do Apex/.test(document.body.textContent)"));
+await ev("document.querySelector('#apx_ask').value='350';document.querySelector('#apx_cpa').value='18';apxCeil();[...document.querySelectorAll('.md button')].find(b=>b.textContent=='Salvar').click();0");await sl(300);
 ok('ajustes salvos',await ev("cfg.apex.ask==350&&cfg.apex.cpaMax==18"));
 // pausar tudo
 await ev("apxPanic();0");await sl(300);await ev("document.querySelector('#ac_y').click();0");await sl(1800);

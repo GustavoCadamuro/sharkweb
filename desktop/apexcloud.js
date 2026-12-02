@@ -60,10 +60,10 @@ async function main() {
   const io = IO.make(E);
   const live = Object.assign({}, cfg, { on: cfg.on && !mem.off });
   const ioc = {
-    raw: io.raw, set: io.set, copy: io.copy, check: io.check,
+    raw: io.raw, set: io.set, copy: io.copy, check: io.check, utm: io.utm,
     notify: async (t, o) => { await tgSend(t, o && o.ask) },
     second: async a => {
-      const r = claude('Você é o revisor independente de um gestor de tráfego. Procure erros nesta decisão antes de ela ser executada. Seja rigoroso e curto.\nDecisão: ' + JSON.stringify({ tipo: a.type, campanha: a.name, orcamento_de: a.from, para: a.to, numeros: a.nums, motivo: a.why }) + '\nRegras: só aumentar com venda provada e CPA até R$' + cfg.cpaMax + '; aumentar mais de 2x é erro; aumento sem 2 vendas confirmadas é erro.\nResponda só com JSON: {"ok":true|false,"reason":"uma frase"}', 'Responda somente JSON.', 90000);
+      const r = claude('Você é o revisor independente de um gestor de tráfego. Procure erros nesta decisão antes de ela ser executada. Seja rigoroso e curto.\nDecisão: ' + JSON.stringify({ tipo: a.type, campanha: a.name, orcamento_de: a.from, para: a.to, numeros: a.nums, motivo: a.why }) + '\nRegras: só aumentar quando entrou venda nova da oferta principal; abaixo de R$60 pode dobrar; acima disso o CPC decide o tamanho; nunca mais que o dobro de uma vez; acima de R$120 o custo por venda tem que ficar até R$' + (cfg.cpaMax * 1.2).toFixed(0) + '. Desativar só se ontem não vendeu e hoje gastou o limite sem vender.\nResponda só com JSON: {"ok":true|false,"reason":"uma frase"}', 'Responda somente JSON.', 90000);
       const j = jparse(r); return j && typeof j.ok == 'boolean' ? j : null;
     }
   };
@@ -75,7 +75,7 @@ async function main() {
   } else {
     const out = await APX.cycle(ioc, live, mem, now);
     Object.assign(mem, out.mem);
-    if (mem.cmd == 'status') { mem.cmd = ''; const l = mem.last || {}; await tgSend(cfg.name + ' está ' + (live.on ? 'ligado' : 'desligado') + '. ' + (l.n != null ? 'Vigiando ' + l.n + ' campanha(s).' : '') + ' Última checagem: agora.') }
+    if (mem.cmd == 'status') { mem.cmd = ''; const l = mem.last || {}; await tgSend(cfg.name + ' está ' + (live.on ? (live.observe === false ? 'agindo' : 'só observando') : 'desligado') + '. ' + (l.n != null ? 'Vigiando ' + l.n + ' campanha(s).' : '') + ' Última checagem: agora.') }
     await morning(cfg, mem, out.B, now);
   }
   mem.cloud = { at: now, run: E.GITHUB_RUN_NUMBER || 0 };
@@ -89,8 +89,8 @@ async function morning(cfg, mem, B, now) {
   mem.sentDay = today;
   const Cs = Object.values(B.camps); const sum = k => Cs.reduce((q, c) => q + (c.Y[k] || 0), 0);
   const spend = sum('spend'), rev = sum('rev'), profit = sum('profit'), main = sum('main');
-  const acts = mem.hist.filter(h => now - h.at < 24 * 36e5 && h.status == 'ok');
-  const base = '☀️ Resumo de ontem\nLucro ' + APX.brl(profit) + ' · Faturamento ' + APX.brl(rev) + ' · Gasto ' + APX.brl(spend) + ' · ' + main + ' vendas.\n' + (acts.length ? 'Ações: ' + acts.slice(0, 6).map(h => ({ pause: 'pausei', scale: 'aumentei', down: 'baixei', react: 'reativei', dup: 'dupliquei' }[h.type] || h.type) + ' ' + h.name).join('; ') + '.' : 'Não precisei mexer em nada.');
+  const acts = mem.hist.filter(h => now - h.at < 24 * 36e5 && (h.status == 'ok' || h.status == 'obs'));
+  const base = '☀️ Resumo de ontem\nLucro ' + APX.brl(profit) + ' · Faturamento ' + APX.brl(rev) + ' · Gasto ' + APX.brl(spend) + ' · ' + main + ' vendas.\n' + (acts.length ? (acts.some(h => h.status == 'obs') ? 'Eu estava só observando. Teria feito: ' : 'Ações: ') + acts.slice(0, 6).map(h => ({ pause: 'pausar', scale: 'aumentar', down: 'diminuir', react: 'reativar', dup: 'duplicar', manual: 'você mudou', reset: 'voltar ao original' }[h.type] || h.type) + ' ' + h.name).join('; ') + '.' : 'Não precisei mexer em nada.');
   let text = base;
   const ai = claude('Escreva em português do Brasil, em até 5 linhas curtas e simples, o resumo da manhã para o dono das campanhas. Dados de ontem: ' + JSON.stringify({ lucro: profit, faturamento: rev, gasto: spend, vendas: main, acoes: acts.slice(0, 8).map(h => ({ tipo: h.type, campanha: h.name, motivo: h.why, resultado: h.out && h.out.t })), licoes: mem.les.slice(0, 6).map(l => l.t) }) + '\nDepois, se aprendeu algo útil e novo, devolva até 2 lições curtas. Responda só JSON: {"resumo":"...","licoes":["..."]}', 'Você é o ' + cfg.name + ', gestor de tráfego pago. Sem enrolação.', 120000);
   const j = jparse(ai); if (j && j.resumo) { text = '☀️ ' + String(j.resumo).slice(0, 900); (Array.isArray(j.licoes) ? j.licoes : []).slice(0, 2).forEach(t => { if (t && String(t).length > 8) APX.addLesson(mem, String(t).slice(0, 240), 'auto', '') }) }

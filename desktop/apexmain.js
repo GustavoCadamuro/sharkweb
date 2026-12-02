@@ -31,7 +31,7 @@ function sealedBox(msg, pkB64) {
 const WORKFLOW = `name: Apex
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '2,32 * * * *'
   workflow_dispatch:
 concurrency:
   group: apex
@@ -108,7 +108,7 @@ module.exports = function (ipcMain, H) {
       await putFile(pat, repo, 'apex/run/VERSION', ver(), 'Apex: versão');
       log.push('programa do Apex enviado');
       await putFile(pat, repo, '.github/workflows/apex.yml', WORKFLOW, 'Apex: agenda');
-      log.push('agenda de 1 em 1 hora criada');
+      log.push('agenda de 30 em 30 minutos criada');
       if (config != null) { await putFile(pat, repo, 'apex/config.json', typeof config == 'string' ? config : JSON.stringify(config, null, 1), 'Apex: ajustes'); log.push('ajustes enviados') }
       if (!onlyFiles) { try { await gh(pat, 'POST', '/repos/' + repo + '/actions/workflows/apex.yml/dispatches', { ref: t.j.default_branch || 'main' }); log.push('primeira checagem pedida') } catch (e) { log.push('a primeira checagem vai rodar na próxima hora') } }
       return { ok: true, log, ver: ver() };

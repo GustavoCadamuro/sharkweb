@@ -1,75 +1,198 @@
 const A=require('/home/claude/sharkweb/desktop/apex.js');
 let ok=0,bad=0;const T=(n,c)=>{if(c){ok++;console.log('OK  '+n)}else{bad++;console.log('FAIL '+n)}};
+const H=36e5;
 // agora fixo: 15h de SP (18h UTC) em 2026-11-26
 const NOW=Date.parse('2026-11-26T18:00:00Z'),TD='2026-11-26',YD='2026-11-25';
-const ord=(id,cid,amt,hAgo,offer)=>({id,st:'paid',amount:amt,fees:amt*.05,created:new Date(NOW-hAgo*36e5).toISOString(),paid:new Date(NOW-hAgo*36e5).toISOString(),camp:'Cv 1|'+cid,prod:'ProvaFlash',offer:offer||''});
-function raw(cs,orders){const ads=[],meta={};for(const c of cs){meta[c.id]={name:c.name||('C'+c.id),st:c.st||'ACTIVE',eff:c.eff||c.st||'ACTIVE',db:c.db===undefined?30:c.db,ct:c.ct||'2026-11-20T10:00:00Z'};if(c.t)ads.push(Object.assign({date:TD,cid:c.id,name:meta[c.id].name,spend:0,clicks:0,imps:0,pur:0,ic:0,lpv:0},c.t));if(c.y)ads.push(Object.assign({date:YD,cid:c.id,name:meta[c.id].name,spend:0,clicks:0,imps:0,pur:0,ic:0,lpv:0},c.y))}return{ads,orders:orders||[],meta,err:{}}}
-const cfg=(o)=>Object.assign({on:true,cpaMax:15,ask:200},o||{});
-const dec=(r,c,m)=>{const B=A.build(r,c,NOW);return A.decide(B,A.conf(c),A.memFix(m||{}),NOW)};
-// 1 novo sem ontem gastou 16
-let d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20,ic:1}}]),cfg());T('1 criativo novo gasta sem vender pausa',d.actions.length==1&&d.actions[0].type=='pause'&&/novo/i.test(d.actions[0].why));
-// 2 ontem ruim
-d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}]),cfg());T('2 ontem tambem ruim pausa',d.actions.length==1&&/ontem também/.test(d.actions[0].why));
-// 3 ontem bom
-d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}],[ord(1,'1111111111',24.9,30),ord(2,'1111111111',24.9,29),ord(3,'1111111111',24.9,28)]),cfg());T('3 ontem bom nao pausa',d.actions.length==0&&d.notes.some(n=>n.k=='hold'));
-// 4 muitos checkouts cpc baixo
-d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20,ic:4}}]),cfg());T('4 checkouts+cpc baixo deixa mais um dia',d.actions.length==0&&d.notes.some(n=>/mais um dia/.test(n.t)));
-// 5 travada
-d=dec(raw([{id:'1111111111',t:{spend:40,clicks:20}}]),cfg({locked:{'1111111111':{}}}));T('5 travada nao mexe',d.actions.length==0);
-// 6 cpc absurdo
-d=dec(raw([{id:'1111111111',t:{spend:36,clicks:3}}]),cfg({cpaMax:99}));T('6 cpc 12 pausa',d.actions.length==1&&/CPC/.test(d.actions[0].why));
-// 7 escalar 30->60
+const NOWL=Date.parse('2026-11-27T02:40:00Z');          // 23h40 de SP, ainda dia 26
+const NEXT=Date.parse('2026-11-27T03:05:00Z');          // 00h05 de SP, dia 27
+const ordAt=(id,cid,amt,t,offer)=>({id,st:'paid',amount:amt,fees:amt*.05,created:new Date(t).toISOString(),paid:new Date(t).toISOString(),camp:'Cv 1|'+cid,prod:'ProvaFlash',offer:offer||''});
+const ord=(id,cid,amt,hAgo,offer)=>ordAt(id,cid,amt,NOW-hAgo*H,offer);
+function raw(cs,orders,td,yd){td=td||TD;yd=yd||YD;const ads=[],meta={};for(const c of cs){meta[c.id]={name:c.name||('C'+c.id),st:c.st||'ACTIVE',eff:c.eff||c.st||'ACTIVE',db:c.db===undefined?30:c.db,ct:c.ct||'2026-11-20T10:00:00Z'};if(c.t)ads.push(Object.assign({date:td,cid:c.id,name:meta[c.id].name,spend:0,clicks:0,imps:0,pur:0,ic:0,lpv:0},c.t));if(c.y)ads.push(Object.assign({date:yd,cid:c.id,name:meta[c.id].name,spend:0,clicks:0,imps:0,pur:0,ic:0,lpv:0},c.y))}return{ads,orders:orders||[],meta,err:{}}}
+const cfg=(o)=>Object.assign({on:true,observe:false,cpaMax:15,ask:200},o||{});
+const dec=(r,c,m,now)=>{now=now||NOW;const B=A.build(r,c,now);return A.decide(B,A.conf(c),A.memFix(m||{}),now)};
 const sale=(cid,n,h0)=>Array.from({length:n},(_,i)=>ord(100+i+(+cid%1000)*10,cid,24.9,h0+i*.5));
-d=dec(raw([{id:'2222222222',db:30,t:{spend:30,clicks:30,ic:6,pur:3}}],sale('2222222222',3,3)),cfg());T('7 escala 30->60',d.actions.length==1&&d.actions[0].type=='scale'&&d.actions[0].to==60);
-d=dec(raw([{id:'2222222222',db:60,t:{spend:30,clicks:30,ic:6,pur:3}}],sale('2222222222',3,3)),cfg());T('7b escala 60->120',d.actions[0]&&d.actions[0].to==120);
-// 7c orçamento grande metrica mediana +40%
-d=dec(raw([{id:'2222222222',db:150,t:{spend:40,clicks:20,ic:3,pur:3}}],sale('2222222222',3,3)),cfg());T('7c 150->210 e precisa autorizacao',d.actions[0]&&d.actions[0].to==210&&A.needsAsk(d.actions[0],cfg()));
-// 7d metrica muito boa dobra
-d=dec(raw([{id:'2222222222',db:150,t:{spend:20,clicks:40,ic:10,pur:5}}],sale('2222222222',5,4)),cfg());T('7d metricas muito boas dobram',d.actions[0]&&d.actions[0].to==300);
-// 9 uma venda so
-d=dec(raw([{id:'2222222222',db:30,t:{spend:30,clicks:30,ic:6,pur:1}}],sale('2222222222',1,3)),cfg());T('9 uma venda nao escala',!d.actions.some(a=>a.type=='scale'));
-// 8 sem vendas novas desde ultimo aumento
-let mem=A.mem0();mem.lastScale['2222222222']={at:NOW-3*36e5,db:60,from:30};
-d=dec(raw([{id:'2222222222',db:60,t:{spend:30,clicks:30,ic:6,pur:3}}],sale('2222222222',3,4)),cfg(),mem);T('8 sem vendas novas desde aumento nao escala',!d.actions.some(a=>a.type=='scale'));
-mem.lastScale['2222222222']={at:NOW-5*36e5,db:60,from:30};
-d=dec(raw([{id:'2222222222',db:60,t:{spend:30,clicks:30,ic:6,pur:5}}],[...sale('2222222222',2,6),...sale('2222222222',3,3).map((o,i)=>Object.assign(o,{id:900+i}))]),cfg(),mem);T('8b vendeu de novo -> escala de novo',d.actions.some(a=>a.type=='scale'));
-// 11 muitas pausas
-d=dec(raw([1,2,3,4,5].map(i=>({id:'10000000000'+i,t:{spend:20,clicks:20}}))),cfg());T('11 pausa em massa bloqueada',d.blocked&&!d.actions.length);
-// 12 fallback FB
-let B=A.build(raw([{id:'3333333333',t:{spend:20,clicks:10,pur:2}}],[{id:5,st:'paid',amount:24.9,fees:1,created:new Date(NOW-2*36e5).toISOString(),paid:new Date(NOW-2*36e5).toISOString(),camp:'',prod:'X'},{id:6,st:'paid',amount:24.9,fees:1,created:new Date(NOW-1*36e5).toISOString(),paid:new Date(NOW-1*36e5).toISOString(),camp:'',prod:'X'}]),cfg(),NOW);
-T('12 vendas do Facebook entram na campanha',B.camps['3333333333'].T.sales==2&&B.camps['3333333333'].T.est==2);
-// bump nao conta como venda principal
-B=A.build(raw([{id:'3333333333',t:{spend:20,clicks:10}}],[ord(1,'3333333333',24.9,2),ord(2,'3333333333',9.9,2,'orderbump')]),cfg(),NOW);T('12b bump nao conta main',B.camps['3333333333'].T.main==1&&B.camps['3333333333'].T.sales==2);
-// off
-d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20}}]),cfg({on:false}));T('14 decide ainda calcula (cycle bloqueia off)',true);
-// pausada nao pausa de novo
-d=dec(raw([{id:'1111111111',st:'PAUSED',t:{spend:16,clicks:20}}]),cfg());T('15 ja pausada nao age',d.actions.length==0);
-// ciclo com io
-const mkio=(r1,r2,log)=>({raw:async()=>{log.n=(log.n||0)+1;return log.n==1?r1:(r2||r1)},set:async(id,ch)=>{log.sets.push([id,ch])},copy:async()=>'999',check:async id=>({st:log.sets.some(s=>s[0]==id&&s[1].status=='PAUSED')?'PAUSED':'ACTIVE',db:(log.sets.filter(s=>s[0]==id&&s[1].daily).pop()||[0,{daily:30}])[1].daily}),notify:async t=>{log.msgs.push(t)}});
+// mundo de mentira: o Facebook guarda o que o Apex muda
+function world(camps,orders,td,yd){const W={camps,orders:orders||[],td,yd,sets:[],msgs:[],utm:null};
+ W.io=(x)=>Object.assign({raw:async()=>raw(W.camps.map(c=>Object.assign({},c)),W.orders,W.td,W.yd),set:async(id,ch)=>{W.sets.push([id,ch]);const c=W.camps.find(q=>q.id==id);if(c){if(ch.status)c.st=ch.status;if(ch.daily)c.db=ch.daily}},copy:async()=>'999',check:async id=>{const c=W.camps.find(q=>q.id==id)||{};return{st:c.st||'ACTIVE',db:c.db}},notify:async t=>{W.msgs.push(t)}},x||{});
+ return W}
+const C1='2222222222';
+
 (async()=>{
- let log={sets:[],msgs:[]};let r=raw([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}]);
- let o=await A.cycle(mkio(r,null,log),cfg(),null,NOW);T('16 ciclo pausa e registra',log.sets.length==1&&log.sets[0][1].status=='PAUSED'&&o.mem.hist[0].status=='ok'&&o.mem.pausedBy['1111111111']);
- T('16b aviso tem o motivo',log.msgs.some(m=>/Pausei/.test(m)&&/ontem/.test(m)));
- // desligado
- log={sets:[],msgs:[]};o=await A.cycle(mkio(r,null,log),cfg({on:false}),null,NOW);T('17 desligado nao age',log.sets.length==0);
- // revisor pega mudanca: segunda leitura entra venda
- log={sets:[],msgs:[]};const r2=raw([{id:'1111111111',t:{spend:16,clicks:20,pur:1},y:{spend:20,clicks:25}}],[ord(1,'1111111111',24.9,0.2)]);
- o=await A.cycle(mkio(r,r2,log),cfg(),null,NOW);T('18 revisor cancela se entrou venda',log.sets.length==0&&o.mem.hist[0].status=='denied');
- // aprovacao: pede, depois executa
- log={sets:[],msgs:[]};const rs=raw([{id:'2222222222',db:150,t:{spend:40,clicks:20,ic:3,pur:3}}],sale('2222222222',3,3));
- o=await A.cycle(mkio(rs,null,log),cfg(),null,NOW);T('19 acima de 200 pede permissao',log.sets.length==0&&o.mem.pend.length==1&&o.res.asked.length==1);
- const m2=o.mem;m2.pend[0].ok=true;log={sets:[],msgs:[]};o=await A.cycle(mkio(rs,null,log),cfg(),m2,NOW+60000);T('19b autorizado executa 210',log.sets.length==1&&log.sets[0][1].daily==210);
- // pausa em massa nao executa
- log={sets:[],msgs:[]};o=await A.cycle(mkio(raw([1,2,3,4,5].map(i=>({id:'10000000000'+i,t:{spend:20,clicks:20}}))),null,log),cfg(),null,NOW);T('20 massa nao executa',log.sets.length==0);
- // erro de dados
- log={sets:[],msgs:[]};o=await A.cycle({raw:async()=>({err:{ck:'401'}}),set:async()=>{log.sets.push(1)},notify:async t=>log.msgs.push(t)},cfg(),null,NOW);T('21 erro cakto nao age e avisa',!log.sets.length&&log.msgs.length==1);
- // desfazer
- const h=(await A.cycle(mkio(r,null,{sets:[],msgs:[]}),cfg(),null,NOW)).mem.hist[0];T('22 desfazer pausa = ativar',A.undoOf(h).status=='ACTIVE');
- // dup
- log={sets:[],msgs:[]};const rd=raw([{id:'4444444444',db:130,t:{spend:40,clicks:30,ic:8,pur:5}, y:{spend:50,clicks:40,pur:4}}],[...sale('4444444444',5,5),...Array.from({length:4},(_,i)=>Object.assign(ord(700+i,'4444444444',24.9,30+i),{}))]);
- o=await A.cycle(mkio(rd,null,log),cfg({ask:1000}),null,NOW);T('23 duplica vencedora',log.sets.some(s=>s[0]=='999'&&s[1].status=='ACTIVE')||o.res.acted.some(x=>x.type=='scale'));
- // licoes: pausa cedo demais sobe limite
- const mm=A.mem0();for(let i=0;i<4;i++)mm.hist.push({id:'h'+i,at:NOW-30*36e5,type:'pause',cid:'7777777777',prod:'ProvaFlash',status:'ok',out:{r:i<3?'bad':'good'}});
- A.evaluate(mm,A.build(raw([]),cfg(),NOW),cfg(),NOW);T('24 aprende: sobe limite do produto',A.limFor(cfg(),mm,'ProvaFlash')>15);
- console.log('RESULT ok='+ok+' bad='+bad);
-})();
+// ---- configuracao ----
+T('c1 sem dizer nada, so observa',A.conf({on:true}).observe===true&&A.conf({}).observe===true);
+T('c2 so age se disser observe:false',A.conf({observe:false}).observe===false);
+T('c3 teto padrao 200, abaixo de 60 dobra',A.conf({}).ask==200&&A.conf({}).small==60);
+
+// ---- desativar ----
+let d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20,ic:1}}]),cfg());T('1 criativo novo gasta sem vender desativa',d.actions.length==1&&d.actions[0].type=='pause'&&/novo/i.test(d.actions[0].why));
+d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}]),cfg());T('2 ontem nao vendeu e hoje gastou: desativa',d.actions.length==1&&/Ontem não vendeu/.test(d.actions[0].why));
+d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}],[ord(1,'1111111111',24.9,30),ord(2,'1111111111',24.9,29)]),cfg());T('3 vendeu ontem e hoje nao: nao aumenta nem desativa',d.actions.length==0&&d.notes.some(n=>n.k=='hold'));
+d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20,ic:4}}]),cfg());T('4 novo com checkouts e CPC baixo: mais um dia',d.actions.length==0&&d.notes.some(n=>/mais um dia/.test(n.t)));
+d=dec(raw([{id:'1111111111',t:{spend:40,clicks:20}}]),cfg({locked:{'1111111111':{}}}));T('5 travada nao mexe',d.actions.length==0);
+d=dec(raw([{id:'1111111111',t:{spend:36,clicks:3}}]),cfg());T('6 CPC absurdo sem vender: desativa',d.actions.length==1&&d.actions[0].type=='pause');
+d=dec(raw([{id:'1111111111',t:{spend:36,clicks:3},y:{spend:20,clicks:20}}],[ord(1,'1111111111',24.9,30)]),cfg({cpaMax:99}));T('6b vendeu ontem: CPC absurdo nao desativa',d.actions.length==0);
+d=dec(raw([{id:'1111111111',t:{spend:20,clicks:20},y:{spend:5,clicks:5}}],sale('1111111111',1,2)),cfg());T('6c campanha que esta vendendo hoje nunca desativa',!d.actions.some(a=>a.type=='pause'));
+d=dec(raw([{id:'1111111111',st:'PAUSED',t:{spend:16,clicks:20}}]),cfg());T('7 ja desativada nao age',d.actions.length==0);
+d=dec(raw([1,2,3,4,5].map(i=>({id:'10000000000'+i,t:{spend:20,clicks:20}}))),cfg());T('8 desativar em massa bloqueado',d.blocked&&!d.actions.length);
+
+// ---- aumentar: abaixo de 60 dobra sempre ----
+d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1)),cfg());T('10 15->30 com 1 venda',d.actions.length==1&&d.actions[0].type=='scale'&&d.actions[0].from==15&&d.actions[0].to==30);
+d=dec(raw([{id:C1,db:30,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1)),cfg());T('10b 30->60',d.actions[0]&&d.actions[0].to==60);
+d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:10,ic:0,pur:1}}],sale(C1,1,1)),cfg());T('10c dobra mesmo com CPC caro (abaixo de 60)',d.actions[0]&&d.actions[0].to==30);
+d=dec(raw([{id:C1,db:15,t:{spend:5,clicks:20,ic:3,pur:0}}],sale(C1,1,1)),cfg());T('10d mesmo gastando pouco e com prejuizo, venda dobra',d.actions[0]&&d.actions[0].to==30);
+// ---- de 60 pra cima: o CPC decide ----
+d=dec(raw([{id:C1,db:60,t:{spend:24,clicks:30,ic:6,pur:2}}],sale(C1,2,2)),cfg());T('11 CPC 0,80: dobra 60->120',d.actions[0]&&d.actions[0].to==120);
+d=dec(raw([{id:C1,db:60,t:{spend:45,clicks:30,ic:6,pur:2}}],sale(C1,2,2)),cfg());T('11b CPC 1,50: sobe 50% (60->90)',d.actions[0]&&d.actions[0].to==90);
+d=dec(raw([{id:C1,db:60,t:{spend:75,clicks:30,ic:3,pur:2}}],sale(C1,2,2)),cfg());T('11c CPC 2,50 caro: passo menor (80)',d.actions[0]&&d.actions[0].to==80);
+d=dec(raw([{id:C1,db:60,t:{spend:75,clicks:30,ic:20,pur:2}}],sale(C1,2,2)),cfg());T('11d CPC caro mas mais da metade chega no checkout: 60->90',d.actions[0]&&d.actions[0].to==90);
+d=dec(raw([{id:C1,db:90,t:{spend:24,clicks:30,ic:6,pur:2}}],sale(C1,2,2)),cfg());T('11e 90 com CPC maravilhoso: dobra ate 120 no maximo',d.actions[0]&&d.actions[0].to==120);
+// horarios: oferta que vende de manha, agora e 15h e os proximos 3 horarios nao vendem
+const mornOrders=Array.from({length:30},(_,i)=>ordAt(300+i,C1,24.9,Date.parse('2026-11-'+(10+Math.floor(i/6))+'T10:'+String(10+i).padStart(2,'0')+':00Z')));
+d=dec(raw([{id:C1,db:60,t:{spend:24,clicks:30,ic:6,pur:2}}],[...mornOrders,...sale(C1,2,2)]),cfg());T('11f CPC maravilhoso mas horarios fracos: so 50%',d.actions[0]&&d.actions[0].to==90&&/horários/.test(d.actions[0].why));
+// acima de 120: passos pequenos
+d=dec(raw([{id:C1,db:150,t:{spend:40,clicks:30,ic:6,pur:3}}],sale(C1,3,2)),cfg());T('12 150 com CPC bom: passo pequeno (175)',d.actions[0]&&d.actions[0].to==175&&!A.needsAsk(d.actions[0],cfg()));
+d=dec(raw([{id:C1,db:190,t:{spend:40,clicks:30,ic:6,pur:3}}],sale(C1,3,2)),cfg());T('12b 190 nao passa do teto: para em 200 sem pedir',d.actions[0]&&d.actions[0].to==200&&!A.needsAsk(d.actions[0],cfg()));
+d=dec(raw([{id:C1,db:200,t:{spend:40,clicks:30,ic:6,pur:3}}],sale(C1,3,2)),cfg());T('12c no teto: pede autorizacao',d.actions[0]&&d.actions[0].to>200&&d.actions[0].ceil&&A.needsAsk(d.actions[0],cfg()));
+d=dec(raw([{id:C1,db:200,t:{spend:40,clicks:30,ic:6,pur:3}}],sale(C1,3,2)),cfg({ask:300}));T('12d teto 300: ainda nao precisa pedir',d.actions[0]&&!A.needsAsk(d.actions[0],cfg({ask:300})));
+d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:30,ic:6,pur:3}}],sale(C1,3,2)),cfg());T('12e 150 com custo por venda acima do limite: nao aumenta',!d.actions.length&&/acima do limite/.test(d.notes[0].t));
+// a cada venda, sem espera
+let mem=A.mem0();mem.lastScale[C1]={at:NOW-.2*H,db:30,from:15};
+d=dec(raw([{id:C1,db:30,t:{spend:20,clicks:20,ic:3,pur:2}}],[ord(1,C1,24.9,1),ord(2,C1,24.9,.1)]),cfg(),mem);T('13 vendeu de novo logo depois do aumento: aumenta de novo (sem espera)',d.actions[0]&&d.actions[0].to==60);
+d=dec(raw([{id:C1,db:30,t:{spend:20,clicks:20,ic:3,pur:1}}],[ord(1,C1,24.9,1)]),cfg(),mem);T('13b sem venda nova desde o aumento: nao aumenta',!d.actions.length);
+d=dec(raw([{id:C1,db:30,t:{spend:20,clicks:20,ic:3,pur:1}}],[ord(1,C1,24.9,1,'orderbump')]),cfg());T('13c order bump nao conta como venda',!d.actions.length);
+// depois das 23h30 nada aumenta
+d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:20,pur:1}}],[ordAt(1,C1,24.9,NOWL-6e5)]),cfg(),null,NOWL);T('14 23h40 nao aumenta',!d.actions.length&&/23h30/.test(d.idle[C1]));
+let mr=A.mem0();mr.lastScale[C1]={at:NOWL-2e5,db:15,from:15,reset:1};
+d=dec(raw([{id:C1,db:15,t:{spend:2,clicks:2}}],[ordAt(1,C1,24.9,NOWL+3e5)],'2026-11-27','2026-11-26'),cfg(),mr,NEXT);T('14b venda das 23h45 conta para o dia seguinte e aumenta 00h05',d.actions[0]&&d.actions[0].to==30);
+// reembolsos
+// ---- SEM UTM ----
+mem=A.mem0();mem.utm[C1]={st:'no'};
+d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:20,pur:1}}],sale(C1,1,1)),cfg(),mem);T('15 sem UTM: nao mexe (nem aumenta)',!d.actions.length&&/UTM/.test(d.idle[C1]));
+d=dec(raw([{id:C1,t:{spend:40,clicks:20}}]),cfg(),mem);T('15b sem UTM: nem desativa',!d.actions.length);
+T('15c utChk: vazio, incompleto e completo',A.utChk('')=='no'&&A.utChk('utm_source=fb')=='bad'&&A.utChk('utm_source=fb&utm_medium=cpc&utm_campaign={{campaign.id}}|{{campaign.name}}&utm_content={{ad.name}}')=='ok');
+const um=A.utmFrom({a1:{c:'11',u:''},a2:{c:'11',u:'utm_source=a&utm_medium=b&utm_campaign={{campaign.id}}&utm_content=c'},a3:{c:'22',u:'utm_source=a&utm_medium=b&utm_campaign={{campaign.id}}&utm_content=c'}},NOW);
+T('15d um anuncio sem UTM marca a campanha',um['11'].st=='bad'&&um['22'].st=='ok');
+// venda sem UTM nao e mais adivinhada
+let B=A.build(raw([{id:'3333333333',t:{spend:20,clicks:10,pur:2}}],[{id:5,st:'paid',amount:24.9,fees:1,created:new Date(NOW-2*H).toISOString(),paid:new Date(NOW-2*H).toISOString(),camp:'',prod:'X'}]),cfg(),NOW);
+T('16 venda sem UTM nao entra em nenhuma campanha',B.camps['3333333333'].T.sales==0&&B.unmatched==1);
+d=dec(raw([{id:'3333333333',t:{spend:20,clicks:10,pur:2}}]),cfg());T('16b Facebook viu compras sem pedido: nao desativa',!d.actions.length);
+B=A.build(raw([{id:'3333333333',t:{spend:20,clicks:10}}],[ord(1,'3333333333',24.9,2),ord(2,'3333333333',9.9,2,'orderbump')]),cfg(),NOW);T('16c bump nao conta como venda principal',B.camps['3333333333'].T.main==1&&B.camps['3333333333'].T.sales==2);
+
+// ---- diminuir ----
+const redo=()=>{const m=A.mem0();m.snap[C1]=[{t:NOW-3*H,d:TD,sp:40,pf:15}];return m};
+const redOrders=[ord(1,C1,24.9,6),ord(2,C1,24.9,5.5),ord(3,C1,24.9,5)];
+d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),redo());T('17 150 com prejuizo nas ultimas 3h: diminui 20% (120)',d.actions.length==1&&d.actions[0].type=='down'&&d.actions[0].to==120);
+mem=redo();mem.orig[C1]={base:70,day:TD};
+d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),mem);T('17b nunca abaixo do dobro do original (70 -> piso 140)',d.actions[0]&&d.actions[0].to==140);
+mem=redo();mem.orig[C1]={base:80,day:TD};
+d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),mem);T('17c piso maior que o corte: nao diminui',!d.actions.some(a=>a.type=='down'));
+d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:4}}],[...redOrders,ord(9,C1,24.9,.5)]),cfg(),redo());T('17d vendeu na ultima hora: nao diminui',!d.actions.some(a=>a.type=='down'));
+d=dec(raw([{id:C1,db:90,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),redo());T('17e orcamento ate 100 nao diminui',!d.actions.some(a=>a.type=='down'));
+mem=redo();mem.downAt[C1]=NOW-1*H;
+d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),mem);T('17f no maximo um corte a cada 3 horas',!d.actions.some(a=>a.type=='down'));
+mem=redo();mem.snap[C1]=[{t:NOW-3*H,d:TD,sp:80,pf:-30}];
+d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),mem);T('17g gastou pouco na janela (R$10): nao diminui',!d.actions.some(a=>a.type=='down'));
+d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),null);T('17h sem fotos antigas: nao diminui',!d.actions.some(a=>a.type=='down'));
+
+// ---- mudanca manual ----
+let W=world([{id:C1,db:150,t:{spend:20,clicks:20},y:{spend:30,clicks:30}}],[],TD,YD);
+mem=A.mem0();mem.lastSet[C1]={db:60,at:NOW-H};
+let o=await A.cycle(W.io(),cfg(),mem,NOW);
+T('18 voce mudou o orcamento: Apex percebe e anota',o.mem.hist.some(h=>h.type=='manual'&&h.from==60&&h.to==150)&&o.mem.man[C1]);
+T('18b respeita: nao desativa nas 3 horas seguintes',W.sets.length==0);
+o=await A.cycle(W.io(),cfg(),o.mem,NOW+3.2*H);
+T('18c passadas 3h sem vender: volta a regra normal e desativa',W.sets.length==1&&W.sets[0][1].status=='PAUSED');
+W=world([{id:C1,db:150,t:{spend:10,clicks:20},y:{spend:30,clicks:30}}],[],TD,YD);mem=A.mem0();mem.lastSet[C1]={db:60,at:NOW-H};
+o=await A.cycle(W.io(),cfg({ask:1000}),mem,NOW);W.orders=[ordAt(1,C1,24.9,NOW+30*6e4)];
+o=await A.cycle(W.io(),cfg({ask:1000}),o.mem,NOW+40*6e4);T('18d mudou na mao e depois vendeu: segue aumentando',W.sets.length==1&&W.sets[0][1].daily>150);
+W=world([{id:C1,st:'ACTIVE',db:30,t:{spend:20,clicks:20},y:{spend:30,clicks:30}}],[],TD,YD);mem=A.mem0();mem.pausedBy[C1]={at:NOW-30*H,p7:10};mem.lastSet[C1]={db:30,at:NOW-30*H};
+o=await A.cycle(W.io(),cfg(),mem,NOW);T('18e voce reativou o que o Apex desativou: respeita (nao desativa de novo)',W.sets.length==0&&o.mem.hist.some(h=>h.type=='manual'&&/reativou/.test(h.why)));
+
+// ---- 23h30: tudo volta ao original ----
+W=world([{id:C1,db:120,t:{spend:20,clicks:20,pur:1}}],[],TD,YD);mem=A.mem0();mem.orig[C1]={base:15,day:TD};mem.lastSet[C1]={db:120,at:NOWL-5*H};
+o=await A.cycle(W.io(),cfg(),mem,NOWL);
+T('19 23h40: volta ao orcamento original (15)',W.sets.length==1&&W.sets[0][1].daily==15&&o.mem.hist.some(h=>h.type=='reset'&&h.status=='ok')&&!o.mem.orig[C1]);
+W=world([{id:C1,db:120}],[],TD,YD);mem=A.mem0();mem.orig[C1]={base:15,day:TD};mem.lastSet[C1]={db:120,at:NOW};
+o=await A.cycle(W.io(),cfg(),mem,NOW);T('19b as 15h nao volta nada',W.sets.length==0&&o.mem.orig[C1]);
+W=world([{id:C1,db:120}],[],'2026-11-27','2026-11-26');mem=A.mem0();mem.orig[C1]={base:15,day:TD};mem.lastSet[C1]={db:120,at:NOW};
+o=await A.cycle(W.io(),cfg(),mem,NEXT);T('19c se a nuvem atrasou, volta no primeiro ciclo do dia seguinte',W.sets.length==1&&W.sets[0][1].daily==15);
+W=world([{id:C1,db:120}],[],TD,YD);mem=A.mem0();mem.orig[C1]={base:15,day:TD};mem.lastSet[C1]={db:120,at:NOW};
+o=await A.cycle(W.io(),cfg({locked:{[C1]:{}}}),mem,NOWL);T('19d (campanha com cadeado tambem volta: so o orcamento)',W.sets.length==1);
+
+// ---- agir de verdade: aumenta, guarda original, confere ----
+W=world([{id:C1,db:15,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1),TD,YD);
+o=await A.cycle(W.io(),cfg(),null,NOW);
+T('20 agindo: aumenta 15->30, guarda original 15 e registra',W.sets.length==1&&W.sets[0][1].daily==30&&o.mem.orig[C1].base==15&&o.mem.lastSet[C1].db==30&&o.mem.hist[0].status=='ok');
+T('20b aviso tem o motivo',W.msgs.some(m=>/Aumentei/.test(m)&&/dobro/.test(m)));
+W.orders=[...W.orders,ordAt(50,C1,24.9,NOW+10*6e4)];
+o=await A.cycle(W.io(),cfg(),o.mem,NOW+20*6e4);T('20c vendeu de novo: 30->60 na hora',W.sets.length==2&&W.sets[1][1].daily==60&&o.mem.orig[C1].base==15);
+o=await A.cycle(W.io(),cfg(),o.mem,NOW+6e4*40);T('20d sem venda nova: nao mexe e nao acha que foi voce',W.sets.length==2&&!o.mem.hist.some(h=>h.type=='manual'));
+// desligado
+W=world([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}],[],TD,YD);o=await A.cycle(W.io(),cfg({on:false}),null,NOW);T('21 desligado nao age',W.sets.length==0);
+// erro de dados
+W=world([]);o=await A.cycle({raw:async()=>({err:{ck:'401'}}),set:async()=>{W.sets.push(1)},notify:async t=>W.msgs.push(t)},cfg(),null,NOW);T('22 erro da Cakto: nao age e avisa',!W.sets.length&&W.msgs.length==1);
+// revisor
+W=world([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}],[],TD,YD);
+const r2=raw([{id:'1111111111',t:{spend:16,clicks:20,pur:1},y:{spend:20,clicks:25}}],[ord(1,'1111111111',24.9,.2)]);
+let n2=0;o=await A.cycle(W.io({raw:async()=>(++n2==1?raw([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}]):r2)}),cfg(),null,NOW);T('23 revisor cancela se entrou venda na segunda leitura',W.sets.length==0&&o.mem.hist[0].status=='denied');
+W=world([{id:C1,db:15,t:{spend:20,clicks:20,pur:1}}],sale(C1,1,1),TD,YD);n2=0;
+o=await A.cycle(W.io({raw:async()=>(++n2==1?raw([{id:C1,db:15,t:{spend:20,clicks:20,pur:1}}],sale(C1,1,1)):raw([{id:C1,db:15,t:{spend:20,clicks:20}}]))}),cfg(),null,NOW);T('23b revisor cancela aumento se a venda sumiu',W.sets.length==0&&o.mem.hist[0].status=='denied');
+
+// ---- teto: pedir autorizacao ----
+W=world([{id:C1,db:200,t:{spend:40,clicks:20,ic:6,pur:3}}],sale(C1,3,2),TD,YD);mem=A.mem0();mem.lastSet[C1]={db:200,at:NOW-H};
+o=await A.cycle(W.io(),cfg(),mem,NOW);
+T('24 no teto: nao mexe e pede autorizacao (vale 2h)',W.sets.length==0&&o.mem.pend.length==1&&o.mem.pend[0].exp-NOW==2*H&&o.res.asked.length==1);
+T('24b aviso fala do teto',W.msgs.some(m=>/teto/.test(m)&&/Autoriza/.test(m)));
+let pid=o.mem.pend[0].id;A.applyEvent(o.mem,{k:'approve',pid,val:250},NOW);
+o=await A.cycle(W.io(),cfg(),o.mem,NOW+6e4);T('24c autorizado com valor escolhido (250): executa exatamente 250',W.sets.length==1&&W.sets[0][1].daily==250&&o.mem.orig[C1].base==200);
+W=world([{id:C1,db:200,t:{spend:40,clicks:20,ic:6,pur:3}}],sale(C1,3,2),TD,YD);mem=A.mem0();mem.lastSet[C1]={db:200,at:NOW-H};
+o=await A.cycle(W.io(),cfg(),mem,NOW);pid=o.mem.pend[0].id;A.applyEvent(o.mem,{k:'deny',pid},NOW);
+o=await A.cycle(W.io(),cfg(),o.mem,NOW+10*6e4);T('24d negou: nao pergunta de novo sem venda nova',W.sets.length==0&&o.mem.pend.length==0);
+W.orders=[...W.orders,ordAt(77,C1,24.9,NOW+15*6e4)];o=await A.cycle(W.io(),cfg(),o.mem,NOW+20*6e4);T('24e vendeu de novo: pergunta outra vez',o.mem.pend.length==1);
+o=await A.cycle(W.io(),cfg(),o.mem,NOW+20*6e4+2.5*H);T('24f pedido vencido (2h) some e nao executa',o.mem.pend.length==0&&W.sets.length==0);
+T('24g sem autorizar, a revisao nao deixa passar do teto',!A.review({type:'scale',cid:C1,from:200,to:230,baseT:0},A.build(raw([{id:C1,db:200,t:{spend:40,clicks:20,pur:3}}],sale(C1,3,2)),cfg(),NOW),cfg(),A.mem0(),NOW).ok);
+T('24h aprovado com valor menor que o atual nao vale',(()=>{const m=A.mem0();m.pend.push({id:'p',exp:NOW+H,a:{type:'scale',from:200,to:230}});A.applyEvent(m,{k:'approve',pid:'p',val:150});return m.pend[0].a.to==230})());
+
+// ---- so observar ----
+W=world([{id:C1,db:15,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1),TD,YD);
+o=await A.cycle(W.io(),cfg({observe:true}),null,NOW);
+T('25 observando: nao mexe em nada no Facebook',W.sets.length==0&&o.mem.hist[0].status=='obs'&&o.mem.hist[0].to==30);
+T('25b avisa o que faria',W.msgs.some(m=>/Só observando/.test(m)&&/aumentaria/.test(m)));
+W.orders=[...W.orders,ordAt(50,C1,24.9,NOW+10*6e4)];o=await A.cycle(W.io(),cfg({observe:true}),o.mem,NOW+20*6e4);
+T('25c observando segue "como se tivesse feito": 30->60',W.sets.length==0&&o.mem.hist[0].from==30&&o.mem.hist[0].to==60);
+T('25d mapa mostra o que faria em cada campanha',o.mem.map[C1]&&o.mem.map[C1].sim==60&&o.mem.map[C1].k=='scale'&&o.mem.map[C1].to==60);
+o=await A.cycle(W.io(),cfg({observe:true}),o.mem,NOWL);T('25e 23h40 observando: volta ao original de mentira e limpa',W.sets.length==0&&!o.mem.sim[C1]&&o.mem.hist[0].type=='reset'&&o.mem.hist[0].status=='obs');
+// sem dizer nada tambem so observa
+W=world([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}],[],TD,YD);o=await A.cycle(W.io(),{on:true},null,NOW);T('25f ligado sem escolher modo: so observa',W.sets.length==0&&o.mem.hist[0].status=='obs'&&o.mem.hist[0].type=='pause');
+// observando e voce muda na mao: tira da simulacao
+W=world([{id:C1,db:15,t:{spend:20,clicks:20,pur:1}}],sale(C1,1,1),TD,YD);o=await A.cycle(W.io(),cfg({observe:true}),null,NOW);W.camps[0].db=40;
+o=await A.cycle(W.io(),cfg({observe:true}),o.mem,NOW+6e4*5);T('25g observando: se voce muda, anota e para de simular',!o.mem.sim[C1]&&o.mem.hist.some(h=>h.type=='manual'));
+// virar "agindo" depois de observar nao leva lixo
+W=world([{id:C1,db:15,t:{spend:20,clicks:20,pur:1}}],sale(C1,1,1),TD,YD);o=await A.cycle(W.io(),cfg({observe:true}),null,NOW);
+o=await A.cycle(W.io(),cfg(),o.mem,NOW+6e4*5);T('25h ao passar para agindo, comeca de verdade sem lixo da simulacao',Object.keys(o.mem.sim).length==0);
+
+// ---- SEM UTM pela leitura dos anuncios ----
+W=world([{id:C1,db:15,t:{spend:20,clicks:20,pur:1}}],sale(C1,1,1),TD,YD);
+o=await A.cycle(W.io({utm:async()=>({a1:{c:C1,n:'ad',u:''}})}),cfg(),null,NOW);T('26 anuncio sem UTM: campanha marcada e nao mexe',o.mem.utm[C1].st=='no'&&W.sets.length==0&&o.mem.map[C1].fl.utm==1);
+o=await A.cycle(W.io({utm:async()=>({a1:{c:C1,n:'ad',u:'utm_source=a&utm_medium=b&utm_campaign={{campaign.id}}&utm_content=c'}})}),cfg(),o.mem,NOW+6e4);T('26b UTM colada: sai da marcacao e volta a agir',o.mem.utm[C1].st=='ok'&&W.sets.length==1);
+o=await A.cycle(W.io({utm:async()=>{throw new Error('fb')}}),cfg(),o.mem,NOW+12e4);T('26c falha ao ler anuncios: mantem o que sabia',o.mem.utm[C1].st=='ok');
+
+// ---- duplicar vencedora (so sem venda nova pendente) ----
+mem=A.mem0();mem.lastScale[C1]={at:NOW-.2*H,db:130,from:65};
+const rd=raw([{id:C1,db:130,t:{spend:40,clicks:30,ic:8,pur:5},y:{spend:50,clicks:40,pur:4}}],[...sale(C1,5,5),...Array.from({length:4},(_,i)=>ord(700+i,C1,24.9,30+i))]);
+d=dec(rd,cfg(),mem);T('27 duplica vencedora quando nao ha venda nova',d.actions.some(a=>a.type=='dup'));
+// ---- reativar pausada ----
+mem=A.mem0();mem.pausedBy[C1]={at:NOW-30*H,p7:20};
+d=dec(raw([{id:C1,st:'PAUSED',db:30}]),cfg(),mem);T('28 reativa a que o Apex pausou e dava lucro',d.actions.some(a=>a.type=='react'));
+// ---- desfazer e licoes ----
+const hh=(await A.cycle(world([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}],[],TD,YD).io(),cfg(),null,NOW)).mem.hist[0];T('29 desfazer desativar = ativar',A.undoOf(hh).status=='ACTIVE');
+const mm=A.mem0();for(let i=0;i<4;i++)mm.hist.push({id:'h'+i,at:NOW-30*H,type:'pause',cid:'7777777777',prod:'ProvaFlash',status:'ok',out:{r:i<3?'bad':'good'}});
+A.evaluate(mm,A.build(raw([]),cfg(),NOW),cfg(),NOW);T('30 aprende: sobe limite do produto',A.limFor(cfg(),mm,'ProvaFlash')>15);
+
+// ---- /info ----
+const inf=A.info(cfg({observe:true}),{on:true,cloud:true}).join('\n');
+T('31 /info lista as regras com os numeros reais',/OBSERVANDO/.test(inf)&&/60/.test(inf)&&/200/.test(inf)&&/23h30/.test(inf)&&/30 minutos/.test(inf)&&/SEM UTM/.test(inf)&&/diminuo 20%/.test(inf));
+T('31b /info muda com o teto',/R\$\s?300/.test(A.info(cfg({ask:300}),{on:true}).join('\n')));
+T('31c /info desligada diz que esta desligada',/DESLIGADA/.test(A.info(cfg(),{on:false})[0]));
+console.log('RESULT ok='+ok+' bad='+bad);
+})().catch(e=>{console.log('ERR '+(e&&e.stack||e))});
