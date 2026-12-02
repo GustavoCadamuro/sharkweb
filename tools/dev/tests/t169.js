@@ -43,7 +43,7 @@ x=await fake['ed:export'](ev,{id:'t5',clips:[{f:'a',a:0,b:3,t:0}],files,fmt:'wav
 x=await fake['ed:export'](ev,{id:'t6',clips:[{f:'a',a:0,b:3,t:0}],files,fmt:'m4a',q:'media',name:'m'});ok('exportar m4a',x.ok&&/Audio: aac/.test(info(x.out)),x.ok?'':JSON.stringify(x));
 x=await fake['ed:export'](ev,{id:'t7',clips:[{f:'v',a:0,b:2,t:0},{f:'v',a:3,b:5,t:3}],files,fmt:'mp4',q:'media',name:'vid'});
 ok('exportar mp4: tem imagem e som, 5s com espaco',x.ok&&/Video: h264/.test(info(x.out))&&/Audio: aac/.test(info(x.out))&&Math.abs(dur(x.out)-5)<.3,x.ok?dur(x.out):JSON.stringify(x));
-x=await fake['ed:export'](ev,{id:'t8',clips:[{f:'a',a:0,b:2,t:0}],files,fmt:'mp4',q:'media',name:'semvideo'});ok('mp4 sem video: avisa',x.ok===false&&/vídeo/i.test(x.error),JSON.stringify(x));
+x=await fake['ed:export'](ev,{id:'t8',clips:[{f:'a',a:0,b:2,t:0}],files,fmt:'mp4',q:'media',name:'semvideo'});ok('mp4 sem video: sai com tela preta (permitido desde a v63.85)',x.ok===true&&x.dur>0,JSON.stringify(x));
 x=await fake['ed:export'](ev,{id:'t9',clips:[],files,fmt:'mp3',q:'alta',name:'vazio'});ok('nada na linha do tempo: avisa',x.ok===false&&!!x.error);
 x=await fake['ed:export'](ev,{id:'t10',clips:[{f:'zzz',a:0,b:2,t:0}],files,fmt:'mp3',q:'alta',name:'x'});ok('clipe de arquivo desconhecido e ignorado',x.ok===false);
 x=await fake['ed:export'](ev,{id:'t11',clips:[{f:'a',a:0,b:2,t:0}],files,fmt:'mp3',q:'alta',name:'../../fora'});ok('nome malicioso fica dentro da pasta de saida',x.ok&&path.resolve(x.out).startsWith(path.resolve(UD)),x.ok?x.out:'');

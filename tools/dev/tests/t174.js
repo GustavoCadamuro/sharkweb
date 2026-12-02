@@ -26,7 +26,7 @@ w.setSize(1500,1000);await sl(1500);const ev=c=>w.webContents.executeJavaScript(
 ipcMain.removeHandler('av:status');ipcMain.handle('av:status',()=>({ffmpeg:true,voz:true,win:true}));
 ok('menu: Viper com icone proprio',await ev("(()=>{const n=document.querySelector('#side .nav[data-v=adl]');return !!n&&/Viper/.test(n.textContent)&&!!n.querySelector('svg')})()"));
 await ev("go('adl');0");await sl(1500);
-ok('tela do Viper: pedido, quantidade, pais, tipo e botao',await ev("!!document.querySelector('#vpr')&&document.querySelectorAll('.vpo .seg button').length==3&&!!document.querySelector('#vpgo')&&!!document.querySelector('.vph svg')&&/Mandar o Viper/.test(document.querySelector('#vpgo').textContent)"));
+ok('tela do Viper: pedido, quantidade, pais, tipo e botao',await ev("!!document.querySelector('#vpr')&&document.querySelectorAll('.vpo .seg button').length==5&&!!document.querySelector('#vpgo')&&!!document.querySelector('.vph svg')&&/Mandar o Viper/.test(document.querySelector('#vpgo').textContent)"));
 ok('vazio: mostra exemplos e nao mostra botao de +15',await ev("document.querySelectorAll('.vpex button').length==3&&!document.querySelector('.vpmore')"));
 await ev("document.querySelector('.vpo .seg button').click();0");await sl(500);
 ok('quantidade 15 escolhida',await ev("al.want==15&&document.querySelector('.vpo .seg .on').textContent=='15'"));

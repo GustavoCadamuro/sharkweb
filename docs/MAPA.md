@@ -25,7 +25,7 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - `trkx.js` (162 linhas) Shark Lab: gasto de anuncios (TikTok, Taboola, Google) e vendas por webhook. Usado no computador e no celular.
 - `usage.js` (19 linhas) v63.84: uso do Claude na semana. Guarda SO o que o proprio Claude informa (rate_limit_event); nunca estima.
 - `vz.js` (106 linhas) v63.77: reconhecimento de voz no proprio PC (whisper.cpp), com pontuacao. Baixa uma vez (programa + modelo) e 
-- `index.html` (4410 linhas) tela inteira do app (CSS + HTML + 1 script grande). O celular e gerado a partir dele por `tools/port.py` (www/)
+- `index.html` (4428 linhas) tela inteira do app (CSS + HTML + 1 script grande). O celular e gerado a partir dele por `tools/port.py` (www/)
 - `../mobile/m-core.js` camada do celular (mesma `api` do desktop); `m-ui.js`, `boot.js`, `speed.js`, `sw.js`
 
 ## Secoes do index.html (marcadores)
@@ -49,37 +49,37 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - 1434: v63.17: seções (divisórias) na tela Páginas: só organização visual
 - 1474: v63: miniaturas. Cada aparelho guarda as suas (fora dos arquivos da página), então nunca v
 - 1490: v63: Continuar de onde parou (celular). Discreto: some sozinho quando não há nada pendente
-- 1742: v63.80: CRIATIVOS
-- 1896: Vortex: Variações de criativo (v63.83)
-- 2101: v63.84: EDITOR DE ÁUDIO (manual, sem Claude)
-- 2257: v63.84: anel de uso do Claude (so dados que o proprio Claude informa)
-- 2268: v63.80: BIBLIOTECA DE ANUNCIOS
-- 2303: v63.85: VIPER (espião de ofertas que escalam)
-- 2425: Apex: gestor de tráfego (v63.82)
-- 2876: v63.35: Qualidade da imagem (peso em KB/MB) + Imagens pesadas
-- 2935: Velocidade (v49)
-- 2964: v63: Título e compartilhamento (aba do navegador, Google, WhatsApp e Facebook)
-- 2992: v63: voltar para a publicação anterior (guarda as 2 últimas; vale para as edições do edito
-- 3000: v63: imagens para anúncios (Facebook e Instagram): quadrada, vertical e stories
-- 3035: v63: lixeira (30 dias) e backup
-- 3070: v61: Ver minhas modificações (celular)
-- 3102: Dashboard
-- 3212: Vendas por horário (v63.55): bloco com período e produto próprios
-- 3245: v63.53: Campanhas (status real, metricas escolhidas, desfazer)
-- 3312: v63.57: desativadas hoje, seleção em lote, escudo
-- 3441: v63.62: codigo de rastreio das campanhas (copiar e colar nos anuncios)
-- 3450: v63.65: Verificar UTM — quais campanhas estao com o codigo colado certo nos anuncios
-- 3571: v63.50: tela Campanhas, v63.49: dashboard novo + mapa de calor + rastreamento de vendas (U
-- 3646: Ponte com o Claude (plano Pro, sem chave de API)
-- 3666: Página inteira: copiar o código e aplicar trocas (v55)
-- 3678: v63.14: Criar Upsell / Downsell (só gera e copia o prompt)
-- 3767: Funis
-- 3820: v63.8: Produtos (pastas de páginas por produto; só organização)
-- 3835: v63.33: trocar de página do mesmo produto sem sair do editor
-- 3845: v63.73: Copiar funil (páginas do produto num código só, para mandar ao Claude como referên
-- 3865: v63.73: Fixar, Duplicar e arrastar (Produtos e Páginas)
-- 3908: v63.30: Criar funil (cola o código do Claude → produto + páginas + funil ligado)
+- 1743: v63.80: CRIATIVOS
+- 1897: Vortex: Variações de criativo (v63.83)
+- 2102: v63.84: EDITOR DE ÁUDIO (manual, sem Claude)
+- 2273: v63.84: anel de uso do Claude (so dados que o proprio Claude informa)
+- 2284: v63.80: BIBLIOTECA DE ANUNCIOS
+- 2319: v63.85: VIPER (espião de ofertas que escalam)
+- 2443: Apex: gestor de tráfego (v63.82)
+- 2894: v63.35: Qualidade da imagem (peso em KB/MB) + Imagens pesadas
+- 2953: Velocidade (v49)
+- 2982: v63: Título e compartilhamento (aba do navegador, Google, WhatsApp e Facebook)
+- 3010: v63: voltar para a publicação anterior (guarda as 2 últimas; vale para as edições do edito
+- 3018: v63: imagens para anúncios (Facebook e Instagram): quadrada, vertical e stories
+- 3053: v63: lixeira (30 dias) e backup
+- 3088: v61: Ver minhas modificações (celular)
+- 3120: Dashboard
+- 3230: Vendas por horário (v63.55): bloco com período e produto próprios
+- 3263: v63.53: Campanhas (status real, metricas escolhidas, desfazer)
+- 3330: v63.57: desativadas hoje, seleção em lote, escudo
+- 3459: v63.62: codigo de rastreio das campanhas (copiar e colar nos anuncios)
+- 3468: v63.65: Verificar UTM — quais campanhas estao com o codigo colado certo nos anuncios
+- 3589: v63.50: tela Campanhas, v63.49: dashboard novo + mapa de calor + rastreamento de vendas (U
+- 3664: Ponte com o Claude (plano Pro, sem chave de API)
+- 3684: Página inteira: copiar o código e aplicar trocas (v55)
+- 3696: v63.14: Criar Upsell / Downsell (só gera e copia o prompt)
+- 3785: Funis
+- 3838: v63.8: Produtos (pastas de páginas por produto; só organização)
+- 3853: v63.33: trocar de página do mesmo produto sem sair do editor
+- 3863: v63.73: Copiar funil (páginas do produto num código só, para mandar ao Claude como referên
+- 3883: v63.73: Fixar, Duplicar e arrastar (Produtos e Páginas)
+- 3926: v63.30: Criar funil (cola o código do Claude → produto + páginas + funil ligado)
 
 ## Linhas gigantes (mais de 6000 caracteres)
 
-102 (6k), 902 (7k), 3341 (121k)
+102 (6k), 902 (7k), 3359 (121k)
