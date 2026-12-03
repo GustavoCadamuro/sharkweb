@@ -75,7 +75,9 @@ async function main() {
     mem.off = true; const h = APX.logAct(mem, { type: 'panic', cid: '', name: 'Todas as campanhas', why: 'Você mandou pausar tudo pelo Telegram.' }, 'ok', { list }); h.list = list;
     await tgSend('⏸ Pausei ' + list.length + ' campanha(s) e desliguei o Apex.');
   } else {
-    const out = await APX.cycle(ioc, live, mem, now);
+    /* computador aberto vigia mais rápido: a nuvem só fica de reserva */
+    const pcOn = mem.pc && now - mem.pc.at < Math.max(12, 2.5 * (mem.pc.every || 5)) * 60000;
+    const out = pcOn ? { mem, res: {}, B: null } : await APX.cycle(ioc, live, mem, now);
     Object.assign(mem, out.mem);
     if (mem.cmd == 'status') { mem.cmd = ''; const l = mem.last || {}; await tgSend(cfg.name + ' está ' + (live.on ? (live.observe === false ? 'agindo' : 'só observando') : 'desligado') + '. ' + (l.n != null ? 'Vigiando ' + l.n + ' campanha(s).' : '') + ' Última checagem: agora.') }
     if (mem.cmd == 'info') { mem.cmd = ''; await tgSend(APX.info(live, { on: live.on, cloud: true }).join('\n\n')) }

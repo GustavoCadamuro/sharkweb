@@ -20,11 +20,11 @@ ok('Histórico dentro do Personalizar',await ev("(cmOpen(),/Histórico de altera
 ok('botão Código de rastreio na barra',await ev("!!document.querySelector('.dtop .crt')&&/Código de rastreio/.test(document.querySelector('.dtop .crt').innerText)"));
 await ev("document.querySelector('.dtop .crt').click()");await sl(400);
 ok('abre com Facebook (conectado) selecionado',await ev("document.querySelector('#ktm .ktp button.on').innerText.startsWith('Facebook')&&/conectado/.test(document.querySelector('#ktm .ktp button.on').innerText)"));
-ok('código do Facebook correto',await ev("document.getElementById('ktv').innerText==UTMP.fb[1]&&/campaign\\.id/.test(document.getElementById('ktv').innerText)"));
+ok('código do Facebook correto',await ev("document.getElementById('ktv').textContent==UTMP.fb[1]&&/campaign\\.id/.test(document.getElementById('ktv').textContent)"));
 ok('3 passos',await ev("document.querySelectorAll('#ktm .kts li').length==3"));
 ok('avisa vendas sem campanha',await ev("/sem campanha identificada/.test(document.getElementById('ktm').innerText)"),await ev("(document.querySelector('#ktm .ktw.no')||{}).innerText"));
 await ev("cTrk('tt')");await sl(200);
-ok('TikTok mostra o código do TikTok',await ev("document.getElementById('ktv').innerText==UTMP.tt[1]&&/TikTok/.test(document.querySelector('#ktm .kts').innerText)"));
+ok('TikTok mostra o código do TikTok',await ev("document.getElementById('ktv').textContent==UTMP.tt[1]&&/TikTok/.test(document.querySelector('#ktm .kts').textContent)"));
 await ev("cTrk('fb')");await sl(100);
 await ev("document.querySelector('#ktm .b').click()");await sl(400);
 ok('copiar avisa',await ev("/Copiado|Toque e segure/.test(document.getElementById('toast').innerText)"),await ev("document.getElementById('toast').innerText"));

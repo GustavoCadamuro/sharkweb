@@ -312,7 +312,7 @@
     const c = conf(cfg0); st = st || {}; const L = [], b = brl, n0 = v => b(v).replace(',00', '');
     const modo = !st.on ? 'DESLIGADA. Não estou vigiando nem mexendo em nada.' : c.observe ? 'OBSERVANDO. Eu vigio e mostro o que faria, mas não mexo em nada.' : 'AGINDO. Eu mexo de verdade nas campanhas, pelas regras abaixo.';
     L.push('Agora eu estou ' + modo);
-    L.push('Eu confiro as campanhas a cada 30 minutos' + (st.cloud ? ', pela nuvem, mesmo com o computador desligado.' : '. Sem a nuvem, só com o Shark Lab aberto.'));
+    L.push('Com o Shark Lab aberto, eu confiro as campanhas a cada ' + (st.every || 5) + ' minutos' + (st.cloud ? '. Com o computador desligado, a nuvem confere a cada 30 minutos.' : '. Sem a nuvem, só vigio com o Shark Lab aberto.'));
     L.push('Cuido de todas as campanhas, a qualquer hora, sem olhar o horário que você programou.');
     L.push('Se a campanha vender, eu aumento o orçamento na hora, a cada venda nova, sem esperar.');
     L.push('Abaixo de ' + n0(c.small) + ', cada venda dobra o orçamento (15 → 30 → 60), sem olhar o CPC.');

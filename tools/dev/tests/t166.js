@@ -93,7 +93,7 @@ for(let i=0;i<40;i++){await sl(300);if(!(await ev("apxS.busy")))break}
 await sl(500);
 ok('licao guardada pelo chat',await ev("(apxMemLoc().les||[]).some(l=>/vende de noite/.test(l.t))"));
 await ev("apxAsk('/info');0");await sl(300);
-ok('/info lista as regras reais',await ev("/Teto/.test(document.querySelector('#apxmsg').textContent)&&/23h30/.test(document.querySelector('#apxmsg').textContent)&&/30 minutos/.test(document.querySelector('#apxmsg').textContent)"));
+ok('/info lista as regras reais',await ev("/Teto/.test(document.querySelector('#apxmsg').textContent)&&/23h30/.test(document.querySelector('#apxmsg').textContent)&&/a cada 5 minutos/.test(document.querySelector('#apxmsg').textContent)"));
 ok('atalho /info visivel no chat',await ev("!!document.querySelector('#apxchh .apinf')"));
 await ev("apxChat();0");
 // ajustes

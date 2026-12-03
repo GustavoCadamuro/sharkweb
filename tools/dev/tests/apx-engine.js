@@ -196,7 +196,7 @@ A.evaluate(mm,A.build(raw([]),cfg(),NOW),cfg(),NOW);T('30 aprende: sobe limite d
 
 // ---- /info ----
 const inf=A.info(cfg({observe:true}),{on:true,cloud:true}).join('\n');
-T('31 /info lista as regras com os numeros reais',/OBSERVANDO/.test(inf)&&/60/.test(inf)&&/200/.test(inf)&&/23h30/.test(inf)&&/30 minutos/.test(inf)&&/SEM UTM/.test(inf)&&/diminuo 20%/.test(inf));
+T('31 /info lista as regras com os numeros reais',/OBSERVANDO/.test(inf)&&/60/.test(inf)&&/200/.test(inf)&&/23h30/.test(inf)&&/5 minutos/.test(inf)&&/SEM UTM/.test(inf)&&/diminuo 20%/.test(inf));
 T('31b /info muda com o teto',/R\$\s?300/.test(A.info(cfg({ask:300}),{on:true}).join('\n')));
 T('31c /info desligada diz que esta desligada',/DESLIGADA/.test(A.info(cfg(),{on:false})[0]));
 {const cf=A.conf({});const mk=(db,cpc)=>({db,T:{clicks:40,cpc,ic:0,spend:30,main:1,cpa:15},prod:'x'});const B={prods:{}};
