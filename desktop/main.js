@@ -58,6 +58,10 @@ try{fs.copyFileSync(PF(),PF()+'.bak')}catch{}
 if(ch)wr(l);return l}catch{return null}};
 const CF=()=>path.join(app.getPath('userData'),'config.json');
 ipcMain.on('cfgLoad',e=>{try{const j=JSON.parse(fs.readFileSync(CF(),'utf8'));if(j.enc){const{safeStorage}=require('electron');e.returnValue=safeStorage.decryptString(Buffer.from(j.enc,'base64'))}else e.returnValue=j.plain||null}catch{e.returnValue=null}});
+/* v63.95: Meus elementos e modelos (biblioteca global, vale para todos os produtos); arquivo proprio, nunca mexe nos dados das paginas */
+const LB=()=>path.join(app.getPath('userData'),'biblioteca.json');
+ipcMain.on('libLoad',e=>{try{e.returnValue=fs.readFileSync(LB(),'utf8')}catch{e.returnValue=null}});
+ipcMain.handle('libSave',(_,t)=>{try{fs.mkdirSync(path.dirname(LB()),{recursive:true});fs.writeFileSync(LB()+'.tmp',String(t));fs.renameSync(LB()+'.tmp',LB());return{ok:true}}catch(e){return{ok:false,error:String(e.message)}}});
 ipcMain.handle('cfgSave',(_,txt)=>{try{const{safeStorage}=require('electron');let o;try{o=safeStorage.isEncryptionAvailable()?{enc:safeStorage.encryptString(String(txt)).toString('base64')}:{plain:String(txt)}}catch{o={plain:String(txt)}}fs.mkdirSync(path.dirname(CF()),{recursive:true});fs.writeFileSync(CF()+'.tmp',JSON.stringify(o));fs.renameSync(CF()+'.tmp',CF());return{ok:true}}catch(e){return{ok:false,error:String(e.message)}}});
 ipcMain.on('loadSync',e=>{e.returnValue=loadPages()});
 ipcMain.handle('fs',e=>{const w=BrowserWindow.fromWebContents(e.sender);if(w)w.setFullScreen(!w.isFullScreen())});
@@ -308,7 +312,7 @@ try{require('./adl.js')(ipcMain,{userData:()=>app.getPath('userData'),dialog,win
 /* v63.76: limpa uma vez as copias que ficaram com a alca de arrastar do editor dentro do HTML */
 setTimeout(()=>{try{const fl=path.join(app.getPath('userData'),'mvclean.flag');if(fs.existsSync(fl))return;const cj=require('./cc.js').cleanJunk;if(!fs.existsSync(MD())){fs.writeFileSync(fl,'1');return}for(const id of fs.readdirSync(MD())){try{const dir=path.join(MD(),id),m=mainHtml(dir);if(!m)continue;const h=fs.readFileSync(dir+m,'utf8'),c=cj(h);if(c!==h)fs.writeFileSync(dir+m,c)}catch{}}fs.writeFileSync(fl,'1')}catch{}},6000);
 const trkHs=tok=>crypto.createHash('sha256').update(String(tok)+'|hook').digest('hex').slice(0,24);
-ipcMain.handle('mtList',async(_,{mt,level})=>{try{const out={};for(const a of String(mt.acct||'').split(/[,;\s]+/).filter(Boolean))Object.assign(out,await SLX.metaList(mt.tok.trim(),a,((mt.ver||'').trim()||'v25.0'),level));return{ok:true,map:out}}catch(e){return{ok:false,error:String(e.message||e)}}});
+ipcMain.handle('mtList',async(_,{mt,level})=>{try{const out={},parts=await Promise.all(String(mt.acct||'').split(/[,;\s]+/).filter(Boolean).map(a=>SLX.metaList(mt.tok.trim(),a,((mt.ver||'').trim()||'v25.0'),level)));for(const q of parts)Object.assign(out,q);return{ok:true,map:out}}catch(e){return{ok:false,error:String(e.message||e)}}});
 ipcMain.handle('mtCopy',async(_,{mt,id,level})=>{try{if(!/^\d{5,25}$/.test(String(id)))return{ok:false,error:'id inválido'};const r=await SLX.metaCopy(mt.tok.trim(),((mt.ver||'').trim()||'v25.0'),String(id),level);return r?{ok:true,id:r}:{ok:false,error:'O Facebook não confirmou a cópia'}}catch(e){const m=String((e&&e.message)||e);return{ok:false,error:/permission|\(#200\)|\(#10\)|OAuth/i.test(m)?'O token não tem permissão para duplicar (precisa de ads_management).':m}}});
 ipcMain.handle('mtX',async(_,{mt,k,level,from,to,ids})=>{try{const tok=mt.tok.trim(),ver=((mt.ver||'').trim()||'v25.0'),out={};
 if(k=='reach'){if(!/^\d{4}-\d\d-\d\d$/.test(from||'')||!/^\d{4}-\d\d-\d\d$/.test(to||''))return{ok:false,error:'datas'};for(const a of String(mt.acct||'').split(/[,;\s]+/).filter(Boolean))Object.assign(out,await SLX.metaReach(tok,a,from,to,ver,level));return{ok:true,map:out}}
@@ -335,29 +339,29 @@ async function ckGet(url,H){let err,again=0;for(let t=0;t<4;t++){try{return awai
 function ckMsg(e){const m=String((e&&e.message)||e)+(e&&e.status?' · erro '+e.status:'');if(e&&e.step=='token')return 'A Cakto não aceitou o client_id e o client_secret ('+m+'). Copie os dois de novo, da mesma chave.';if(e&&e.step=='orders'&&(e.status==401||e.status==403))return 'A Cakto aceitou a chave, mas recusou a leitura dos pedidos ('+m+'). Na chave, marque as permissões Leitura e Pedido.';return m}
 const ckAmt=o=>{let a=o.amount==null||o.amount===''?NaN:+o.amount;if(!(a>0)){const b=+o.baseAmount||0;if(b>0)a=Math.max(0,b-(+o.discount||0))}return a>0?a:0};
 const ckMap=o=>{const s0=String(o.status||'').toLowerCase(),paidAt=o.paidAt||null,like=CK_PAIDLIKE.has(s0)&&(s0=='paid'||paidAt);return{id:o.id,ref:o.refId,st:like?'paid':s0,st0:s0,amount:ckAmt(o),fees:+o.fees||0,created:o.createdAt,paid:paidAt,refunded:o.refundedAt||null,cb:o.chargedbackAt||null,pm:o.paymentMethod||'',type:o.type||'',offer:String(o.offer_type||'').toLowerCase(),parent:String(o.parent_order||o.parentOrder||(o.parent&&(o.parent.refId||o.parent.id))||''),prod:(o.product&&o.product.name)||'',camp:o.utm_campaign||'',src:o.utm_source||'',med:o.utm_medium||'',cont:o.utm_content||'',sck:o.sck||'',cc:o.countryCode||'',em:String((o.customer&&(o.customer.email||o.customer.phone))||o.customerEmail||o.email||'').toLowerCase().replace(/\s/g,'')}};
-async function ckOrders(id,sec,from){const tok=await ckToken(id,sec),H={Authorization:'Bearer '+tok},stop=addDay(from,-6),seen=new Map();let url=CKU()+'/public_api/orders/?limit=100&ordering=-createdAt',pages=0,done=false;
-while(url&&!done&&pages++<400){const j=await ckGet(url,H);for(const o of j.results||[]){if(spDay(o.createdAt)<stop){done=true;break}if(o.id!=null&&!seen.has(o.id))seen.set(o.id,ckMap(o))}url=j.next||null}
-/* vendas criadas antes da janela mas pagas dentro dela (boleto/pix tardio): busca extra pela data de pagamento */
-try{let u2=CKU()+'/public_api/orders/?limit=100&ordering=-paidAt&status=paid,refund_requested,prechargeback,in_protest,MED&paidAt__gte='+encodeURIComponent(from+'T00:00:00-03:00'),p2=0;while(u2&&p2++<60){const j=await ckGet(u2,H);for(const o of j.results||[]){if(o.id!=null&&!seen.has(o.id))seen.set(o.id,ckMap(o))}u2=j.next||null}}catch(e){}
-/* order bump, upsell e downsell sao pedidos separados: busca eles de forma explicita (por data de criacao e por data de pagamento) para nunca ficarem de fora */
-const XT='&offer_type='+encodeURIComponent('orderbump,upsell,downsell');
-try{let u3=CKU()+'/public_api/orders/?limit=100&ordering=-createdAt'+XT+'&createdAt__gte='+encodeURIComponent(stop+'T00:00:00-03:00'),p3=0,d3=false;while(u3&&!d3&&p3++<60){const j=await ckGet(u3,H);for(const o of j.results||[]){if(spDay(o.createdAt)<stop){d3=true;break}if(o.id!=null&&!seen.has(o.id))seen.set(o.id,ckMap(o))}u3=j.next||null}}catch(e){}
-try{let u4=CKU()+'/public_api/orders/?limit=100&ordering=-paidAt&status=paid,refund_requested,prechargeback,in_protest,MED'+XT+'&paidAt__gte='+encodeURIComponent(from+'T00:00:00-03:00'),p4=0;while(u4&&p4++<60){const j=await ckGet(u4,H);for(const o of j.results||[]){if(o.id!=null&&!seen.has(o.id))seen.set(o.id,ckMap(o))}u4=j.next||null}}catch(e){}
+async function ckOrders(id,sec,from){const tok=await ckToken(id,sec),H={Authorization:'Bearer '+tok},stop=addDay(from,-6),seen=new Map();
+/* v63.95: as 4 buscas (por criacao, por pagamento, e as mesmas para bump/upsell/downsell) rodam ao MESMO tempo; o resultado e o mesmo de antes, so que mais rapido */
+const walk=async(url,stopOnOld,maxPages)=>{const out=[];let pages=0,done=false;while(url&&!done&&pages++<maxPages){const j=await ckGet(url,H);for(const o of j.results||[]){if(stopOnOld&&spDay(o.createdAt)<stop){done=true;break}if(o.id!=null)out.push(ckMap(o))}url=j.next||null}return out};
+const XT='&offer_type='+encodeURIComponent('orderbump,upsell,downsell'),PS='&status=paid,refund_requested,prechargeback,in_protest,MED',PAID='&paidAt__gte='+encodeURIComponent(from+'T00:00:00-03:00'),safe=p=>p.catch(()=>[]);
+/* 1: por data de criacao (se falhar, o erro aparece como antes); 2: vendas criadas antes da janela mas pagas dentro dela (boleto/pix tardio); 3 e 4: order bump, upsell e downsell (pedidos separados) */
+const [a,b,c,d]=await Promise.all([walk(CKU()+'/public_api/orders/?limit=100&ordering=-createdAt',true,400),safe(walk(CKU()+'/public_api/orders/?limit=100&ordering=-paidAt'+PS+PAID,false,60)),safe(walk(CKU()+'/public_api/orders/?limit=100&ordering=-createdAt'+XT+'&createdAt__gte='+encodeURIComponent(stop+'T00:00:00-03:00'),true,60)),safe(walk(CKU()+'/public_api/orders/?limit=100&ordering=-paidAt'+PS+XT+PAID,false,60))]);
+for(const r of [...a,...b,...c,...d])if(!seen.has(r.id))seen.set(r.id,r);
 return[...seen.values()]}
 async function mtRows(token,acct,from,to,ver){const id=String(acct).replace(/\D/g,''),q=new URLSearchParams({level:'campaign',fields:'campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks,account_currency',time_range:JSON.stringify({since:from,until:to}),time_increment:'1',limit:'500',access_token:token});let url=FBU()+'/'+(ver?ver+'/':'')+'act_'+id+'/insights?'+q,pages=0;const out=[];
 while(url&&pages++<100){const j=await jf(url);for(const r of j.data||[])out.push({date:r.date_start,cid:r.campaign_id,name:r.campaign_name,spend:+r.spend||0,imps:+r.impressions||0,clicks:+(r.inline_link_clicks||r.clicks)||0,cur:r.account_currency||'',acc:id});url=(j.paging&&j.paging.next)||null}return out}
-ipcMain.handle('dash',async(_,{ck,mt,tt,tb,gg,trk,from,to,lvl})=>{const R={ok:true,orders:null,ads:null,err:{}};
-if(ck&&ck.id&&ck.sec){try{R.orders=await ckOrders(ck.id.trim(),ck.sec.trim(),from)}catch(e){R.err.ck=ckMsg(e)}}
-if(mt&&mt.tok&&mt.acct){try{R.ads=[];for(const a of String(mt.acct).split(/[,;\s]+/).filter(Boolean))R.ads.push(...(await SLX.metaRows(mt.tok.trim(),a,from,to,((mt.ver||'').trim()||'v25.0'),lvl||'c')))}catch(e){R.ads=null;R.err.mt=/token|OAuth|session|expired/i.test(e.message||'')?'O token da Meta expirou ou é inválido. Gere outro. ('+e.message+')':String(e.message||e)}}
-R.rows=[];R.trk=null;
+ipcMain.handle('dash',async(_,{ck,mt,tt,tb,gg,trk,from,to,lvl})=>{const R={ok:true,orders:null,ads:null,err:{}};R.rows=[];R.trk=null;
+/* v63.95: Cakto, Facebook, TikTok, Taboola, Google e rastreio buscam ao mesmo tempo (antes um esperava o outro terminar) */
 const sub=async(k,f)=>{try{return await f()}catch(e){R.err[k]=(e.status==401||e.status==403||e.status==400)?'Recusado ('+(e.message||e.status)+'). Confira os dados.':String(e.message||e);return null}};
-if(R.ads)for(const r of R.ads)r.plat='fb';
-const tasks=[];
-if(tt&&tt.tok&&tt.adv)tasks.push(sub('tt',()=>SLX.tiktokRows(tt,from,to)).then(x=>{if(x){R.ads=(R.ads||[]).concat(x)}}));
-if(tb&&tb.id&&tb.sec&&tb.acct)tasks.push(sub('tb',()=>SLX.taboolaRows(tb,from,to)).then(x=>{if(x){R.ads=(R.ads||[]).concat(x)}}));
-if(gg&&gg.rt&&gg.cust&&gg.dev)tasks.push(sub('gg',()=>SLX.googleRows(gg,from,to)).then(x=>{if(x){R.ads=(R.ads||[]).concat(x)}}));
-if(trk&&trk.dom&&trk.tok)tasks.push(sub('trk',()=>SLX.trkReport(trk,from,to)).then(x=>{if(x){R.trk=x}}));
-await Promise.all(tasks);
+let fb=null;const ex={tt:null,tb:null,gg:null},jobs=[];
+if(ck&&ck.id&&ck.sec)jobs.push((async()=>{try{R.orders=await ckOrders(ck.id.trim(),ck.sec.trim(),from)}catch(e){R.err.ck=ckMsg(e)}})());
+if(mt&&mt.tok&&mt.acct)jobs.push((async()=>{try{const L=await Promise.all(String(mt.acct).split(/[,;\s]+/).filter(Boolean).map(a=>SLX.metaRows(mt.tok.trim(),a,from,to,((mt.ver||'').trim()||'v25.0'),lvl||'c')));fb=[].concat(...L);for(const r of fb)r.plat='fb'}catch(e){fb=null;R.err.mt=/token|OAuth|session|expired/i.test(e.message||'')?'O token da Meta expirou ou é inválido. Gere outro. ('+e.message+')':String(e.message||e)}})());
+if(tt&&tt.tok&&tt.adv)jobs.push(sub('tt',()=>SLX.tiktokRows(tt,from,to)).then(x=>{ex.tt=x}));
+if(tb&&tb.id&&tb.sec&&tb.acct)jobs.push(sub('tb',()=>SLX.taboolaRows(tb,from,to)).then(x=>{ex.tb=x}));
+if(gg&&gg.rt&&gg.cust&&gg.dev)jobs.push(sub('gg',()=>SLX.googleRows(gg,from,to)).then(x=>{ex.gg=x}));
+if(trk&&trk.dom&&trk.tok)jobs.push(sub('trk',()=>SLX.trkReport(trk,from,to)).then(x=>{if(x){R.trk=x}}));
+await Promise.all(jobs);
+if(mt&&mt.tok&&mt.acct)R.ads=fb;
+for(const k of ['tt','tb','gg'])if(ex[k])R.ads=(R.ads||[]).concat(ex[k]);
 if(R.orders||(R.trk&&R.trk.orders))R.orders=SLX.ordersMerge(R.orders||null,(R.trk&&R.trk.orders)||[],R.trk&&R.trk.sk);
 return R});
 ipcMain.handle('dtest',async(_,{kind,ck,mt,tt,tb,gg,trk})=>{if(kind=='tt'||kind=='tb'||kind=='gg'||kind=='trk'){try{const f=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});if(kind=='tt'){const r=await SLX.tiktokRows(tt,f,f);return{ok:true,info:'Conectado ao TikTok Ads.'}}if(kind=='tb'){await SLX.taboolaRows(tb,f,f);return{ok:true,info:'Conectado ao Taboola.'}}if(kind=='gg'){await SLX.googleRows(gg,f,f);return{ok:true,info:'Conectado ao Google Ads.'}}const r=await SLX.trkReport(trk,f,f);return{ok:true,info:'Servidor de rastreamento funcionando. Vendas recebidas: '+Object.values(r.plat||{}).reduce((a,b)=>a+b,0)}}catch(e){return{ok:false,error:String(e.message||e)}}}
