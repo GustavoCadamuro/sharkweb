@@ -11,6 +11,23 @@ ok('barra do Apex aparece nas Campanhas',await ev("!!document.querySelector('#ap
 ok('comeca DESLIGADO',await ev("!document.querySelector('#apxsw').checked&&!apxOn()"));
 ok('selo mostra Desligada',(await ev("document.querySelector('#apxmd').textContent"))=='Desligada');
 ok('sem borda neon desligada',!(await ev("document.querySelector('#main').classList.contains('apxob')")));
+// v63.92: botao direito na campanha + visual
+const RC="(()=>{const r=document.querySelector('tr[data-k=\"c1111111111\"]');r.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:320,clientY:300}));return 1})()";
+await ev(RC);await sl(150);
+ok('botao direito abre o menu',await ev("!!document.querySelector('#cctm')"));
+ok('menu tem cadeado, pausar, orcamento, duplicar e copiar',await ev("(()=>{const t=document.querySelector('#cctm').textContent;return /Apex: não mexer/.test(t)&&/Pausar campanha/.test(t)&&/Alterar orçamento/.test(t)&&/Duplicar/.test(t)&&/Copiar nome/.test(t)})()"));
+ok('linha fica marcada enquanto o menu esta aberto',await ev("!!document.querySelector('tr.cctr')"));
+await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));0");await sl(100);
+ok('Esc fecha o menu',await ev("!document.querySelector('#cctm')&&!document.querySelector('tr.cctr')"));
+await ev(RC);await sl(150);await ev("document.querySelector('#cctm .ccti.lk').click();0");await sl(500);
+ok('cadeado trava a campanha para a Apex',await ev("apxLocked('1111111111')&&!document.querySelector('#cctm')&&/🔒/.test(document.querySelector('tr[data-k=\"c1111111111\"] .cnm b').textContent)"));
+await ev(RC);await sl(150);
+ok('menu agora oferece liberar',await ev("/Liberar para a Apex/.test(document.querySelector('#cctm').textContent)"));
+await ev("document.querySelector('#cctm .ccti.lk').click();0");await sl(500);
+ok('liberar destrava de novo',await ev("!apxLocked('1111111111')&&!/🔒/.test(document.querySelector('tr[data-k=\"c1111111111\"] .cnm b').textContent)"));
+await ev("document.body.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));0");
+ok('botao direito fora da tabela nao abre menu',await ev("!document.querySelector('#cctm')"));
+ok('barra de rolagem lateral nao fica seguindo (static)',await ev("(()=>{const e=document.querySelector('.csb');return !e||getComputedStyle(e).position=='static'})()"));
 ok('sem botao Pausar tudo quando desligado',!(await ev("!![...document.querySelectorAll('#apx .apb')].find(b=>/Pausar tudo/.test(b.textContent))")));
 // ligar: pede confirmacao
 await ev("(()=>{const e=document.querySelector('#apxsw');e.checked=true;apxToggle(e)})();0");await sl(300);
@@ -21,6 +38,8 @@ await ev("(()=>{const e=document.querySelector('#apxsw');e.checked=true;apxToggl
 for(let i=0;i<40;i++){await sl(400);if(await ev("(apxMemLoc().hist||[]).length>0"))break}
 ok('ligou depois de confirmar',await ev("apxOn()"));
 ok('ligou so observando (selo e borda neon)',await ev("apxMode()==1&&document.querySelector('#apxmd').textContent=='Observando'&&document.querySelector('#main').classList.contains('apxob')"));
+ok('neon: degrade fino so no alto da barra da Apex',await ev("(()=>{const b=document.querySelector('#apx');const c=getComputedStyle(b,'::before');return b.classList.contains('obs')&&c.content!='none'&&c.height=='1px'&&c.backgroundImage.includes('linear-gradient')})()"));
+ok('moldura neon em volta da tela removida',await ev("getComputedStyle(document.querySelector('#main'),'::before').display=='none'"));
 const m0=JSON.parse(await ev("JSON.stringify(apxMemLoc())"));
 ok('observando: registrou o que faria',m0.hist.some(h=>h.type=='pause'&&h.cid=='1111111111'&&h.status=='obs'),JSON.stringify(m0.hist.map(h=>[h.type,h.cid,h.status])));
 ok('observando: Facebook nao recebeu nada',!(await get('/_state')).sets.length);

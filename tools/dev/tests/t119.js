@@ -19,8 +19,8 @@ let mono=true,maxJ=0;for(let i=1;i<seq.length;i++){const d=seq[i]-seq[i-1];if(d<
 ok(W+': rolagem contínua (maior passo '+maxJ+'px)',mono&&maxJ<400,JSON.stringify(seq));
 ok(W+': cabeçalho do topo não encolhe ao rolar',await ev("!document.querySelector('.pad').classList.contains('cmpt')&&document.querySelector('.cst').getBoundingClientRect().height>60"));
 await ev("document.querySelector('.pad').scrollTop=300");await sl(200);
-const b=JSON.parse(await ev("(()=>{const s=document.querySelector('.csb').getBoundingClientRect();return JSON.stringify({vis:getComputedStyle(document.querySelector('.csb')).display!='none',bot:s.bottom,ih:innerHeight})})()"));
-ok(W+': barrinha do lado visível na tela',b.vis&&b.bot<=b.ih+1&&b.bot>b.ih-80,JSON.stringify(b));
+const b=JSON.parse(await ev("(()=>{const e=document.querySelector('.csb'),s=e.getBoundingClientRect(),t=document.querySelector('.ctw').getBoundingClientRect();return JSON.stringify({vis:getComputedStyle(e).display!='none',pos:getComputedStyle(e).position,bot:s.bottom,top:t.top})})()"));
+ok(W+': barrinha do lado fica fixa em cima da tabela (não segue a rolagem)',b.vis&&b.pos=='static'&&b.bot<=b.top+1,JSON.stringify(b));
 // atualizar não pula a rolagem
 await ev("document.querySelector('.pad').scrollTop=500");await sl(200);const t0=await ev("document.querySelector('.pad').scrollTop");
 const tt=Date.now();await ev("cRefresh()");const dt=Date.now()-tt;await sl(100);ok(W+': cRefresh mantém posição ('+dt+'ms)',Math.abs(await ev("document.querySelector('.pad').scrollTop")-t0)<2&&dt<250);
