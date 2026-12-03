@@ -98,7 +98,7 @@
       const m = c.meta || {}; c.on = m.st == 'ACTIVE' && !/PAUSED|ARCHIVED|DELETED|DISAPPROVED/.test(String(m.eff || '')); c.db = num(m.db); c.realDb = c.db; c.ct = m.ct ? Date.parse(m.ct) || 0 : 0;
     }
     const prods = {}; for (const p in PO) { const q = PO[p]; const n = q.paid + q.ref; prods[p] = { ticket: q.main ? q.rev / q.main : 0, refRate: n >= 8 ? q.ref / n : 0, hrs: q.hrs, mh: q.mh } }
-    return { now, today, yday, camps, prods, unmatched: un.length };
+    return { now, today, yday, camps, prods, unmatched: un.length, gap: un.filter(x => isMain(x.o) && (x.day == today || x.day == yday)).length };
   }
 
   const limFor = (cfg, mem, prod) => { const b = num(prod && cfg.lim && cfg.lim[prod]) || cfg.cpaMax, a = num(mem && mem.adj && mem.adj[prod] && mem.adj[prod].lim) || 1; return rnd(b * Math.min(1.5, Math.max(.8, a)), 2) };
@@ -157,7 +157,7 @@
         if (noUtm(mem, c.cid)) { idle[c.cid] = 'Sem UTM: não mexo nessa campanha.'; continue }
         if (ageMin < 20) { idle[c.cid] = 'Campanha muito nova (menos de 20 minutos).'; continue }
         const man = mem.man[c.cid], grace = !!(man && now - man.at < cfg.graceH * H);
-        const hasY = Y.spend >= 1, soldY = Y.sales > 0, trackGap = T.fbp >= 2 && T.sales == 0;
+        const hasY = Y.spend >= 1, soldY = Y.sales > 0 || Y.fbp > 0, fbGap = T.fbp >= 3 && T.fbp >= 2 * T.main + 2, trackGap = T.fbp >= 2 && T.sales == 0;
         /* 1. desativar: ontem nao vendeu E hoje gastou o limite sem vender */
         if (T.spend >= L && T.sales == 0 && T.fbp == 0) {
           if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }
@@ -174,7 +174,7 @@
         if (late) { idle[c.cid] = 'Depois das 23h30 não aumento nada: o orçamento volta ao original.'; continue }
         const pr = B.prods[p] || { refRate: 0 };
         /* 3. diminuir: orcamento alto com prejuizo nas ultimas horas */
-        if (c.db > cfg.high && !grace) {
+        if (c.db > cfg.high && !grace && !fbGap) {
           const w = winOf(mem, c, now, cfg), lastSale = c.ord.reduce((q, o) => o.main && o.t > q ? o.t : q, 0);
           if (w && w.sp >= cfg.winMin && w.pf < 0 && (T.main == 0 || T.cpa > cfg.cpaMax) && now - lastSale > H && now - (mem.downAt[c.cid] || 0) > cfg.winH * H) {
             const ob = mem.orig[c.cid] ? num(mem.orig[c.cid].base) : 0, floor = Math.max(cfg.minBud, 2 * ob), to = Math.max(r5(c.db * (1 - cfg.cut)), floor);
@@ -221,7 +221,9 @@
     const nAct = act.length, np = out.filter(a => a.type == 'pause').length;
     let blocked = null;
     if (nAct >= 4 && np >= 3 && np / nAct > .4) { blocked = 'Ia pausar ' + np + ' de ' + nAct + ' campanhas de uma vez. Parece problema nos dados, então não pausei nenhuma.'; }
-    return { actions: blocked ? out.filter(a => a.type != 'pause') : out, alerts: al, notes, idle, blocked };
+    let acts = blocked ? out.filter(a => a.type != 'pause') : out;
+    if (B.gap > 0 && acts.some(a => a.type == 'pause' || a.type == 'down')) { acts = acts.filter(a => a.type != 'pause' && a.type != 'down'); blocked = 'Há ' + B.gap + ' venda' + (B.gap > 1 ? 's' : '') + ' de hoje ou ontem sem campanha identificada. Não desativo nem diminuo nada até os números fecharem.' }
+    return { actions: acts, alerts: al, notes, idle, blocked };
   }
 
   /* ---------- aprovacao e revisor ---------- */

@@ -16,6 +16,8 @@ function world(camps,orders,td,yd){const W={camps,orders:orders||[],td,yd,sets:[
  W.io=(x)=>Object.assign({raw:async()=>raw(W.camps.map(c=>Object.assign({},c)),W.orders,W.td,W.yd),set:async(id,ch)=>{W.sets.push([id,ch]);const c=W.camps.find(q=>q.id==id);if(c){if(ch.status)c.st=ch.status;if(ch.daily)c.db=ch.daily}},copy:async()=>'999',check:async id=>{const c=W.camps.find(q=>q.id==id)||{};return{st:c.st||'ACTIVE',db:c.db}},notify:async t=>{W.msgs.push(t)}},x||{});
  return W}
 const C1='2222222222';
+const redo=()=>{const m=A.mem0();m.snap[C1]=[{t:NOW-3*H,d:TD,sp:40,pf:15}];return m};
+const redOrders=[ord(1,C1,24.9,6),ord(2,C1,24.9,5.5),ord(3,C1,24.9,5)];
 
 (async()=>{
 // ---- configuracao ----
@@ -65,6 +67,11 @@ d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:20,pur:1}}],[ordAt(1,C1,24.9,NOWL-6e5
 let mr=A.mem0();mr.lastScale[C1]={at:NOWL-2e5,db:15,from:15,reset:1};
 d=dec(raw([{id:C1,db:15,t:{spend:2,clicks:2}}],[ordAt(1,C1,24.9,NOWL+3e5)],'2026-11-27','2026-11-26'),cfg(),mr,NEXT);T('14b venda das 23h45 conta para o dia seguinte e aumenta 00h05',d.actions[0]&&d.actions[0].to==30);
 // reembolsos
+// ---- seguranca contra dado incompleto ----
+d=dec(raw([{id:'1111111111',t:{spend:20,clicks:20},y:{spend:20,clicks:25,pur:3}}]),cfg());T('40 ontem o Facebook viu compras mas nao achei pedidos: nao desativa',!d.actions.some(a=>a.type=='pause'));
+d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}],[{id:9,st:'paid',amount:24.9,fees:1,created:new Date(NOW-2*H).toISOString(),paid:new Date(NOW-2*H).toISOString(),camp:'',prod:'X'}]),cfg());T('41 venda de hoje sem campanha: nao desativa e avisa',!d.actions.length&&/sem campanha/.test(d.blocked||''));
+d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}],[{id:9,st:'paid',amount:9.9,fees:1,created:new Date(NOW-2*H).toISOString(),paid:new Date(NOW-2*H).toISOString(),camp:'',prod:'X',offer:'orderbump'}]),cfg());T('41b bump sem campanha nao trava',d.actions.some(a=>a.type=='pause'));
+mem=redo();d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:11}}],redOrders),cfg(),mem);T('42 Facebook mostra 11 compras e achei 3: nao diminui',!d.actions.some(a=>a.type=='down'));
 // ---- SEM UTM ----
 mem=A.mem0();mem.utm[C1]={st:'no'};
 d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:20,pur:1}}],sale(C1,1,1)),cfg(),mem);T('15 sem UTM: nao mexe (nem aumenta)',!d.actions.length&&/UTM/.test(d.idle[C1]));
@@ -79,8 +86,6 @@ d=dec(raw([{id:'3333333333',t:{spend:20,clicks:10,pur:2}}]),cfg());T('16b Facebo
 B=A.build(raw([{id:'3333333333',t:{spend:20,clicks:10}}],[ord(1,'3333333333',24.9,2),ord(2,'3333333333',9.9,2,'orderbump')]),cfg(),NOW);T('16c bump nao conta como venda principal',B.camps['3333333333'].T.main==1&&B.camps['3333333333'].T.sales==2);
 
 // ---- diminuir ----
-const redo=()=>{const m=A.mem0();m.snap[C1]=[{t:NOW-3*H,d:TD,sp:40,pf:15}];return m};
-const redOrders=[ord(1,C1,24.9,6),ord(2,C1,24.9,5.5),ord(3,C1,24.9,5)];
 d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),redo());T('17 150 com prejuizo nas ultimas 3h: diminui 20% (120)',d.actions.length==1&&d.actions[0].type=='down'&&d.actions[0].to==120);
 mem=redo();mem.orig[C1]={base:70,day:TD};
 d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),mem);T('17b nunca abaixo do dobro do original (70 -> piso 140)',d.actions[0]&&d.actions[0].to==140);

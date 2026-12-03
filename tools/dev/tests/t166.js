@@ -10,7 +10,7 @@ for(let i=0;i<40;i++){await sl(300);if(await ev("!!document.querySelector('#apx'
 ok('barra do Apex aparece nas Campanhas',await ev("!!document.querySelector('#apx')"));
 ok('comeca DESLIGADO',await ev("!document.querySelector('#apxsw').checked&&!apxOn()"));
 ok('selo mostra Desligada',(await ev("document.querySelector('#apxmd').textContent"))=='Desligada');
-ok('sem borda neon desligada',!(await ev("document.querySelector('.cx').classList.contains('apxob')")));
+ok('sem borda neon desligada',!(await ev("document.querySelector('#main').classList.contains('apxob')")));
 ok('sem botao Pausar tudo quando desligado',!(await ev("!![...document.querySelectorAll('#apx .apb')].find(b=>/Pausar tudo/.test(b.textContent))")));
 // ligar: pede confirmacao
 await ev("(()=>{const e=document.querySelector('#apxsw');e.checked=true;apxToggle(e)})();0");await sl(300);
@@ -20,7 +20,7 @@ ok('cancelar nao liga',!(await ev("apxOn()")));
 await ev("(()=>{const e=document.querySelector('#apxsw');e.checked=true;apxToggle(e)})();0");await sl(300);await ev("document.querySelector('#ac_y').click();0");
 for(let i=0;i<40;i++){await sl(400);if(await ev("(apxMemLoc().hist||[]).length>0"))break}
 ok('ligou depois de confirmar',await ev("apxOn()"));
-ok('ligou so observando (selo e borda neon)',await ev("apxMode()==1&&document.querySelector('#apxmd').textContent=='Observando'&&document.querySelector('.cx').classList.contains('apxob')"));
+ok('ligou so observando (selo e borda neon)',await ev("apxMode()==1&&document.querySelector('#apxmd').textContent=='Observando'&&document.querySelector('#main').classList.contains('apxob')"));
 const m0=JSON.parse(await ev("JSON.stringify(apxMemLoc())"));
 ok('observando: registrou o que faria',m0.hist.some(h=>h.type=='pause'&&h.cid=='1111111111'&&h.status=='obs'),JSON.stringify(m0.hist.map(h=>[h.type,h.cid,h.status])));
 ok('observando: Facebook nao recebeu nada',!(await get('/_state')).sets.length);
@@ -32,7 +32,7 @@ await ev("(()=>{const e=document.querySelector('#apxob');e.checked=false;apxObTo
 ok('desligar Só observar pede confirmacao',await ev("!!document.querySelector('#ac_y')"));
 await ev("document.querySelector('#ac_y').click();0");
 for(let i=0;i<50;i++){await sl(400);if(await ev("(apxMemLoc().hist||[]).some(h=>h.status=='ok')"))break}
-ok('agora esta Agindo',await ev("apxMode()==2&&document.querySelector('#apxmd').textContent=='Agindo'&&!document.querySelector('.cx').classList.contains('apxob')"));
+ok('agora esta Agindo',await ev("apxMode()==2&&document.querySelector('#apxmd').textContent=='Agindo'&&!document.querySelector('#main').classList.contains('apxob')"));
 const m=JSON.parse(await ev("JSON.stringify(apxMemLoc())"));
 ok('Apex pausou a campanha que gastou sem vender',m.hist.some(h=>h.type=='pause'&&h.cid=='1111111111'&&h.status=='ok'),JSON.stringify(m.hist.map(h=>[h.type,h.cid,h.status])));
 const S1=await get('/_state');
@@ -99,6 +99,8 @@ ok('Limpar zera resultados, texto e analise',cl[0]==0&&cl[1]==''&&cl[2]===null,J
 const so=await ev(`(()=>{dd.raw={orders:[{id:1,st:'paid',amount:30,prod:'P',paid:'2026-11-25T10:00:00-03:00',camp:'Cv 2|2222222222'},{id:2,st:'paid',amount:30,prod:'P',paid:'2026-11-25T11:00:00-03:00',camp:''},{id:3,st:'paid',amount:30,prod:'P',paid:'2026-11-25T12:00:00-03:00',camp:'xyz'},{id:4,st:'paid',amount:10,prod:'P',offer:'orderbump',paid:'2026-11-25T12:00:00-03:00',camp:''}],ads:[{cid:'2222222222',name:'Cv 2 vendendo'}]};utv.tab='v';utOpen();utDraw();return document.querySelector('#utm').textContent})()`);
 ok('verificacao mostra vendas com e sem campanha',/1 com campanha/.test(so)&&/2 sem campanha/.test(so)&&/Sem UTM/.test(so)&&/não bate/.test(so),so.slice(0,260));
 ok('bump nao conta como venda',/3 vendas no total/.test(so));
+ok('Conferir numeros mostra faturamento e dia',await ev("(()=>{const h=utNumH();return /Faturamento/.test(h)&&/Hoje/.test(h)&&/Ontem/.test(h)})()"));
+ok('chat tem microfone e copiar',await ev("(()=>{if(!document.querySelector('#apxch'))apxChat();apxS.chat.push({r:'a',t:'oi'});apxChatPaint();const o=document.querySelector('#apxch');if(!o)return false;const r=!!o.querySelector('.ccmic')&&!!o.querySelector('.apcp');apxChat();return r})()"));
 // nuvem
 const gt=await ev("api.axGhTest({pat:'p',repo:'u/apex'})");ok('teste do GitHub ok',gt.ok&&gt.def=='main',JSON.stringify(gt));
 const bad=await ev("api.axGhTest({pat:'p',repo:'semBarra'})");ok('repositorio invalido recusado',!bad.ok);
