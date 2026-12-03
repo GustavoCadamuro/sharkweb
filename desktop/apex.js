@@ -7,7 +7,7 @@
     on: false, observe: true, mode: 'local', name: 'Apex',
     cpaMax: 15, lim: {}, cpcMax: 10, cpcLow: 1.5, icMany: 3,
     ask: 200,                       /* teto do Apex: acima disso so com a sua autorizacao */
-    cpcGreat: 1, cpcOk: 2, icRate: .5,
+    cpcGreat: 1, cpcVery: 1.5, cpcOk: 2, icRate: .5,
     small: 60, mid: 120, high: 100, minBud: 10, refMax: 0.2,
     winH: 3, winMin: 45, cut: .2, askH: 2, graceH: 3,
     reset: { h: 23, m: 30 },
@@ -36,7 +36,7 @@
     o.reset = DEF.reset;
     o.observe = c.observe === false ? false : true;   /* sem dizer nada, so observa */
     const pos = (k, d) => { o[k] = num(o[k]) > 0 ? num(o[k]) : d };
-    pos('cpaMax', DEF.cpaMax); pos('cpcMax', DEF.cpcMax); pos('cpcGreat', DEF.cpcGreat); pos('cpcOk', DEF.cpcOk); pos('small', DEF.small); pos('mid', DEF.mid); pos('high', DEF.high); pos('winMin', DEF.winMin); pos('icRate', DEF.icRate);
+    pos('cpaMax', DEF.cpaMax); pos('cpcMax', DEF.cpcMax); pos('cpcGreat', DEF.cpcGreat); pos('cpcVery', DEF.cpcVery); if (o.cpcVery < o.cpcGreat) o.cpcVery = o.cpcGreat; pos('cpcOk', DEF.cpcOk); pos('small', DEF.small); pos('mid', DEF.mid); pos('high', DEF.high); pos('winMin', DEF.winMin); pos('icRate', DEF.icRate);
     o.ask = num(o.ask) >= 0 ? num(o.ask) : DEF.ask;
     if (o.mid < o.small) o.mid = o.small;
     return o;
@@ -126,17 +126,17 @@
     if (db < cfg.small) return { to: db * 2, why: 'Vendeu de novo. Abaixo de ' + brl(cfg.small) + ' eu dobro a cada venda.' };
     let eff = clicks >= 10 && cpc > 0 ? cpc : 0, via = '';
     if (eff >= cfg.cpcOk && icr >= cfg.icRate) { eff = cfg.cpcOk - .01; via = ' (CPC caro, mas ' + Math.round(icr * 100) + '% dos cliques chegam no checkout)' }
-    const tier = eff > 0 && eff < cfg.cpcGreat ? 'great' : (eff === 0 || eff < cfg.cpcOk) ? 'good' : 'bad';
+    const tier = eff > 0 && eff < cfg.cpcVery ? 'great' : (eff === 0 || eff < cfg.cpcOk) ? 'good' : 'bad';
     const cp = eff === 0 && !via ? 'sem cliques suficientes para medir o CPC' : 'CPC de ' + brl(cpc) + via;
     let to, why;
-    if (db < cfg.mid) {
+    if (db < cfg.high) {
       const hh = nextHours(B, c.prod, hr);
-      if (tier == 'great' && hh.ok) { to = Math.min(db * 2, cfg.mid); why = 'Vendeu de novo, ' + cp + ' (maravilhoso)' + (hh.known ? ' e os próximos horários vendem bem nessa oferta' : '') + ': dobrei.' }
-      else if (tier == 'great') { to = Math.round(db * 1.5); why = 'Vendeu de novo, ' + cp + ' (maravilhoso), mas os próximos horários vendem pouco nessa oferta: subi 50%.' }
+      if (tier == 'great' && hh.ok) { to = Math.min(db * 2, cfg.mid); why = 'Vendeu de novo, ' + cp + ' (' + (eff < cfg.cpcGreat ? 'maravilhoso' : 'muito bom') + ')' + (hh.known ? ' e os próximos horários vendem bem nessa oferta' : '') + ': dobrei.' }
+      else if (tier == 'great') { to = Math.round(db * 1.5); why = 'Vendeu de novo, ' + cp + ' (' + (eff < cfg.cpcGreat ? 'maravilhoso' : 'muito bom') + '), mas os próximos horários vendem pouco nessa oferta: subi 50%.' }
       else if (tier == 'good') { to = Math.round(db * 1.5); why = 'Vendeu de novo, ' + cp + ': subi 50%.' }
       else { to = r5(db * 1.3); why = 'Vendeu de novo, mas ' + cp + ' está caro: subi só 30%.' }
     } else {
-      const f = tier == 'great' ? 1.2 : tier == 'good' ? 1.15 : 1.08; to = r5(db * f); if (to <= db) to = db + 5;
+      const f = eff > 0 && eff < cfg.cpcGreat ? 1.2 : tier != 'bad' ? 1.15 : 1.08; to = r5(db * f); if (to <= db) to = db + 5;
       why = 'Vendeu de novo, ' + cp + (T.main ? ' e ' + brl(T.cpa) + ' por venda' : '') + ': subi em passo pequeno.';
     }
     return { to: Math.round(to), why };
@@ -316,9 +316,9 @@
     L.push('Cuido de todas as campanhas, a qualquer hora, sem olhar o horário que você programou.');
     L.push('Se a campanha vender, eu aumento o orçamento na hora, a cada venda nova, sem esperar.');
     L.push('Abaixo de ' + n0(c.small) + ', cada venda dobra o orçamento (15 → 30 → 60), sem olhar o CPC.');
-    L.push('De ' + n0(c.small) + ' até ' + n0(c.mid) + ': CPC abaixo de ' + b(c.cpcGreat) + ' e bons horários dobram (60 → 120); CPC até ' + b(c.cpcOk) + ' sobe 50% (60 → 90); CPC mais caro sobe só 30%.');
+    L.push('De ' + n0(c.small) + ' até ' + n0(c.high) + ': CPC abaixo de ' + b(c.cpcVery) + ' (muito bom ou maravilhoso) e bons horários dobram (60 → 120); CPC até ' + b(c.cpcOk) + ' sobe 50% (60 → 90); CPC mais caro sobe só 30%.');
     L.push('Se o CPC passa de ' + b(c.cpcOk) + ', mas mais da metade dos cliques chega no checkout, eu trato como CPC bom.');
-    L.push('De ' + n0(c.mid) + ' para cima eu subo em passos menores (mais 20%, 15% ou 8%, conforme o CPC), olhando também o custo por venda (até ' + b(c.cpaMax) + ').');
+    L.push('De ' + n0(c.high) + ' para cima eu subo em passos menores (mais 15%, 20% se o CPC for maravilhoso, ou 8% se o CPC for caro), olhando também o custo por venda (até ' + b(c.cpaMax) + ').');
     L.push('Meu teto de orçamento é ' + n0(c.ask) + '. Quando a campanha chega nele, eu marco "Teto do Apex" e peço a sua autorização para passar.');
     L.push('O teto que você muda vale todos os dias, até você mudar de novo. O que você libera acima do teto vale só até as 23h30.');
     L.push('Às 23h30 todas as campanhas voltam ao orçamento original. Das 23h30 à meia-noite eu não aumento nada.');

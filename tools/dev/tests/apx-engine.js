@@ -199,5 +199,12 @@ const inf=A.info(cfg({observe:true}),{on:true,cloud:true}).join('\n');
 T('31 /info lista as regras com os numeros reais',/OBSERVANDO/.test(inf)&&/60/.test(inf)&&/200/.test(inf)&&/23h30/.test(inf)&&/30 minutos/.test(inf)&&/SEM UTM/.test(inf)&&/diminuo 20%/.test(inf));
 T('31b /info muda com o teto',/R\$\s?300/.test(A.info(cfg({ask:300}),{on:true}).join('\n')));
 T('31c /info desligada diz que esta desligada',/DESLIGADA/.test(A.info(cfg(),{on:false})[0]));
+{const cf=A.conf({});const mk=(db,cpc)=>({db,T:{clicks:40,cpc,ic:0,spend:30,main:1,cpa:15},prod:'x'});const B={prods:{}};
+const to=(db,cpc)=>A.stepUp(mk(db,cpc),cf,B,10).to;
+T('32 escada: abaixo de 60 dobra mesmo com CPC caro',to(30,2.5)==60);
+T('32b escada: 60 com CPC 1,20 (muito bom) dobra para 120',to(60,1.2)==120);
+T('32c escada: 60 com CPC 0,80 (maravilhoso) dobra',to(60,0.8)==120);
+T('32d escada: 60 com CPC 1,80 (razoavel) sobe 50%',to(60,1.8)==90);
+T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<=180);}
 console.log('RESULT ok='+ok+' bad='+bad);
 })().catch(e=>{console.log('ERR '+(e&&e.stack||e))});

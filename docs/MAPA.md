@@ -10,7 +10,7 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - `adl.js` (89 linhas) v63.80: Biblioteca de Anuncios do Facebook dentro do Shark Lab.
 - `agent.js` (468 linhas) 
 - `apex.js` (483 linhas) Apex: gestor de trafego do Shark Lab. Motor unico (celular, computador e nuvem).
-- `apexcloud.js` (100 linhas) Apex na nuvem (GitHub Actions). Roda a cada hora, mesmo com o computador desligado.
+- `apexcloud.js` (117 linhas) Apex na nuvem (GitHub Actions). Roda a cada hora, mesmo com o computador desligado.
 - `apexio.js` (52 linhas) Apex: leitura de dados (Facebook + Cakto) e acoes, fora do app. Usado pela nuvem.
 - `apexmain.js` (168 linhas) Apex no computador: instalacao da nuvem (GitHub), Telegram, chave do Claude e chat.
 - `cc.js` (244 linhas) v63.74: chat com o Claude Code do próprio PC (sem API). Roda "claude -p" dentro da pasta da página,

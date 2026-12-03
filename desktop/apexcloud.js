@@ -54,6 +54,8 @@ async function main() {
         else if (/^\/?(ligar|ligar apex)$/.test(t)) { mem.off = false; await tgSend('Ligado. Vou seguir as regras.') }
         else if (/^\/?(desligar|desligar apex)$/.test(t)) { mem.off = true; await tgSend('Desligado. Não vou mexer em nada.') }
         else if (/^\/?(status|oi|start)$/.test(t)) mem.cmd = 'status';
+        else if (/^\/?info$/.test(t)) mem.cmd = 'info';
+        else { const m2 = /^\/?(pausar|desativar|desativa|ativar|reativar|ativa)\s+(.{2,80})$/.exec(t); if (m2) { mem.cmd2 = mem.cmd2 || []; mem.cmd2.push({ op: /^(pausar|desativar|desativa)$/.test(m2[1]) ? 'PAUSED' : 'ACTIVE', q: m2[2].trim() }) } }
       }
     }
   }
@@ -76,6 +78,21 @@ async function main() {
     const out = await APX.cycle(ioc, live, mem, now);
     Object.assign(mem, out.mem);
     if (mem.cmd == 'status') { mem.cmd = ''; const l = mem.last || {}; await tgSend(cfg.name + ' está ' + (live.on ? (live.observe === false ? 'agindo' : 'só observando') : 'desligado') + '. ' + (l.n != null ? 'Vigiando ' + l.n + ' campanha(s).' : '') + ' Última checagem: agora.') }
+    if (mem.cmd == 'info') { mem.cmd = ''; await tgSend(APX.info(live, { on: live.on, cloud: true }).join('\n\n')) }
+    if (mem.cmd2 && mem.cmd2.length) {
+      const list = mem.cmd2.splice(0, 5);
+      for (const x of list) {
+        try {
+          const B = out.B || APX.build(await io.raw(), cfg, now), q = x.q.replace(/^a campanha\s+/, '').replace(/[“”"]/g, '').trim();
+          const all = Object.values(B.camps), hit = all.filter(c => String(c.cid) == q || String(c.name || '').toLowerCase().includes(q));
+          if (hit.length != 1) { await tgSend(hit.length ? 'Achei mais de uma campanha com "' + q + '": ' + hit.slice(0, 6).map(c => c.name).join('; ') + '. Escreva um pedaço maior do nome.' : 'Não achei campanha com "' + q + '".'); continue }
+          const c = hit[0]; await io.set(c.cid, { status: x.op });
+          APX.logAct(mem, { type: x.op == 'PAUSED' ? 'pause' : 'react', cid: c.cid, name: c.name, why: 'Você mandou pelo Telegram.', nums: {} }, 'ok');
+          if (x.op == 'PAUSED') mem.pausedBy[c.cid] = { at: now, p7: 0, user: 1 }; else delete mem.pausedBy[c.cid];
+          await tgSend((x.op == 'PAUSED' ? '⏸ Desativei "' : '▶️ Ativei "') + c.name + '".');
+        } catch (e) { await tgSend('❌ Não consegui: ' + String(e && e.message || e).slice(0, 140)) }
+      }
+    }
     await morning(cfg, mem, out.B, now);
   }
   mem.cloud = { at: now, run: E.GITHUB_RUN_NUMBER || 0 };
