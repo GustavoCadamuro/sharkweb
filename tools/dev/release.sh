@@ -13,6 +13,7 @@ git add -A && git commit -q -m "$(printf "$1")" && git push -q origin main
 SHA=$(git rev-parse HEAD); echo "commit $SHA"
 bash $D/sync.sh; rm -f $OUT/SharkLab.zip; (cd $W/pk && zip -qr $OUT/SharkLab.zip CriadorDePaginas)
 ls -la $OUT/SharkLab.zip | awk '{print "zip", $5, "bytes"}'
+[ "$SKIP_APK" = 1 ] && { echo "so PC (APK so quando ele pedir: release.sh --apk)"; exit 0; }
 for i in $(seq 1 70); do
   r=$(curl -s -m 20 "https://api.github.com/repos/$REPO/actions/runs?per_page=5&_t=$RANDOM" | python3 -c "
 import sys,json

@@ -12,7 +12,7 @@ App do Gustavo (pt-BR, não técnico: respostas curtas e simples, um passo por v
 1. Comece por este arquivo + `docs/MAPA.md`; ache a função com grep em `docs/FUNCOES.txt` e leia só o trecho.
 2. Não releia arquivo grande já lido; edite com Edit (pequeno) ou script python de troca exata; confira com `node --check`.
 3. Testes: SEMPRE `bash tools/dev/test.sh` (ou `test.sh t166 apex`): imprime só resumo e falhas. Nunca cole saída inteira.
-4. Lançar: `bash tools/dev/release.sh "vXX.YY: resumo\n\nCo-Authored-By: ...\nClaude-Session: ..."` faz porta, mapa, commit, push, zip, espera APK e confere certificado. Depois SendUserFile do zip e do APK.
+4. Lançar: `bash tools/dev/release.sh "vXX.YY: resumo\n\nCo-Authored-By: ...\nClaude-Session: ..."` faz porta, mapa, commit, push, zip, espera APK e confere certificado. Depois SendUserFile do zip e do APK. **Regra dele (03/12): só PC por padrão** (`SKIP_APK=1 bash tools/dev/release.sh ...`, manda só o zip); APK/celular só quando ele pedir (`bash tools/dev/release.sh --apk`, junta as pendências).
 5. Pedidos em lote; conversa nova a cada atualização grande (o contexto está aqui + memória). Modelo médio por padrão; só o mais forte para problema difícil.
 6. Não instalar skills genéricas (Graphify, Superpowers, etc.): testado, não compensa neste projeto.
 7. Pesquisa na web só quando o dado muda com o tempo; resposta curta, fontes ao final.
