@@ -25,7 +25,7 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - `trkx.js` (164 linhas) Shark Lab: gasto de anuncios (TikTok, Taboola, Google) e vendas por webhook. Usado no computador e no celular.
 - `usage.js` (19 linhas) v63.84: uso do Claude na semana. Guarda SO o que o proprio Claude informa (rate_limit_event); nunca estima.
 - `vz.js` (106 linhas) v63.77: reconhecimento de voz no proprio PC (whisper.cpp), com pontuacao. Baixa uma vez (programa + modelo) e 
-- `index.html` (4492 linhas) tela inteira do app (CSS + HTML + 1 script grande). O celular e gerado a partir dele por `tools/port.py` (www/)
+- `index.html` (4512 linhas) tela inteira do app (CSS + HTML + 1 script grande). O celular e gerado a partir dele por `tools/port.py` (www/)
 - `../mobile/m-core.js` camada do celular (mesma `api` do desktop); `m-ui.js`, `boot.js`, `speed.js`, `sw.js`
 
 ## Secoes do index.html (marcadores)
@@ -68,17 +68,17 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - 3306: v63.53: Campanhas (status real, metricas escolhidas, desfazer)
 - 3374: v63.57: desativadas hoje, seleção em lote, escudo
 - 3503: v63.62: codigo de rastreio das campanhas (copiar e colar nos anuncios)
-- 3512: v63.65: Verificar UTM — quais campanhas estao com o codigo colado certo nos anuncios
-- 3653: v63.50: tela Campanhas, v63.49: dashboard novo + mapa de calor + rastreamento de vendas (U
-- 3728: Ponte com o Claude (plano Pro, sem chave de API)
-- 3748: Página inteira: copiar o código e aplicar trocas (v55)
-- 3760: v63.14: Criar Upsell / Downsell (só gera e copia o prompt)
-- 3849: Funis
-- 3902: v63.8: Produtos (pastas de páginas por produto; só organização)
-- 3917: v63.33: trocar de página do mesmo produto sem sair do editor
-- 3927: v63.73: Copiar funil (páginas do produto num código só, para mandar ao Claude como referên
-- 3947: v63.73: Fixar, Duplicar e arrastar (Produtos e Páginas)
-- 3990: v63.30: Criar funil (cola o código do Claude → produto + páginas + funil ligado)
+- 3532: v63.65: Verificar UTM — quais campanhas estao com o codigo colado certo nos anuncios
+- 3673: v63.50: tela Campanhas, v63.49: dashboard novo + mapa de calor + rastreamento de vendas (U
+- 3748: Ponte com o Claude (plano Pro, sem chave de API)
+- 3768: Página inteira: copiar o código e aplicar trocas (v55)
+- 3780: v63.14: Criar Upsell / Downsell (só gera e copia o prompt)
+- 3869: Funis
+- 3922: v63.8: Produtos (pastas de páginas por produto; só organização)
+- 3937: v63.33: trocar de página do mesmo produto sem sair do editor
+- 3947: v63.73: Copiar funil (páginas do produto num código só, para mandar ao Claude como referên
+- 3967: v63.73: Fixar, Duplicar e arrastar (Produtos e Páginas)
+- 4010: v63.30: Criar funil (cola o código do Claude → produto + páginas + funil ligado)
 
 ## Linhas gigantes (mais de 6000 caracteres)
 
