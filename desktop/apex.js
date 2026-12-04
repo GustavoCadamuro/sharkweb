@@ -71,11 +71,11 @@
 
   /* venda cujo UTM aponta para campanha que NAO gastou naquele dia (copia de anuncio antigo) vai para a campanha que o Meta marcou compra sem venda ligada */
   function fixOrders(orders, ads) {
-    const sp = {}, pu = {}, days = {}, ids = {}; for (const r of ads || []) { const k = r.cid + '|' + r.date; sp[k] = (sp[k] || 0) + num(r.spend); pu[k] = (pu[k] || 0) + num(r.pur); days[r.date] = 1; ids[String(r.cid)] = 1 }
-    const cid = o => { const m = String(o.camp || '').match(/\d{10,}/g) || []; for (const i of m) if (ids[i]) return i; return null };
+    const sp = {}, pu = {}, days = {}, nm = {}; for (const r of ads || []) { const k = r.cid + '|' + r.date; sp[k] = (sp[k] || 0) + num(r.spend); pu[k] = (pu[k] || 0) + num(r.pur); days[r.date] = 1; if (num(r.spend) > 0 && r.name) nm[String(r.name).toLowerCase() + '|' + r.date] = 1 }
+    const good = (o, d) => { const u = String(o.camp || ''); for (const i of u.match(/\d{10,}/g) || []) if (sp[i + '|' + d] > 0) return i; const l = u.toLowerCase().trim(), q = l.split('|')[0].trim(); return nm[l + '|' + d] || nm[q + '|' + d] ? 'nome' : null };
     const at = {}, bad = []; let n = 0;
-    for (const o of orders || []) { if (o.st != 'paid' || !isMain(o)) continue; const c = cid(o); if (!c) continue; const d = spDay(Date.parse(o.paid || o.created) || 0); if (!days[d]) continue; if (!(sp[c + '|' + d] > 0)) bad.push({ o, d }); else { const k = c + '|' + d; at[k] = (at[k] || 0) + 1 } }
-    for (const b of bad) { let best = null, bd = 0; for (const k in pu) { const [c, d] = k.split('|'); if (d != b.d) continue; const df = pu[k] - (at[k] || 0); if (df > bd) { bd = df; best = k } } if (best) { b.o.campFix = b.o.camp; b.o.camp = best.split('|')[0]; at[best] = (at[best] || 0) + 1; n++ } }
+    for (const o of orders || []) { if (o.st != 'paid' || !isMain(o)) continue; const d = spDay(Date.parse(o.paid || o.created) || 0); if (!days[d]) continue; const g = good(o, d); if (!g) bad.push({ o, d }); else if (g != 'nome') { const k = g + '|' + d; at[k] = (at[k] || 0) + 1 } }
+    for (const b of bad) { let best = null, bd = 0; for (const k in pu) { const [c, d] = k.split('|'); if (d != b.d) continue; const df = pu[k] - (at[k] || 0); if (df > bd) { bd = df; best = k } } if (best) { b.o.campFix = b.o.camp || ' '; b.o.camp = best.split('|')[0]; at[best] = (at[best] || 0) + 1; n++ } }
     return n;
   }
 

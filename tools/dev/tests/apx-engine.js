@@ -81,7 +81,7 @@ const um=A.utmFrom({a1:{c:'11',u:''},a2:{c:'11',u:'utm_source=a&utm_medium=b&utm
 T('15d um anuncio sem UTM marca a campanha',um['11'].st=='bad'&&um['22'].st=='ok');
 // venda sem UTM nao e mais adivinhada
 let B=A.build(raw([{id:'3333333333',t:{spend:20,clicks:10,pur:2}}],[{id:5,st:'paid',amount:24.9,fees:1,created:new Date(NOW-2*H).toISOString(),paid:new Date(NOW-2*H).toISOString(),camp:'',prod:'X'}]),cfg(),NOW);
-T('16 venda sem UTM nao entra em nenhuma campanha',B.camps['3333333333'].T.sales==0&&B.unmatched==1);
+T('16 venda sem UTM: so marca se o Meta marcou compra sobrando (v63.102)',B.camps['3333333333'].T.sales==1&&B.unmatched==0);
 d=dec(raw([{id:'3333333333',t:{spend:20,clicks:10,pur:2}}]),cfg());T('16b Facebook viu compras sem pedido: nao desativa',!d.actions.length);
 B=A.build(raw([{id:'3333333333',t:{spend:20,clicks:10}}],[ord(1,'3333333333',24.9,2),ord(2,'3333333333',9.9,2,'orderbump')]),cfg(),NOW);T('16c bump nao conta como venda principal',B.camps['3333333333'].T.main==1&&B.camps['3333333333'].T.sales==2);
 
@@ -290,5 +290,9 @@ T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<
  T('43b venda de campanha que gastou naquele dia nao muda',os[1].camp=='3333333333');
  T('43c sem campanha com compra sobrando: nao mexe',A.fixOrders([od('3333333333','2026-12-04T17:00:00Z')],[{cid:'2222222222',date:'2026-12-04',spend:8,pur:0},{cid:'3333333333',date:'2026-12-04',spend:0,pur:0}])==0);
 }
+ { const od=(camp,paid)=>({st:'paid',offer:'main',camp,paid,amount:18}),ads2=[{cid:'2222222222',date:'2026-12-04',spend:8,pur:1,name:'Cv 37'}],o1=[od('120256128561370054','2026-12-04T17:00:00Z'),od('','2026-12-03T17:00:00Z')];
+ T('43d UTM com id que nem esta nos dados vai para a campanha com compra',A.fixOrders(o1,ads2)==1&&o1[0].camp=='2222222222');
+ const o2=[od('Cv 37|9','2026-12-04T17:00:00Z')];T('43e UTM por nome de campanha que gastou: nao muda',A.fixOrders(o2,ads2)==0);
+ const o3=[od('','2026-12-04T17:00:00Z')];T('43f venda sem UTM vai para a campanha com compra no Meta',A.fixOrders(o3,ads2)==1&&o3[0].camp=='2222222222') }
 console.log('RESULT ok='+ok+' bad='+bad);
 })().catch(e=>{console.log('ERR '+(e&&e.stack||e))});
