@@ -62,7 +62,7 @@ jobs:
           git config user.name "apex"
           git config user.email "apex@users.noreply.github.com"
           git add apex/memory.json
-          git diff --cached --quiet || (git commit -q -m "memoria" && git pull --rebase -q && git push -q)
+          git diff --cached --quiet || { git commit -q -m "memoria"; for i in 1 2 3 4; do git pull --rebase -X theirs -q && git push -q && break; git rebase --abort 2>/dev/null; sleep 3; done; }
 `;
 const FILES = ['apex.js', 'apexio.js', 'apexcloud.js', 'trkx.js'];
 

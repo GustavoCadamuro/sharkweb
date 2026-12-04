@@ -62,7 +62,7 @@ async function main() {
   const io = IO.make(E);
   const live = Object.assign({}, cfg, { on: cfg.on && !mem.off });
   const ioc = {
-    raw: io.raw, set: io.set, copy: io.copy, check: io.check, utm: io.utm,
+    src: 'nuvem', raw: io.raw, set: io.set, copy: io.copy, check: io.check, utm: io.utm,
     notify: async (t, o) => { await tgSend(t, o && o.ask) },
     second: async a => {
       const r = claude('Você é o revisor independente de um gestor de tráfego. Procure erros nesta decisão antes de ela ser executada. Seja rigoroso e curto.\nDecisão: ' + JSON.stringify({ tipo: a.type, campanha: a.name, orcamento_de: a.from, para: a.to, numeros: a.nums, motivo: a.why }) + '\nRegras: só aumentar quando entrou venda nova da oferta principal; abaixo de R$60 pode dobrar; acima disso o CPC decide o tamanho; nunca mais que o dobro de uma vez; acima de R$120 o custo por venda tem que ficar até R$' + (cfg.cpaMax * 1.2).toFixed(0) + '. Desativar só se ontem não vendeu e hoje gastou o limite sem vender.\nResponda só com JSON: {"ok":true|false,"reason":"uma frase"}', 'Responda somente JSON.', 90000);

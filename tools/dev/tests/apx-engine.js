@@ -206,5 +206,28 @@ T('32b escada: 60 com CPC 1,20 (muito bom) dobra para 120',to(60,1.2)==120);
 T('32c escada: 60 com CPC 0,80 (maravilhoso) dobra',to(60,0.8)==120);
 T('32d escada: 60 com CPC 1,80 (razoavel) sobe 50%',to(60,1.8)==90);
 T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<=180);}
+{ // ---- v63.98: 21h30 e "foi o proprio Apex" ----
+ const N22=Date.parse('2026-11-27T01:00:00Z');   // 22h00 de SP, ainda dia 26
+ let Wn=world([{id:C1,db:30,t:{spend:10,clicks:10},y:{spend:30,clicks:30}}],[],TD,YD);
+ let mn=A.mem0();mn.lastSet[C1]={db:60,at:N22-2*H};mn.orig[C1]={base:15,day:TD};
+ let on=await A.cycle(Wn.io(),cfg(),mn,N22);
+ T('33 baixou depois das 21h30: Apex entende e anota',on.mem.hist.some(h=>h.type=='manual'&&/21h30/.test(h.why)&&h.from==60&&h.to==30)&&on.mem.man[C1]&&on.mem.man[C1].k=='night');
+ T('33b mantem o original (23h30 continua valendo)',!!on.mem.orig[C1]);
+ Wn.orders=[ordAt(1,C1,24.9,N22+10*6e4)];
+ on=await A.cycle(Wn.io(),cfg({ask:1000}),on.mem,N22+20*6e4);
+ T('33c depois de baixar a noite, mesmo vendendo, nao aumenta',Wn.sets.length==0);
+ // baixou de tarde (antes das 21h30): regra normal
+ Wn=world([{id:C1,db:30,t:{spend:10,clicks:10},y:{spend:30,clicks:30}}],[],TD,YD);mn=A.mem0();mn.lastSet[C1]={db:60,at:NOW-H};
+ on=await A.cycle(Wn.io(),cfg(),mn,NOW);
+ T('33d baixou de tarde: segue a regra normal (espera 3h)',on.mem.hist.some(h=>h.type=='manual'&&/Respeito e espero/.test(h.why))&&on.mem.man[C1].k=='budget');
+ // 30 -> 60 depois de venda = o proprio Apex (memoria perdida)
+ Wn=world([{id:C1,db:60,t:{spend:20,clicks:20},y:{spend:30,clicks:30}}],[ord(5,C1,24.9,.5)],TD,YD);mn=A.mem0();mn.lastSet[C1]={db:30,at:NOW-2*H};
+ on=await A.cycle(Wn.io(),cfg(),mn,NOW);
+ T('34 30->60 depois de venda: entende que foi o Apex, nao "voce mudou"',!on.mem.hist.some(h=>h.type=='manual')&&on.mem.hist.some(h=>/não conto como mudança sua/.test(h.why))&&!on.mem.man[C1]);
+ // origem do registro
+ Wn=world([{id:C1,db:16,t:{spend:16,clicks:20},y:{spend:20,clicks:25}}],[],TD,YD);
+ const ioN=Wn.io();ioN.src='nuvem';on=await A.cycle(ioN,cfg(),A.mem0(),NOW);
+ T('35 o que o Apex faz com o PC desligado fica marcado "nuvem"',on.mem.hist.length>0&&on.mem.hist.every(h=>h.src=='nuvem'));
+}
 console.log('RESULT ok='+ok+' bad='+bad);
 })().catch(e=>{console.log('ERR '+(e&&e.stack||e))});

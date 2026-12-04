@@ -10,7 +10,7 @@
     cpcGreat: 1, cpcVery: 1.5, cpcOk: 2, icRate: .5,
     small: 60, mid: 120, high: 100, minBud: 10, refMax: 0.2,
     winH: 3, winMin: 45, cut: .2, askH: 2, graceH: 3,
-    reset: { h: 23, m: 30 },
+    reset: { h: 23, m: 30 }, night: { h: 21, m: 30 },
     fin: { fees: 1, tax: 0, cost: 0 },
     locked: {}, morning: 8, review: 1
   };
@@ -33,7 +33,7 @@
     o.fin = Object.assign({}, DEF.fin, c.fin || {});
     o.lim = c.lim && typeof c.lim == 'object' ? c.lim : {};
     o.locked = c.locked && typeof c.locked == 'object' ? c.locked : {};
-    o.reset = DEF.reset;
+    o.reset = DEF.reset; o.night = DEF.night;
     o.observe = c.observe === false ? false : true;   /* sem dizer nada, so observa */
     const pos = (k, d) => { o[k] = num(o[k]) > 0 ? num(o[k]) : d };
     pos('cpaMax', DEF.cpaMax); pos('cpcMax', DEF.cpcMax); pos('cpcGreat', DEF.cpcGreat); pos('cpcVery', DEF.cpcVery); if (o.cpcVery < o.cpcGreat) o.cpcVery = o.cpcGreat; pos('cpcOk', DEF.cpcOk); pos('small', DEF.small); pos('mid', DEF.mid); pos('high', DEF.high); pos('winMin', DEF.winMin); pos('icRate', DEF.icRate);
@@ -156,6 +156,7 @@
       if (c.on) {
         if (noUtm(mem, c.cid)) { idle[c.cid] = 'Sem UTM: não mexo nessa campanha.'; continue }
         if (ageMin < 20) { idle[c.cid] = 'Campanha muito nova (menos de 20 minutos).'; continue }
+        const nh = mem.man[c.cid]; if (nh && nh.k == 'night' && now < nh.until) { idle[c.cid] = 'Você baixou o orçamento à noite (depois das 21h30). Deixo como está: nesse horário vende pouco.'; continue }
         const man = mem.man[c.cid], grace = !!(man && now - man.at < cfg.graceH * H);
         const hasY = Y.spend >= 1, soldY = Y.sales > 0 || Y.fbp > 0, fbGap = T.fbp >= 3 && T.fbp >= 2 * T.main + 2, trackGap = T.fbp >= 2 && T.sales == 0;
         /* 1. desativar: ontem nao vendeu E hoje gastou o limite sem vender */
@@ -264,7 +265,7 @@
 
   /* ---------- historico, aprendizado ---------- */
   function logAct(mem, a, st, extra) {
-    const h = Object.assign({ id: uid(), at: clock(), type: a.type, cid: a.cid, name: a.name, why: a.why, nums: a.nums, from: a.from, to: a.to, prod: a.prod, status: st, out: null }, extra || {});
+    const h = Object.assign({ id: uid(), at: clock(), src: mem.curSrc || undefined, type: a.type, cid: a.cid, name: a.name, why: a.why, nums: a.nums, from: a.from, to: a.to, prod: a.prod, status: st, out: null }, extra || {});
     mem.hist.unshift(h); if (mem.hist.length > 400) mem.hist.length = 400; return h;
   }
   function undoOf(h) { if (!h || h.status != 'ok') return null; if (h.type == 'pause') return { status: 'ACTIVE' }; if (h.type == 'react') return { status: 'PAUSED' }; if (h.type == 'scale' || h.type == 'down') return { daily: h.from }; if (h.type == 'dup' && h.newId) return { status: 'PAUSED', id: h.newId }; if (h.type == 'panic') return { many: h.list || [] }; return null }
@@ -322,6 +323,8 @@
     L.push('Meu teto de orçamento é ' + n0(c.ask) + '. Quando a campanha chega nele, eu marco "Teto do Apex" e peço a sua autorização para passar.');
     L.push('O teto que você muda vale todos os dias, até você mudar de novo. O que você libera acima do teto vale só até as 23h30.');
     L.push('Às 23h30 todas as campanhas voltam ao orçamento original. Das 23h30 à meia-noite eu não aumento nada.');
+    L.push('Se você baixar o orçamento na mão depois das 21h30, eu deixo como está até o fim da noite: entendo que nesse horário vende pouco.');
+    L.push('Se o orçamento subiu igual a um aumento meu depois de uma venda, entendo que fui eu e não conto como mudança sua.');
     L.push('Só desativo campanha que não vendeu ontem e também não vendeu hoje, depois de gastar ' + b(c.cpaMax) + ' hoje sem vender.');
     L.push('Campanha que vendeu ontem e hoje ainda não vendeu: não aumento nem desativo.');
     L.push('Campanha que está vendendo hoje eu nunca desativo, nem por CPC.');
@@ -345,6 +348,7 @@
       const o = mem.orig[id], c = B.camps[id]; const due = o && ((late && o.day <= today) || o.day < today); if (!due) continue;
       const base = num(o.base), cur = c ? c.realDb : 0;
       if (!c || !(base > 0)) { delete mem.orig[id]; delete mem.sim[id]; continue }
+      const nm_ = mem.man[id]; if (nm_ && nm_.k == 'night' && cur > 0 && cur < base) { delete mem.orig[id]; delete mem.sim[id]; continue }
       if (obs) { list.push({ cid: id, name: c.name, from: mem.sim[id] ? mem.sim[id].db : cur, to: base, sim: 1 }); delete mem.orig[id]; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: base, from: base, reset: 1 }; continue }
       if (Math.abs(cur - base) <= .5) { delete mem.orig[id]; mem.lastScale[id] = { at: now, db: base, from: base, reset: 1 }; continue }
       try { await io.set(id, { daily: base }); mem.lastSet[id] = { db: base, at: now }; mem.lastScale[id] = { at: now, db: base, from: base, reset: 1 }; delete mem.orig[id]; list.push({ cid: id, name: c.name, from: cur, to: base }) }
@@ -360,7 +364,7 @@
   /* ---------- um ciclo completo ---------- */
   async function cycle(io, cfg0, mem0_, now) { try { return await cycle1(io, cfg0, mem0_, now) } finally { clock = () => Date.now() } }
   async function cycle1(io, cfg0, mem0_, now) {
-    const cfg = conf(cfg0), mem = memFix(mem0_); now = now || clock(); const t0 = Date.now(); clock = () => now + (Date.now() - t0);
+    const cfg = conf(cfg0), mem = memFix(mem0_); mem.curSrc = (io && io.src) || ''; now = now || clock(); const t0 = Date.now(); clock = () => now + (Date.now() - t0);
     const res = { acted: [], asked: [], alerts: [], blocked: null, skipped: null, notes: [], obs: [], observe: cfg.observe };
     const say = async (t, o) => { try { if (io.notify) await io.notify(t, o) } catch (e) { } };
     let raw; try { raw = await io.raw() } catch (e) { raw = { err: { net: String(e && e.message || e) } } }
@@ -386,8 +390,22 @@
       if (c.realDb > 0) {
         const ls = mem.lastSet[id];
         if (ls && Math.abs(ls.db - c.realDb) > .5) {
-          mem.man[id] = { at: now, k: 'budget', from: ls.db, to: c.realDb }; delete mem.orig[id]; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1 };
-          logAct(mem, { type: 'manual', cid: id, name: c.name, why: 'Você mudou o orçamento de ' + brl(ls.db) + ' para ' + brl(c.realDb) + '. Respeito e espero ' + cfg.graceH + ' horas antes de julgar.', from: ls.db, to: c.realDb, nums: {} }, 'ok');
+          const rt = c.realDb / (ls.db || 1), soldSince = (c.ord || []).some(o => o.main && o.t > ls.at);
+          const apexLike = rt > 1 && soldSince && [2, 1.5, 1.3].some(k => Math.abs(rt - k) < .04 * k);
+          const nightCut = c.realDb < ls.db && minSP(now) >= cfg.night.h * 60 + cfg.night.m;
+          if (apexLike) {
+            /* o valor bate com um aumento do Apex e entrou venda depois: quase certo que foi o proprio Apex (memoria nao salva). Nao conta como mudanca sua. */
+            if (!mem.orig[id]) mem.orig[id] = { base: ls.db, day: B.today };
+            mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db };
+            logAct(mem, { type: 'scale', cid: id, name: c.name, why: 'O orçamento foi de ' + brl(ls.db) + ' para ' + brl(c.realDb) + ', igual a um aumento do Apex depois de uma venda. Entendo que foi o próprio Apex e não conto como mudança sua.', from: ls.db, to: c.realDb, nums: {} }, 'ok');
+          } else if (nightCut) {
+            /* baixou depois das 21h30: ele sabe que nesse horario vende pouco. Deixo como esta ate o fim da noite e nao mexo. O 23h30 continua valendo. */
+            mem.man[id] = { at: now, k: 'night', from: ls.db, to: c.realDb, until: dayStart(addDay(spDay(now), 1)) }; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1 };
+            logAct(mem, { type: 'manual', cid: id, name: c.name, why: 'Você baixou o orçamento de ' + brl(ls.db) + ' para ' + brl(c.realDb) + ' depois das 21h30. Entendo que nesse horário vende pouco e não mexo mais nessa campanha até o fim da noite.', from: ls.db, to: c.realDb, nums: {} }, 'ok');
+          } else {
+            mem.man[id] = { at: now, k: 'budget', from: ls.db, to: c.realDb }; delete mem.orig[id]; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1 };
+            logAct(mem, { type: 'manual', cid: id, name: c.name, why: 'Você mudou o orçamento de ' + brl(ls.db) + ' para ' + brl(c.realDb) + '. Respeito e espero ' + cfg.graceH + ' horas antes de julgar.', from: ls.db, to: c.realDb, nums: {} }, 'ok');
+          }
         }
         mem.lastSet[id] = { db: c.realDb, at: ls && Math.abs(ls.db - c.realDb) <= .5 ? ls.at : now };
       }
