@@ -281,5 +281,14 @@ T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<
  const dd=A.decide(A.build(raw([{id:'1111111111',db:15,t:{spend:8,clicks:5,ic:1},y:{spend:10,clicks:6,ic:1}}]),c0,NOWL),A.conf(c0),A.memFix({}),NOWL);
  T('42e nao e primeiro dia (gastou ontem): essa regra nao age',!dd.actions.some(a=>/primeiro dia: às 23h30/.test(a.why)));
 }
+{ // ---- v63.101: venda com UTM de campanha parada vai para a campanha com compra no Meta ----
+ const ads=[{cid:'2222222222',date:'2026-12-04',spend:8,pur:1},{cid:'3333333333',date:'2026-12-04',spend:0,pur:0},{cid:'3333333333',date:'2026-12-03',spend:9,pur:0}];
+ const od=(camp,paid)=>({st:'paid',offer:'main',camp,paid,amount:18});
+ const os=[od('3333333333','2026-12-04T17:00:00Z'),od('3333333333','2026-12-03T17:00:00Z')];
+ const n=A.fixOrders(os,ads);
+ T('43 venda de campanha parada hoje vai para a que tem compra no Meta',n==1&&os[0].camp=='2222222222'&&os[0].campFix=='3333333333');
+ T('43b venda de campanha que gastou naquele dia nao muda',os[1].camp=='3333333333');
+ T('43c sem campanha com compra sobrando: nao mexe',A.fixOrders([od('3333333333','2026-12-04T17:00:00Z')],[{cid:'2222222222',date:'2026-12-04',spend:8,pur:0},{cid:'3333333333',date:'2026-12-04',spend:0,pur:0}])==0);
+}
 console.log('RESULT ok='+ok+' bad='+bad);
 })().catch(e=>{console.log('ERR '+(e&&e.stack||e))});

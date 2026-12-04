@@ -69,8 +69,18 @@
   const blank = () => ({ spend: 0, clicks: 0, imps: 0, ic: 0, lpv: 0, fbp: 0, sales: 0, main: 0, rev: 0, fees: 0, est: 0 });
   function profitOf(d, fin) { return d.rev - (fin.fees ? d.fees : 0) - d.rev * num(fin.tax) / 100 - d.sales * num(fin.cost) - d.spend }
 
+  /* venda cujo UTM aponta para campanha que NAO gastou naquele dia (copia de anuncio antigo) vai para a campanha que o Meta marcou compra sem venda ligada */
+  function fixOrders(orders, ads) {
+    const sp = {}, pu = {}, days = {}, ids = {}; for (const r of ads || []) { const k = r.cid + '|' + r.date; sp[k] = (sp[k] || 0) + num(r.spend); pu[k] = (pu[k] || 0) + num(r.pur); days[r.date] = 1; ids[String(r.cid)] = 1 }
+    const cid = o => { const m = String(o.camp || '').match(/\d{10,}/g) || []; for (const i of m) if (ids[i]) return i; return null };
+    const at = {}, bad = []; let n = 0;
+    for (const o of orders || []) { if (o.st != 'paid' || !isMain(o)) continue; const c = cid(o); if (!c) continue; const d = spDay(Date.parse(o.paid || o.created) || 0); if (!days[d]) continue; if (!(sp[c + '|' + d] > 0)) bad.push({ o, d }); else { const k = c + '|' + d; at[k] = (at[k] || 0) + 1 } }
+    for (const b of bad) { let best = null, bd = 0; for (const k in pu) { const [c, d] = k.split('|'); if (d != b.d) continue; const df = pu[k] - (at[k] || 0); if (df > bd) { bd = df; best = k } } if (best) { b.o.campFix = b.o.camp; b.o.camp = best.split('|')[0]; at[best] = (at[best] || 0) + 1; n++ } }
+    return n;
+  }
+
   function build(snap, cfg, now) {
-    cfg = conf(cfg); const fin = cfg.fin, today = spDay(now), yday = addDay(today, -1);
+    cfg = conf(cfg); try { fixOrders(snap.orders, snap.ads) } catch (e) { } const fin = cfg.fin, today = spDay(now), yday = addDay(today, -1);
     const camps = {}, byId = {}, byName = {};
     const mk = (cid, name) => camps[cid] || (camps[cid] = { cid: String(cid), name: name || '', d: {}, ord: [], prod: '', meta: null });
     for (const r of snap.ads || []) { const c = mk(r.cid, r.name); if (r.name) c.name = r.name; byId[String(r.cid)] = c; byName[String(r.name || '').toLowerCase()] = c;
@@ -509,5 +519,5 @@
     return { mem, res, B };
   }
 
-  return { applyEvent, DEF, conf, mem0, memFix, build, decide, review, needsAsk, cycle, evaluate, addLesson, logAct, undoOf, limFor, cumShare, hoursLessons, brl, spDay, addDay, hourSP, minSP, uid, isMain, rnd, info, utChk, utmFrom, stepUp, nextHours, lateNow, winOf };
+  return { fixOrders, applyEvent, DEF, conf, mem0, memFix, build, decide, review, needsAsk, cycle, evaluate, addLesson, logAct, undoOf, limFor, cumShare, hoursLessons, brl, spDay, addDay, hourSP, minSP, uid, isMain, rnd, info, utChk, utmFrom, stepUp, nextHours, lateNow, winOf };
 });
