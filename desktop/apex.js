@@ -150,7 +150,7 @@
     for (const c of Object.values(B.camps)) {
       const nm = c.name || ('Campanha ' + c.cid);
       if (cfg.locked[c.cid]) { if (c.on) idle[c.cid] = 'Está com 🔒 Não mexer.'; continue }
-      const T = c.T, Y = c.Y, L = limFor(cfg, mem, c.prod), p = c.prod;
+      const T = c.T, Y = c.Y, p = c.prod; let L = limFor(cfg, mem, c.prod); if (c.db > 0 && c.db * .95 < L) L = rnd(c.db * .95, 2); /* o limite nunca fica acima do orcamento diario: campanha que gastou o orcamento sem vender pode ser desativada */
       const ageMin = c.ct ? (now - c.ct) / 60000 : 1e9;
       const base = { cid: c.cid, name: nm, prod: p, nums: { spend: rnd(T.spend), sales: T.main, cpa: rnd(T.cpa), cpc: rnd(T.cpc), ic: T.ic, profit: rnd(T.profit), ySpend: rnd(Y.spend), yProfit: rnd(Y.profit), lim: L } };
       if (c.on) {

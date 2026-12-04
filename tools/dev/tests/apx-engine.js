@@ -206,6 +206,10 @@ T('32b escada: 60 com CPC 1,20 (muito bom) dobra para 120',to(60,1.2)==120);
 T('32c escada: 60 com CPC 0,80 (maravilhoso) dobra',to(60,0.8)==120);
 T('32d escada: 60 com CPC 1,80 (razoavel) sobe 50%',to(60,1.8)==90);
 T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<=180);}
+{ // ---- v63.99c: limite nunca acima do orcamento diario ----
+ const dN=A.decide(A.build(raw([{id:'1111111111',db:15,t:{spend:15.2,clicks:12,ic:1}}]),cfg({cpaMax:15}),NOW),A.conf(cfg({cpaMax:15})),A.memFix({adj:{ProvaFlash:{lim:1.5,at:NOW}}}),NOW);
+ T('39 criativo novo gastou o orcamento (R$15) sem vender, mesmo com limite aprendido alto: desativa',dN.actions.length==1&&dN.actions[0].type=='pause');
+}
 { // ---- v63.98b: so conta o produto principal e o que o gerenciador mostra ----
  let Wb=world([{id:C1,db:60,t:{spend:20,clicks:20,ic:3,pur:2}}],[ord(1,C1,24.9,2),ord(2,C1,24.9,1.5),Object.assign(ord(3,C1,9.9,1.4),{offer:'order_bump'}),Object.assign(ord(4,C1,19.9,1.3),{offer:'upsell'}),Object.assign(ord(5,C1,9.9,1.2),{offer:'order_bump'})],TD,YD);
  let mb=A.mem0();mb.lastScale[C1]={at:NOW-3*H,db:60,from:30,fbp:0};mb.lastSet[C1]={db:60,at:NOW-3*H};
