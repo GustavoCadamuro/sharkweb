@@ -61,7 +61,7 @@ d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:30,ic:6,pur:3}}],sale(C1,3,2)),cfg()
 let mem=A.mem0();mem.lastScale[C1]={at:NOW-.2*H,db:30,from:15};
 d=dec(raw([{id:C1,db:30,t:{spend:20,clicks:20,ic:3,pur:2}}],[ord(1,C1,24.9,1),ord(2,C1,24.9,.1)]),cfg(),mem);T('13 vendeu de novo logo depois do aumento: aumenta de novo (sem espera)',d.actions[0]&&d.actions[0].to==60);
 d=dec(raw([{id:C1,db:30,t:{spend:20,clicks:20,ic:3,pur:1}}],[ord(1,C1,24.9,1)]),cfg(),mem);T('13b sem venda nova desde o aumento: nao aumenta',!d.actions.length);
-d=dec(raw([{id:C1,db:30,t:{spend:20,clicks:20,ic:3,pur:1}}],[ord(1,C1,24.9,1,'orderbump')]),cfg());T('13c order bump nao conta como venda',!d.actions.length);
+d=dec(raw([{id:C1,db:30,t:{spend:20,clicks:20,ic:3,pur:0}}],[ord(1,C1,24.9,1,'orderbump')]),cfg());T('13c order bump nao conta como venda',!d.actions.length);
 // depois das 23h30 nada aumenta
 d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:20,pur:1}}],[ordAt(1,C1,24.9,NOWL-6e5)]),cfg(),null,NOWL);T('14 23h40 nao aumenta',!d.actions.length&&/23h30/.test(d.idle[C1]));
 let mr=A.mem0();mr.lastScale[C1]={at:NOWL-2e5,db:15,from:15,reset:1};
@@ -254,6 +254,32 @@ T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<
  T('40 primeiro dia foi ontem, gastou o orcamento, 0 venda, CPC caro: desativa na virada',d1.actions.length==1&&d1.actions[0].type=='pause');
  const d2=dec({spend:15.97,clicks:20,ic:4});
  T('40b mesmo caso mas com checkouts e CPC bom: nao desativa',!d2.actions.some(a=>a.type=='pause'));
+}
+{ // ---- v63.99e: o gerenciador manda: venda sem UTM na Cakto tambem aumenta ----
+ let Wc=world([{id:C1,db:15,t:{spend:6,clicks:5,ic:1,pur:1}}],[],TD,YD);
+ let oc=await A.cycle(Wc.io(),cfg({ask:1000}),A.mem0(),NOW);
+ T('41 gerenciador marca 1 venda, Cakto sem pedido ligado: dobra 15 para 30',Wc.sets.length==1&&Wc.sets[0][1].daily==30);
+ Wc=world([{id:C1,db:30,t:{spend:9,clicks:8,ic:1,pur:1}}],[],TD,YD);
+ let mc=A.mem0();mc.lastScale[C1]={at:NOW-2*H,db:30,from:15,fbp:1};mc.lastSet[C1]={db:30,at:NOW-2*H};
+ oc=await A.cycle(Wc.io(),cfg({ask:1000}),mc,NOW);
+ T('41b a mesma venda nao conta duas vezes',Wc.sets.length==0);
+}
+{ // ---- v63.99e: venda so no gerenciador sem finalizacao nao conta ----
+ let W0=world([{id:C1,db:15,t:{spend:6,clicks:0,ic:0,pur:1}}],[],TD,YD);
+ await A.cycle(W0.io(),cfg({ask:1000}),A.mem0(),NOW);
+ T('41c venda no gerenciador com 0 clique e 0 finalizacao: nao aumenta',W0.sets.length==0);
+ W0=world([{id:C1,db:15,t:{spend:6,clicks:1,ic:0,pur:1}}],[],TD,YD);
+ await A.cycle(W0.io(),cfg({ask:1000}),A.mem0(),NOW);
+ T('41d 1 clique, 0 finalizacao e 1 venda: algo errado, nao aumenta',W0.sets.length==0);
+}
+{ // ---- v63.99e: primeiro dia, 23h30, sem venda: desativa na hora ----
+ const c0=cfg({cpaMax:15}),dn=(tt)=>A.decide(A.build(raw([{id:'1111111111',db:15,t:tt}]),c0,NOWL),A.conf(c0),A.memFix({}),NOWL);
+ T('42 primeiro dia, 23h40, 0 venda, 1 finalizacao, CPC caro: desativa',dn({spend:8,clicks:5,ic:1}).actions.some(a=>a.type=='pause'));
+ T('42b com 4 finalizacoes: nao desativa',!dn({spend:8,clicks:5,ic:4}).actions.some(a=>a.type=='pause'));
+ T('42c com CPC baixo (R$0,80): nao desativa',!dn({spend:8,clicks:10,ic:1}).actions.some(a=>a.type=='pause'));
+ T('42d com venda: nao desativa',!dn({spend:8,clicks:5,ic:1,pur:1}).actions.some(a=>a.type=='pause'));
+ const dd=A.decide(A.build(raw([{id:'1111111111',db:15,t:{spend:8,clicks:5,ic:1},y:{spend:10,clicks:6,ic:1}}]),c0,NOWL),A.conf(c0),A.memFix({}),NOWL);
+ T('42e nao e primeiro dia (gastou ontem): essa regra nao age',!dd.actions.some(a=>/primeiro dia: às 23h30/.test(a.why)));
 }
 console.log('RESULT ok='+ok+' bad='+bad);
 })().catch(e=>{console.log('ERR '+(e&&e.stack||e))});

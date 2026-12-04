@@ -164,6 +164,11 @@
           if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }
           out.push(Object.assign({ type: 'pause', why: 'Criativo novo: ontem foi o primeiro dia, gastou ' + brl(Y.spend) + ' sem vender e sem sinais bons (checkouts ' + Y.ic + ', CPC ' + brl(Y.cpc) + ').' }, base)); continue;
         }
+        /* 0b. primeiro dia do criativo e ja sao 23h30: sem venda, poucas finalizacoes e CPC nao baixo -> desativa agora (nao espera amanha) */
+        if (late && T.spend >= 1 && T.sales == 0 && T.fbp == 0 && T.ic < cfg.icMany && !(T.clicks > 0 && T.cpc <= cfg.cpcLow) && !Object.keys(c.d).some(k => k < B.today && c.d[k].spend >= 1)) {
+          if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }
+          out.push(Object.assign({ type: 'pause', why: 'Criativo novo, primeiro dia: às 23h30 gastou ' + brl(T.spend) + ' sem vender, com poucas finalizações (' + T.ic + ') e CPC ' + brl(T.cpc) + '. Não espero até amanhã.' }, base)); continue;
+        }
         /* 1. desativar: ontem nao vendeu E hoje gastou o limite sem vender */
         if (T.spend >= L && T.sales == 0 && T.fbp == 0) {
           if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }
@@ -190,7 +195,7 @@
         /* 4. aumentar a cada venda nova */
         const ls = mem.lastScale[c.cid], baseT = Math.max(ls ? ls.at : 0, lr);
         /* so conta venda do produto principal E que o gerenciador de anuncios tambem mostra (Meta e a verdade) */
-        const fbBase = ls && ls.fbp != null && ls.at >= dayStart(B.today) ? ls.fbp : 0, nsC = sinceMain(c, baseT), ns = c.meta && !(ls && ls.fbp == null && ls.at >= dayStart(B.today)) ? Math.min(nsC, Math.max(0, T.fbp - fbBase)) : nsC;
+        const fbBase = ls && ls.fbp != null && ls.at >= dayStart(B.today) ? ls.fbp : 0, nsC = sinceMain(c, baseT), ns = c.meta && !(ls && ls.fbp == null && ls.at >= dayStart(B.today)) ? ((T.fbp - fbBase) > nsC && T.ic < 1 ? nsC : Math.max(0, T.fbp - fbBase)) : nsC; /* venda so do gerenciador (sem pedido na Cakto) e sem nenhuma finalizacao de compra: pode ser venda de fora ou erro, nao conta. O gerenciador (Meta) manda: venda que ele marca conta mesmo que a Cakto nao tenha ligado o UTM */
         if (ns >= 1) {
           if (pr.refRate > cfg.refMax) { notes.push({ cid: c.cid, k: 'skip', t: nm + ': muitos reembolsos (' + Math.round(pr.refRate * 100) + '%), não aumentei.' }); idle[c.cid] = 'Muitos reembolsos (' + Math.round(pr.refRate * 100) + '%): não aumento.'; continue }
           if (c.db >= cfg.mid && T.main > 0 && T.cpa > cfg.cpaMax * 1.2) { notes.push({ cid: c.cid, k: 'skip', t: nm + ': custo por venda de ' + brl(T.cpa) + ' acima do limite, não aumentei.' }); idle[c.cid] = 'Custo por venda de ' + brl(T.cpa) + ' está acima do limite: não aumento.'; continue }
@@ -198,7 +203,7 @@
           if (c.db < cfg.ask && to > cfg.ask) to = cfg.ask;
           if (to > c.db) {
             const atCeil = c.db >= cfg.ask;
-            out.push(Object.assign({ type: 'scale', from: c.db, to, why: st.why + (atCeil ? ' O orçamento já está no teto de ' + brl(cfg.ask) + ': preciso da sua autorização.' : to == cfg.ask && st.to > cfg.ask ? ' Parei no teto de ' + brl(cfg.ask) + '.' : ''), baseT, ceil: atCeil }, base));
+            out.push(Object.assign({ type: 'scale', from: c.db, to, why: st.why + (atCeil ? ' O orçamento já está no teto de ' + brl(cfg.ask) + ': preciso da sua autorização.' : to == cfg.ask && st.to > cfg.ask ? ' Parei no teto de ' + brl(cfg.ask) + '.' : ''), baseT, fbBase, ceil: atCeil }, base));
             continue;
           }
         }
@@ -257,7 +262,7 @@
     if (a.type == 'scale' || a.type == 'dup') {
       if (!near(c.db, a.from, 1)) pb.push('O orçamento atual (' + brl(c.db) + ') mudou desde que decidi (' + brl(a.from) + ').');
       if (a.type == 'scale' && num(a.to) > num(a.from) * 2 + 1) pb.push('O aumento passa de 2x.');
-      if (a.type == 'scale' && a.baseT != null && c.ord.filter(o => o.t > a.baseT && o.main).length < 1) pb.push('Não há venda nova desde o último ajuste.');
+      if (a.type == 'scale' && a.baseT != null && c.ord.filter(o => o.t > a.baseT && o.main).length < 1 && !(a.fbBase != null && T.fbp - a.fbBase >= 1)) pb.push('Não há venda nova desde o último ajuste.');
       if (a.type == 'scale' && num(a.from) >= cfg.mid && T.main > 0 && T.cpa > cfg.cpaMax * 1.25) pb.push('O custo por venda subiu para ' + brl(T.cpa) + '.');
       if (a.type == 'dup') { if (T.main < 2) pb.push('Faltam vendas para provar (' + T.main + ').'); if (T.profit <= 0) pb.push('Hoje não está dando lucro.'); if (T.cpa > cfg.cpaMax * 1.05) pb.push('O CPA subiu para ' + brl(T.cpa) + '.') }
     }
