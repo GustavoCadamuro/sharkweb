@@ -41,7 +41,7 @@ d=dec(raw([1,2,3,4,5].map(i=>({id:'10000000000'+i,t:{spend:20,clicks:20}}))),cfg
 d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1)),cfg());T('10 15->30 com 1 venda',d.actions.length==1&&d.actions[0].type=='scale'&&d.actions[0].from==15&&d.actions[0].to==30);
 d=dec(raw([{id:C1,db:30,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1)),cfg());T('10b 30->60',d.actions[0]&&d.actions[0].to==60);
 d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:10,ic:0,pur:1}}],sale(C1,1,1)),cfg());T('10c dobra mesmo com CPC caro (abaixo de 60)',d.actions[0]&&d.actions[0].to==30);
-d=dec(raw([{id:C1,db:15,t:{spend:5,clicks:20,ic:3,pur:0}}],sale(C1,1,1)),cfg());T('10d mesmo gastando pouco e com prejuizo, venda dobra',d.actions[0]&&d.actions[0].to==30);
+d=dec(raw([{id:C1,db:15,t:{spend:5,clicks:20,ic:3,pur:1}}],sale(C1,1,1)),cfg());T('10d mesmo gastando pouco e com prejuizo, venda dobra',d.actions[0]&&d.actions[0].to==30);
 // ---- de 60 pra cima: o CPC decide ----
 d=dec(raw([{id:C1,db:60,t:{spend:24,clicks:30,ic:6,pur:2}}],sale(C1,2,2)),cfg());T('11 CPC 0,80: dobra 60->120',d.actions[0]&&d.actions[0].to==120);
 d=dec(raw([{id:C1,db:60,t:{spend:45,clicks:30,ic:6,pur:2}}],sale(C1,2,2)),cfg());T('11b CPC 1,50: sobe 50% (60->90)',d.actions[0]&&d.actions[0].to==90);
@@ -65,7 +65,7 @@ d=dec(raw([{id:C1,db:30,t:{spend:20,clicks:20,ic:3,pur:1}}],[ord(1,C1,24.9,1,'or
 // depois das 23h30 nada aumenta
 d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:20,pur:1}}],[ordAt(1,C1,24.9,NOWL-6e5)]),cfg(),null,NOWL);T('14 23h40 nao aumenta',!d.actions.length&&/23h30/.test(d.idle[C1]));
 let mr=A.mem0();mr.lastScale[C1]={at:NOWL-2e5,db:15,from:15,reset:1};
-d=dec(raw([{id:C1,db:15,t:{spend:2,clicks:2}}],[ordAt(1,C1,24.9,NOWL+3e5)],'2026-11-27','2026-11-26'),cfg(),mr,NEXT);T('14b venda das 23h45 conta para o dia seguinte e aumenta 00h05',d.actions[0]&&d.actions[0].to==30);
+d=dec(raw([{id:C1,db:15,t:{spend:2,clicks:2,pur:1}}],[ordAt(1,C1,24.9,NOWL+3e5)],'2026-11-27','2026-11-26'),cfg(),mr,NEXT);T('14b venda das 23h45 conta para o dia seguinte e aumenta 00h05',d.actions[0]&&d.actions[0].to==30);
 // reembolsos
 // ---- seguranca contra dado incompleto ----
 d=dec(raw([{id:'1111111111',t:{spend:20,clicks:20},y:{spend:20,clicks:25,pur:3}}]),cfg());T('40 ontem o Facebook viu compras mas nao achei pedidos: nao desativa',!d.actions.some(a=>a.type=='pause'));
@@ -129,7 +129,7 @@ W=world([{id:C1,db:15,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1),TD,YD);
 o=await A.cycle(W.io(),cfg(),null,NOW);
 T('20 agindo: aumenta 15->30, guarda original 15 e registra',W.sets.length==1&&W.sets[0][1].daily==30&&o.mem.orig[C1].base==15&&o.mem.lastSet[C1].db==30&&o.mem.hist[0].status=='ok');
 T('20b aviso tem o motivo',W.msgs.some(m=>/Aumentei/.test(m)&&/dobro/.test(m)));
-W.orders=[...W.orders,ordAt(50,C1,24.9,NOW+10*6e4)];
+W.orders=[...W.orders,ordAt(50,C1,24.9,NOW+10*6e4)];W.camps[0].t.pur=2;
 o=await A.cycle(W.io(),cfg(),o.mem,NOW+20*6e4);T('20c vendeu de novo: 30->60 na hora',W.sets.length==2&&W.sets[1][1].daily==60&&o.mem.orig[C1].base==15);
 o=await A.cycle(W.io(),cfg(),o.mem,NOW+6e4*40);T('20d sem venda nova: nao mexe e nao acha que foi voce',W.sets.length==2&&!o.mem.hist.some(h=>h.type=='manual'));
 // desligado
@@ -206,6 +206,21 @@ T('32b escada: 60 com CPC 1,20 (muito bom) dobra para 120',to(60,1.2)==120);
 T('32c escada: 60 com CPC 0,80 (maravilhoso) dobra',to(60,0.8)==120);
 T('32d escada: 60 com CPC 1,80 (razoavel) sobe 50%',to(60,1.8)==90);
 T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<=180);}
+{ // ---- v63.98b: so conta o produto principal e o que o gerenciador mostra ----
+ let Wb=world([{id:C1,db:60,t:{spend:20,clicks:20,ic:3,pur:2}}],[ord(1,C1,24.9,2),ord(2,C1,24.9,1.5),Object.assign(ord(3,C1,9.9,1.4),{offer:'order_bump'}),Object.assign(ord(4,C1,19.9,1.3),{offer:'upsell'}),Object.assign(ord(5,C1,9.9,1.2),{offer:'order_bump'})],TD,YD);
+ let mb=A.mem0();mb.lastScale[C1]={at:NOW-3*H,db:60,from:30,fbp:0};mb.lastSet[C1]={db:60,at:NOW-3*H};
+ let ob=await A.cycle(Wb.io(),cfg({ask:1000}),mb,NOW);
+ T('36 5 pedidos (2 principais + bump/upsell) e gerenciador com 2: aumenta um passo so',Wb.sets.length==1&&Wb.sets[0][1].daily>60&&Wb.sets[0][1].daily<=120);
+ T('36b guarda quantas vendas o gerenciador tinha (2)',ob.mem.lastScale[C1].fbp==2);
+ Wb=world([{id:C1,db:60,t:{spend:20,clicks:20,ic:3,pur:1}}],[ord(1,C1,24.9,2),Object.assign(ord(2,C1,9.9,1.5),{offer:'order_bump'}),Object.assign(ord(3,C1,19.9,1.4),{offer:'upsell'})],TD,YD);
+ mb=A.mem0();mb.lastScale[C1]={at:NOW-3*H,db:60,from:30,fbp:1};mb.lastSet[C1]={db:60,at:NOW-3*H};
+ ob=await A.cycle(Wb.io(),cfg({ask:1000}),mb,NOW);
+ T('37 so bump e upsell novos, gerenciador sem venda nova: nao aumenta',Wb.sets.length==0);
+ Wb=world([{id:C1,db:60,t:{spend:20,clicks:20,ic:3,pur:3}}],[ord(1,C1,24.9,2),ord(2,C1,24.9,1.5),ord(3,C1,24.9,1)],TD,YD);
+ mb=A.mem0();mb.lastScale[C1]={at:NOW-3*H,db:60,from:30,fbp:2};mb.lastSet[C1]={db:60,at:NOW-3*H};
+ ob=await A.cycle(Wb.io(),cfg({ask:1000}),mb,NOW);
+ T('38 gerenciador mostra so 1 venda nova: sobe uma vez (nao por 2)',Wb.sets.length==1);
+}
 { // ---- v63.98: 21h30 e "foi o proprio Apex" ----
  const N22=Date.parse('2026-11-27T01:00:00Z');   // 22h00 de SP, ainda dia 26
  let Wn=world([{id:C1,db:30,t:{spend:10,clicks:10},y:{spend:30,clicks:30}}],[],TD,YD);

@@ -11,7 +11,7 @@ async function jf(url, opt) {
 }
 const PAIDLIKE = new Set(['paid', 'refund_requested', 'prechargeback', 'in_protest', 'med']);
 const ckAmt = o => { let a = o.amount == null || o.amount === '' ? NaN : +o.amount; if (!(a > 0)) { const b = +o.baseAmount || 0; if (b > 0) a = Math.max(0, b - (+o.discount || 0)) } return a > 0 ? a : 0 };
-const ckMap = o => { const s0 = String(o.status || '').toLowerCase(), paidAt = o.paidAt || null, like = PAIDLIKE.has(s0) && (s0 == 'paid' || paidAt); return { id: o.id, st: like ? 'paid' : s0, amount: ckAmt(o), fees: +o.fees || 0, created: o.createdAt, paid: paidAt, refunded: o.refundedAt || null, offer: String(o.offer_type || '').toLowerCase(), prod: (o.product && o.product.name) || '', camp: o.utm_campaign || '', cont: o.utm_content || '' } };
+const ckMap = o => { const s0 = String(o.status || '').toLowerCase(), paidAt = o.paidAt || null, like = PAIDLIKE.has(s0) && (s0 == 'paid' || paidAt); return { id: o.id, st: like ? 'paid' : s0, amount: ckAmt(o), fees: +o.fees || 0, created: o.createdAt, paid: paidAt, refunded: o.refundedAt || null, offer: String(o.offer_type || '').toLowerCase(), parent: String(o.parent_order || o.parentOrder || (o.parent && (o.parent.refId || o.parent.id)) || ''), prod: (o.product && o.product.name) || '', camp: o.utm_campaign || '', cont: o.utm_content || '' } };
 
 function make(env, opt) {
   opt = opt || {};

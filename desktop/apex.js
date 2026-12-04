@@ -65,7 +65,7 @@
   const noUtm = (mem, cid) => { const u = mem && mem.utm && mem.utm[cid]; return !!(u && u.st && u.st != 'ok') };
 
   /* ---------- montar os numeros de cada campanha ---------- */
-  const isMain = o => { const f = String(o.offer || '').toLowerCase(); return !(f == 'orderbump' || f == 'upsell' || f == 'downsell' || f == 'order_bump') };
+  const isMain = o => { const f = String(o.offer || '').toLowerCase(); return !(/bump|upsell|downsell/.test(f) || (o.parent && String(o.parent).length > 3)) };
   const blank = () => ({ spend: 0, clicks: 0, imps: 0, ic: 0, lpv: 0, fbp: 0, sales: 0, main: 0, rev: 0, fees: 0, est: 0 });
   function profitOf(d, fin) { return d.rev - (fin.fees ? d.fees : 0) - d.rev * num(fin.tax) / 100 - d.sales * num(fin.cost) - d.spend }
 
@@ -183,7 +183,9 @@
           }
         }
         /* 4. aumentar a cada venda nova */
-        const ls = mem.lastScale[c.cid], baseT = Math.max(ls ? ls.at : 0, lr), ns = sinceMain(c, baseT);
+        const ls = mem.lastScale[c.cid], baseT = Math.max(ls ? ls.at : 0, lr);
+        /* so conta venda do produto principal E que o gerenciador de anuncios tambem mostra (Meta e a verdade) */
+        const fbBase = ls && ls.fbp != null && ls.at >= dayStart(B.today) ? ls.fbp : 0, nsC = sinceMain(c, baseT), ns = c.meta && !(ls && ls.fbp == null && ls.at >= dayStart(B.today)) ? Math.min(nsC, Math.max(0, T.fbp - fbBase)) : nsC;
         if (ns >= 1) {
           if (pr.refRate > cfg.refMax) { notes.push({ cid: c.cid, k: 'skip', t: nm + ': muitos reembolsos (' + Math.round(pr.refRate * 100) + '%), não aumentei.' }); idle[c.cid] = 'Muitos reembolsos (' + Math.round(pr.refRate * 100) + '%): não aumento.'; continue }
           if (c.db >= cfg.mid && T.main > 0 && T.cpa > cfg.cpaMax * 1.2) { notes.push({ cid: c.cid, k: 'skip', t: nm + ': custo por venda de ' + brl(T.cpa) + ' acima do limite, não aumentei.' }); idle[c.cid] = 'Custo por venda de ' + brl(T.cpa) + ' está acima do limite: não aumento.'; continue }
@@ -472,7 +474,7 @@
         else if (a.type == 'dup') { newId = await io.copy(a.cid); if (!newId || newId == 'ok') throw new Error('O Facebook não devolveu a cópia'); await io.set(newId, { status: 'ACTIVE' }) }
         let conf1 = true; if (io.check && a.type != 'dup') { try { const m = await io.check(a.cid); conf1 = a.type == 'pause' ? m.st != 'ACTIVE' : a.type == 'react' ? m.st == 'ACTIVE' : Math.abs(num(m.db) - a.to) <= 1 } catch (e) { conf1 = true } }
         h = logAct(mem, a, conf1 ? 'ok' : 'unsure', { newId, approved: !!a.approved }); res.acted.push(h); done[a.cid] = Object.assign({ st: 'ok' }, a);
-        if (a.type == 'scale' || a.type == 'down') { mem.lastSet[a.cid] = { db: a.to, at: clock() }; mem.lastScale[a.cid] = { at: clock(), db: a.to, from: a.from }; if (a.type == 'scale' && !mem.orig[a.cid]) mem.orig[a.cid] = { base: a.from, day: today } }
+        if (a.type == 'scale' || a.type == 'down') { mem.lastSet[a.cid] = { db: a.to, at: clock() }; mem.lastScale[a.cid] = { at: clock(), db: a.to, from: a.from, fbp: B2.camps[a.cid] ? B2.camps[a.cid].T.fbp : undefined }; if (a.type == 'scale' && !mem.orig[a.cid]) mem.orig[a.cid] = { base: a.from, day: today } }
         if (a.type == 'pause') mem.pausedBy[a.cid] = { at: clock(), p7: rnd(Object.values(B2.camps[a.cid].d).reduce((q, d) => q + d.profit, 0)) };
         if (a.type == 'react') { mem.reac[a.cid] = clock(); delete mem.pausedBy[a.cid] }
         if (a.type == 'scale') mem.watch.push({ cid: a.cid, at: clock(), from: a.from, to: a.to, name: a.name, sp0: B2.camps[a.cid].T.spend });
