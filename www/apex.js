@@ -159,6 +159,11 @@
         const nh = mem.man[c.cid]; if (nh && nh.k == 'night' && now < nh.until) { idle[c.cid] = 'Você baixou o orçamento à noite (depois das 21h30). Deixo como está: nesse horário vende pouco.'; continue }
         const man = mem.man[c.cid], grace = !!(man && now - man.at < cfg.graceH * H);
         const hasY = Y.spend >= 1, soldY = Y.sales > 0 || Y.fbp > 0, fbGap = T.fbp >= 3 && T.fbp >= 2 * T.main + 2, trackGap = T.fbp >= 2 && T.sales == 0;
+        /* 0. primeiro dia do criativo foi ontem: gastou o limite sem vender e sem sinais bons -> desativa na virada do dia */
+        if (hasY && !soldY && Y.spend >= L && T.sales == 0 && T.fbp == 0 && Y.ic < cfg.icMany && !(Y.clicks > 0 && Y.cpc <= cfg.cpcLow) && !Object.keys(c.d).some(k => k < B.yday && c.d[k].spend >= 1)) {
+          if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }
+          out.push(Object.assign({ type: 'pause', why: 'Criativo novo: ontem foi o primeiro dia, gastou ' + brl(Y.spend) + ' sem vender e sem sinais bons (checkouts ' + Y.ic + ', CPC ' + brl(Y.cpc) + ').' }, base)); continue;
+        }
         /* 1. desativar: ontem nao vendeu E hoje gastou o limite sem vender */
         if (T.spend >= L && T.sales == 0 && T.fbp == 0) {
           if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }

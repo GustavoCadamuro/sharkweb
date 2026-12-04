@@ -248,5 +248,12 @@ T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<
  const ioN=Wn.io();ioN.src='nuvem';on=await A.cycle(ioN,cfg(),A.mem0(),NOW);
  T('35 o que o Apex faz com o PC desligado fica marcado "nuvem"',on.mem.hist.length>0&&on.mem.hist.every(h=>h.src=='nuvem'));
 }
+{ // ---- v63.99d: primeiro dia foi ontem ----
+ const c0=cfg({cpaMax:15}),dec=(y)=>A.decide(A.build(raw([{id:'1111111111',db:15,t:{spend:0,clicks:0},y}]),c0,NOW),A.conf(c0),A.memFix({}),NOW);
+ const d1=dec({spend:15.97,clicks:5,ic:0});
+ T('40 primeiro dia foi ontem, gastou o orcamento, 0 venda, CPC caro: desativa na virada',d1.actions.length==1&&d1.actions[0].type=='pause');
+ const d2=dec({spend:15.97,clicks:20,ic:4});
+ T('40b mesmo caso mas com checkouts e CPC bom: nao desativa',!d2.actions.some(a=>a.type=='pause'));
+}
 console.log('RESULT ok='+ok+' bad='+bad);
 })().catch(e=>{console.log('ERR '+(e&&e.stack||e))});
