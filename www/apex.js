@@ -206,14 +206,15 @@
         const ls = mem.lastScale[c.cid], baseT = Math.max(ls ? ls.at : 0, lr);
         /* so conta venda do produto principal E que o gerenciador de anuncios tambem mostra (Meta e a verdade) */
         const fbBase = ls && ls.fbp != null && ls.at >= dayStart(B.today) ? ls.fbp : 0, nsC = sinceMain(c, baseT), ns = c.meta && !(ls && ls.fbp == null && ls.at >= dayStart(B.today)) ? ((T.fbp - fbBase) > nsC && T.ic < 1 ? nsC : Math.max(0, T.fbp - fbBase)) : nsC; /* venda so do gerenciador (sem pedido na Cakto) e sem nenhuma finalizacao de compra: pode ser venda de fora ou erro, nao conta. O gerenciador (Meta) manda: venda que ele marca conta mesmo que a Cakto nao tenha ligado o UTM */
-        if (ns >= 1) {
+        const nd = ls && ls.day == B.today ? (ls.n || 0) : 0; /* um dobro por venda marcada no gerenciador */
+        if (ns >= 1 && !(c.meta && nd >= T.fbp)) {
           if (pr.refRate > cfg.refMax) { notes.push({ cid: c.cid, k: 'skip', t: nm + ': muitos reembolsos (' + Math.round(pr.refRate * 100) + '%), não aumentei.' }); idle[c.cid] = 'Muitos reembolsos (' + Math.round(pr.refRate * 100) + '%): não aumento.'; continue }
           if (c.db >= cfg.mid && T.main > 0 && T.cpa > cfg.cpaMax * 1.2) { notes.push({ cid: c.cid, k: 'skip', t: nm + ': custo por venda de ' + brl(T.cpa) + ' acima do limite, não aumentei.' }); idle[c.cid] = 'Custo por venda de ' + brl(T.cpa) + ' está acima do limite: não aumento.'; continue }
           const st = stepUp(c, cfg, B, hr); let to = st.to;
           if (c.db < cfg.ask && to > cfg.ask) to = cfg.ask;
           if (to > c.db) {
             const atCeil = c.db >= cfg.ask;
-            out.push(Object.assign({ type: 'scale', from: c.db, to, why: st.why + (atCeil ? ' O orçamento já está no teto de ' + brl(cfg.ask) + ': preciso da sua autorização.' : to == cfg.ask && st.to > cfg.ask ? ' Parei no teto de ' + brl(cfg.ask) + '.' : ''), baseT, fbBase, ceil: atCeil }, base));
+            out.push(Object.assign({ type: 'scale', from: c.db, to, why: st.why + (atCeil ? ' O orçamento já está no teto de ' + brl(cfg.ask) + ': preciso da sua autorização.' : to == cfg.ask && st.to > cfg.ask ? ' Parei no teto de ' + brl(cfg.ask) + '.' : ''), baseT, fbBase, n: nd + 1, ceil: atCeil }, base));
             continue;
           }
         }
@@ -425,7 +426,7 @@
             mem.man[id] = { at: now, k: 'night', from: ls.db, to: c.realDb, until: dayStart(addDay(spDay(now), 1)) }; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1 };
             logAct(mem, { type: 'manual', cid: id, name: c.name, why: 'Você baixou o orçamento de ' + brl(ls.db) + ' para ' + brl(c.realDb) + ' depois das 21h30. Entendo que nesse horário vende pouco e não mexo mais nessa campanha até o fim da noite.', from: ls.db, to: c.realDb, nums: {} }, 'ok');
           } else {
-            mem.man[id] = { at: now, k: 'budget', from: ls.db, to: c.realDb }; delete mem.orig[id]; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1 };
+            mem.man[id] = { at: now, k: 'budget', from: ls.db, to: c.realDb }; delete mem.orig[id]; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1, n: c.T ? c.T.fbp : 0, day: spDay(now) };
             logAct(mem, { type: 'manual', cid: id, name: c.name, why: 'Você mudou o orçamento de ' + brl(ls.db) + ' para ' + brl(c.realDb) + '. Respeito e espero ' + cfg.graceH + ' horas antes de julgar.', from: ls.db, to: c.realDb, nums: {} }, 'ok');
           }
         }
@@ -480,7 +481,7 @@
         /* so registra o que faria e "vive" nesse mundo de mentira ate voce ligar o Agir */
         logAct(mem, a, 'obs'); res.obs.push(a); done[a.cid] = Object.assign({ st: 'obs' }, a);
         const real = B.camps[a.cid] ? B.camps[a.cid].realDb : 0;
-        if (a.type == 'scale' || a.type == 'down') { mem.sim[a.cid] = { db: a.to, realDb: real, at: now }; mem.lastScale[a.cid] = { at: now, db: a.to, from: a.from }; if (a.type == 'scale' && !mem.orig[a.cid]) mem.orig[a.cid] = { base: a.from, day: today }; if (a.type == 'down') mem.downAt[a.cid] = now }
+        if (a.type == 'scale' || a.type == 'down') { mem.sim[a.cid] = { db: a.to, realDb: real, at: now }; mem.lastScale[a.cid] = { at: now, db: a.to, from: a.from, n: a.n, day: spDay(now) }; if (a.type == 'scale' && !mem.orig[a.cid]) mem.orig[a.cid] = { base: a.from, day: today }; if (a.type == 'down') mem.downAt[a.cid] = now }
         else if (a.type == 'pause') { mem.sim[a.cid] = { db: B.camps[a.cid].db, realDb: real, at: now, off: 1 }; mem.pausedBy[a.cid] = { at: now, p7: rnd(Object.values(B2.camps[a.cid].d).reduce((q, d) => q + d.profit, 0)), obs: 1 } }
         else if (a.type == 'dup') mem.dupAt[a.cid] = now;
         obsLines.push('• ' + verb + ' "' + (a.name || a.cid) + '"' + (a.type == 'scale' || a.type == 'down' ? ' de ' + brl(a.from) + ' para ' + brl(a.to) : '') + ': ' + a.why);
@@ -494,7 +495,7 @@
         else if (a.type == 'dup') { newId = await io.copy(a.cid); if (!newId || newId == 'ok') throw new Error('O Facebook não devolveu a cópia'); await io.set(newId, { status: 'ACTIVE' }) }
         let conf1 = true; if (io.check && a.type != 'dup') { try { const m = await io.check(a.cid); conf1 = a.type == 'pause' ? m.st != 'ACTIVE' : a.type == 'react' ? m.st == 'ACTIVE' : Math.abs(num(m.db) - a.to) <= 1 } catch (e) { conf1 = true } }
         h = logAct(mem, a, conf1 ? 'ok' : 'unsure', { newId, approved: !!a.approved }); res.acted.push(h); done[a.cid] = Object.assign({ st: 'ok' }, a);
-        if (a.type == 'scale' || a.type == 'down') { mem.lastSet[a.cid] = { db: a.to, at: clock() }; mem.lastScale[a.cid] = { at: clock(), db: a.to, from: a.from, fbp: B2.camps[a.cid] ? B2.camps[a.cid].T.fbp : undefined }; if (a.type == 'scale' && !mem.orig[a.cid]) mem.orig[a.cid] = { base: a.from, day: today } }
+        if (a.type == 'scale' || a.type == 'down') { mem.lastSet[a.cid] = { db: a.to, at: clock() }; mem.lastScale[a.cid] = { at: clock(), db: a.to, from: a.from, n: a.n, day: spDay(clock()), fbp: B2.camps[a.cid] ? B2.camps[a.cid].T.fbp : undefined }; if (a.type == 'scale' && !mem.orig[a.cid]) mem.orig[a.cid] = { base: a.from, day: today } }
         if (a.type == 'pause') mem.pausedBy[a.cid] = { at: clock(), p7: rnd(Object.values(B2.camps[a.cid].d).reduce((q, d) => q + d.profit, 0)) };
         if (a.type == 'react') { mem.reac[a.cid] = clock(); delete mem.pausedBy[a.cid] }
         if (a.type == 'scale') mem.watch.push({ cid: a.cid, at: clock(), from: a.from, to: a.to, name: a.name, sp0: B2.camps[a.cid].T.spend });

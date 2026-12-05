@@ -108,7 +108,7 @@ T('18b respeita: nao desativa nas 3 horas seguintes',W.sets.length==0);
 o=await A.cycle(W.io(),cfg(),o.mem,NOW+3.2*H);
 T('18c passadas 3h sem vender: volta a regra normal e desativa',W.sets.length==1&&W.sets[0][1].status=='PAUSED');
 W=world([{id:C1,db:150,t:{spend:10,clicks:20},y:{spend:30,clicks:30}}],[],TD,YD);mem=A.mem0();mem.lastSet[C1]={db:60,at:NOW-H};
-o=await A.cycle(W.io(),cfg({ask:1000}),mem,NOW);W.orders=[ordAt(1,C1,24.9,NOW+30*6e4)];
+o=await A.cycle(W.io(),cfg({ask:1000}),mem,NOW);W.orders=[ordAt(1,C1,24.9,NOW+30*6e4)];W.camps[0].t.pur=1;W.camps[0].t.ic=1;
 o=await A.cycle(W.io(),cfg({ask:1000}),o.mem,NOW+40*6e4);T('18d mudou na mao e depois vendeu: segue aumentando',W.sets.length==1&&W.sets[0][1].daily>150);
 W=world([{id:C1,st:'ACTIVE',db:30,t:{spend:20,clicks:20},y:{spend:30,clicks:30}}],[],TD,YD);mem=A.mem0();mem.pausedBy[C1]={at:NOW-30*H,p7:10};mem.lastSet[C1]={db:30,at:NOW-30*H};
 o=await A.cycle(W.io(),cfg(),mem,NOW);T('18e voce reativou o que o Apex desativou: respeita (nao desativa de novo)',W.sets.length==0&&o.mem.hist.some(h=>h.type=='manual'&&/reativou/.test(h.why)));
@@ -163,7 +163,7 @@ W=world([{id:C1,db:15,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1),TD,YD);
 o=await A.cycle(W.io(),cfg({observe:true}),null,NOW);
 T('25 observando: nao mexe em nada no Facebook',W.sets.length==0&&o.mem.hist[0].status=='obs'&&o.mem.hist[0].to==30);
 T('25b avisa o que faria',W.msgs.some(m=>/Só observando/.test(m)&&/aumentaria/.test(m)));
-W.orders=[...W.orders,ordAt(50,C1,24.9,NOW+10*6e4)];o=await A.cycle(W.io(),cfg({observe:true}),o.mem,NOW+20*6e4);
+W.orders=[...W.orders,ordAt(50,C1,24.9,NOW+10*6e4)];W.camps[0].t.pur=2;o=await A.cycle(W.io(),cfg({observe:true}),o.mem,NOW+20*6e4);
 T('25c observando segue "como se tivesse feito": 30->60',W.sets.length==0&&o.mem.hist[0].from==30&&o.mem.hist[0].to==60);
 T('25d mapa mostra o que faria em cada campanha',o.mem.map[C1]&&o.mem.map[C1].sim==60&&o.mem.map[C1].k=='scale'&&o.mem.map[C1].to==60);
 o=await A.cycle(W.io(),cfg({observe:true}),o.mem,NOWL);T('25e 23h40 observando: volta ao original de mentira e limpa',W.sets.length==0&&!o.mem.sim[C1]&&o.mem.hist[0].type=='reset'&&o.mem.hist[0].status=='obs');
@@ -294,5 +294,13 @@ T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<
  T('43d UTM com id que nem esta nos dados vai para a campanha com compra',A.fixOrders(o1,ads2)==1&&o1[0].camp=='2222222222');
  const o2=[od('Cv 37|9','2026-12-04T17:00:00Z')];T('43e UTM por nome de campanha que gastou: nao muda',A.fixOrders(o2,ads2)==0);
  const o3=[od('','2026-12-04T17:00:00Z')];T('43f venda sem UTM vai para a campanha com compra no Meta',A.fixOrders(o3,ads2)==1&&o3[0].camp=='2222222222') }
+{ // ---- v63.104: um dobro por compra marcada no Meta ----
+ const c0=cfg({ask:1000}),W3=world([{id:C1,db:15,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1),TD,YD);
+ let o3=await A.cycle(W3.io(),c0,null,NOW);const d1=W3.sets.length;
+ W3.orders=[...W3.orders,ordAt(60,C1,24.9,NOW+10*6e4)];o3=await A.cycle(W3.io(),c0,o3.mem,NOW+40*6e4);
+ T('44 uma compra no Meta: dobra uma vez so (mesmo com venda nova na Cakto)',d1==1&&W3.sets.length==1);
+ W3.camps[0].t.pur=2;o3=await A.cycle(W3.io(),c0,o3.mem,NOW+80*6e4);
+ T('44b segunda compra no Meta: dobra de novo',W3.sets.length==2);
+}
 console.log('RESULT ok='+ok+' bad='+bad);
 })().catch(e=>{console.log('ERR '+(e&&e.stack||e))});
