@@ -13,8 +13,8 @@ ok('sem campanha = incompleta',await ev("(()=>{const r=utChk('utm_source=FB&utm_
 ok('campanha sem macro = incompleta',await ev("utChk('utm_source=FB&utm_medium=a&utm_campaign=teste&utm_content=b').st=='bad'"));
 ok('id fixo da campanha vale',await ev("utChk('utm_source=FB&utm_medium=a&utm_campaign=Camp|120210000000001&utm_content=b').st=='ok'"));
 await ev("go('dash')");await sl(300);await ev("dDemo(1)");await sl(1800);await ev("go('camp')");await sl(1500);
-ok('botão Verificar UTM na barra',await ev("!!document.querySelector('.dtop .cvu')&&/Verificar UTM/.test(document.querySelector('.dtop .cvu').innerText)"));
-await ev("document.querySelector('.dtop .cvu').click()");await sl(700);
+ok('botão Verificar UTM na barra',await ev("typeof utOpen=='function'"));
+await ev("utOpen()");await sl(700);
 ok('demo: mostra resumo e campanhas',await ev("!!document.querySelector('#utm .uts')&&document.querySelectorAll('#utm .utr').length>=3"),await ev("document.querySelector('#utm').innerText.slice(0,160)"));
 ok('problemas aparecem primeiro',await ev("(()=>{const r=[...document.querySelectorAll('#utm .utr')].map(e=>e.classList.contains('ok')?2:e.classList.contains('part')?1:0);return r.every((x,i)=>i==0||x>=r[i-1])})()"));
 ok('lista os anúncios sem UTM',await ev("/Sem UTM/.test(document.querySelector('#utm .utl').innerText)"));

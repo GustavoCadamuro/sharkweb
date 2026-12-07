@@ -15,8 +15,8 @@ await ev("cSort('clicks')");await sl(200);ok('ordenou por cliques',await ev("dd.
 await ev("go('dash')");await sl(300);await ev("go('camp')");await sl(600);
 ok('ao voltar, lucro de novo',await ev("dd.sort=='profit'&&dd.dir==-1"));
 // modal de cores
-ok('botão cores existe',await ev("!!document.querySelector('.ccr')"));
-await ev("document.querySelector('.ccr').click()");await sl(300);
+ok('botão cores existe',await ev("typeof cCorOpen=='function'"));
+await ev("cCorOpen()");await sl(300);
 ok('modal abre',await ev("!!document.querySelector('.ccm .crr')"));
 ok('cpm 3 campos',await ev("document.querySelectorAll('.crr[data-k=cpm] input').length==3"));
 fs.writeFileSync('/tmp/v58a.png',(await w.webContents.capturePage()).toPNG());

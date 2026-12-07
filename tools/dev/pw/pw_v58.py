@@ -6,7 +6,7 @@ with sync_playwright() as p:
     b,ctx,pg=boot(p,390,844)
     pg.evaluate("go('camp')");time.sleep(.5);pg.evaluate("dDemo(1)");time.sleep(1.8)
     ok('topo cabe com 5 botões',pg.evaluate("[...document.querySelectorAll('.dtop button')].every(b=>b.getBoundingClientRect().right<=innerWidth)"),pg.evaluate("document.querySelectorAll('.dtop button').length"))
-    pg.evaluate("document.querySelector('.ccr').click()");time.sleep(.4)
+    pg.evaluate("cCorOpen()");time.sleep(.4)
     ok('modal abre no celular',pg.evaluate("!!document.querySelector('.ccm .crr')"))
     ok('modal cabe na tela',pg.evaluate("(()=>{const r=document.querySelector('.ccm').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight+1})()"))
     ok('sem rolagem lateral',pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"))

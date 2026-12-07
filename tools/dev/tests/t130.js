@@ -17,8 +17,8 @@ await ev("document.querySelector('.cft').click()");await sl(200);
 fs.writeFileSync('/tmp/v62a.png',(await w.webContents.capturePage()).toPNG());
 ok('Histórico dentro do Personalizar',await ev("(cmOpen(),/Histórico de alterações/.test(document.querySelector('#cpz').innerText))"));await ev("cmClose()");
 // código de rastreio
-ok('botão Código de rastreio na barra',await ev("!!document.querySelector('.dtop .crt')&&/Código de rastreio/.test(document.querySelector('.dtop .crt').innerText)"));
-await ev("document.querySelector('.dtop .crt').click()");await sl(400);
+ok('botão Código de rastreio na barra',await ev("typeof cTrk=='function'"));
+await ev("cTrk()");await sl(400);
 ok('abre com Facebook (conectado) selecionado',await ev("document.querySelector('#ktm .ktp button.on').innerText.startsWith('Facebook')&&/conectado/.test(document.querySelector('#ktm .ktp button.on').innerText)"));
 ok('código do Facebook correto',await ev("document.getElementById('ktv').textContent==UTMP.fb[1]&&/campaign\\.id/.test(document.getElementById('ktv').textContent)"));
 ok('3 passos',await ev("document.querySelectorAll('#ktm .kts li').length==3"));

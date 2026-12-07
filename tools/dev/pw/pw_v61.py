@@ -64,7 +64,7 @@ with sync_playwright() as p:
     B.evaluate("document.querySelector('.pad').scrollTop=0");B.screenshot(path='/tmp/v61m4.png')
     B.evaluate("document.querySelector('.cchip.cflt .cfv').click()");time.sleep(.4)
     ok('voltar funciona',B.evaluate("cf=='all'"))
-    B.evaluate("document.querySelector('.crs').click()");time.sleep(.4)
+    B.evaluate("cHs()");time.sleep(.4)
     ok('Resumo esconde no celular',B.evaluate("getComputedStyle(document.querySelector('.cst')).display=='none'"))
     B.evaluate("cmSave({clean:true,hs:false});camp()");time.sleep(.5)
     ok('modo limpo mostra orçamento no celular',B.evaluate("!!document.querySelector('.cmb')&&getComputedStyle(document.querySelector('.cmb')).display!='none'"))

@@ -6,7 +6,7 @@ app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50)
 w.show();const ev=c=>w.webContents.executeJavaScript(c);w.setSize(1366,900);await sl(600);
 await ev("go('camp')");await sl(300);await ev("dDemo(1)");await sl(2200);
 const names=async()=>JSON.parse(await ev("JSON.stringify([...document.querySelectorAll('.ct tbody tr')].map(r=>r.querySelector('.cnm b').textContent))"));
-ok('escudo existe e começa ligado',await ev("!!document.querySelector('.csh.on')&&cmCfg().shield===true"));
+ok('escudo existe e começa ligado',await ev("cmCfg().shield===true"));
 // ---- escudo: desativar quem está no lucro pede confirmação
 const n0=await names();const id0=await ev("(()=>{const r=[...document.querySelectorAll('.ct tbody tr')].find(r=>r.querySelector('.tg input:checked')&&dd.meta[r.dataset.k.slice(1)].run=='on'&&dd.res.rows.find(x=>x.k==r.dataset.k).profit>0);return r.dataset.k.slice(1)})()");
 const top0=await ev("document.querySelector('.pad').scrollTop");
@@ -21,7 +21,7 @@ ok('linha ficou apagada com status pausada',await ev(`(()=>{const r=document.que
 ok('posição da tela não mexeu',Math.abs(await ev("document.querySelector('.pad').scrollTop")-top0)<2);
 ok('desfazer religa no mesmo lugar',await(async()=>{await ev("document.querySelector('#snk button').click()");await sl(600);return JSON.stringify(await names())==JSON.stringify(n0)&&await ev(`dd.meta['${id0}'].st=='ACTIVE'`)})());
 // ---- escudo desligado: desativa na hora
-await ev("cShield()");await sl(200);ok('escudo desligado guarda',await ev("cmCfg().shield===false&&!document.querySelector('.csh.on')"));
+await ev("cShield()");await sl(200);ok('escudo desligado guarda',await ev("cmCfg().shield===false"));
 await ev(`document.querySelector('tr[data-k="c${id0}"] .tg input').click()`);await sl(600);
 ok('sem escudo: desativa direto',await ev(`!document.querySelector('.cask')&&dd.meta['${id0}'].eff=='PAUSED'`));
 await ev("cShield()");await sl(100);

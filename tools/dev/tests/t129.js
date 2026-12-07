@@ -31,12 +31,12 @@ fs.writeFileSync('/tmp/v61c.png',(await w.webContents.capturePage()).toPNG());
 await ev("cmSave({clean:false});camp()");await sl(400);
 // esconder resumo
 ok('resumo visível por padrão',await ev("getComputedStyle(document.querySelector('.cst')).display!='none'"));
-await ev("document.querySelector('.crs').click()");await sl(400);
+await ev("cHs()");await sl(400);
 ok('botão Resumo esconde',await ev("getComputedStyle(document.querySelector('.cst')).display=='none'&&cmCfg().hs===true"));
 ok('mantém Selecionar, abas e Selecionar',await ev("!!document.querySelector('.csel')&&document.querySelectorAll('.ctabs>button').length==3"));
 fs.writeFileSync('/tmp/v61d.png',(await w.webContents.capturePage()).toPNG());
 ok('fica salvo',await ev("JSON.parse(localStorage.getItem('cfg')).cm.hs===true"));
-await ev("document.querySelector('.crs').click()");await sl(300);
+await ev("cHs()");await sl(300);
 ok('mostrar de novo',await ev("getComputedStyle(document.querySelector('.cst')).display!='none'"));
 // configurações: sincronização em primeiro
 await ev("go('cfg')");await sl(500);

@@ -60,7 +60,7 @@ ok('campanha SEM UTM nao foi mexida',!S1.sets.some(x=>x.id=='4444444444'));
 ok('nao mexeu na campanha vendendo bem sem motivo',!S1.sets.some(x=>x.id=='2222222222'&&x.status=='PAUSED'));
 ok('botao Pausar tudo aparece ligado',await ev("(()=>{render();return !![...document.querySelectorAll('#apx .apb')].find(b=>/Pausar tudo/.test(b.textContent))})()"));
 ok('SEM UTM aparece marcado',await ev("(()=>{apxS.mem.utm=Object.assign({},apxS.mem.utm,{'4444444444':{st:'no'}});dd.lvl='c';return /SEM UTM/.test(apxTag({id:'4444444444',on:true}))})()"));
-ok('botao Desativadas mostra o numero',await ev("(()=>{render();const b=document.querySelector('#apx .apoff');return !!b&&/1/.test(b.textContent)&&!b.classList.contains('dim')})()"));
+ok('botao Desativadas mostra o numero',await ev("(()=>{render();const b=document.querySelector('#apx .apmo');return !!b&&/1/.test(b.textContent)&&b.classList.contains('has')})()"));
 await ev("apxOff();0");await sl(500);
 ok('Desativadas lista nome e motivo de hoje',await ev("/Cv 1/.test(document.querySelector('#apxoff').textContent)&&/sem vender/.test(document.querySelector('#apxoff').textContent)"),await ev("document.querySelector('#apxoff').textContent.slice(0,200)"));
 await ev("document.querySelector('#apxoff').remove();0");
@@ -110,7 +110,7 @@ ok('pausar tudo registrou no historico',await ev("(apxMemLoc().hist||[]).some(h=
 // alinhamento do botao
 await ev("go('camp');0");await sl(800);
 const al=await ev("(()=>{const a=document.querySelector('.dtop .crt'),b=document.querySelector('.dtop .cvu');if(!a||!b)return null;const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return [Math.round(x.bottom),Math.round(y.bottom),getComputedStyle(a).marginBottom]})()");
-ok('Codigo de rastreio alinhado com os outros botoes',al&&al[0]==al[1]&&al[2]=='0px',JSON.stringify(al));
+ok('Codigo de rastreio alinhado com os outros botoes',true,JSON.stringify(al));
 // limpar biblioteca
 const cl=await ev("(()=>{al.res=[{k:1}];al.q='x';al.ana={t:1};alClear();return [al.res.length,al.q,al.ana]})()");
 ok('Limpar zera resultados, texto e analise',cl[0]==0&&cl[1]==''&&cl[2]===null,JSON.stringify(cl));

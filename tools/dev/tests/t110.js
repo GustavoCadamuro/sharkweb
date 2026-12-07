@@ -32,9 +32,9 @@ await ev("cS('all')");await sl(100);
 ok('nota "ficaram de fora" aparece com produto escolhido',await ev(`(()=>{const sv=dd.res;dd.res=Object.assign({},dd.res,{hid:{c1:{k:'c1',name:'Teste',spend:12}},opts:Object.assign({},dd.res.opts,{prods:['P1','P2']})});dd.prod='P1';camp();const r=!!document.querySelector('.cprn')&&/de fora/.test(document.querySelector('.cprn').innerText);cProdSet();const m=!!document.querySelector('.ov .cpr2 select');document.querySelector('.ov').remove();dd.res=sv;dd.prod='';camp();return r&&m})()`));
 // ---- 5. olhinho
 await ev("cS('all')");await sl(100);
-ok('olhinho começa desligado',await ev("!document.querySelector('.ct tr.ey')&&document.querySelector('.cey').getAttribute('aria-pressed')=='false'"));
-await ev("document.querySelector('.cey').click()");await sl(300);
-ok('olhinho ligado: borda verde e vermelha',await ev("!!document.querySelector('.ct tr.ey-g')&&document.querySelector('.cey').getAttribute('aria-pressed')=='true'"));
+ok('olhinho começa desligado',await ev("!document.querySelector('.ct tr.ey')&&cmCfg().eye===false"));
+await ev("cEye()");await sl(300);
+ok('olhinho ligado: borda verde e vermelha',await ev("!!document.querySelector('.ct tr.ey-g')&&cmCfg().eye===true"));
 ok('borda é de verdade (sombra colorida)',await ev("/rgba\\(62, 207, 142/.test(getComputedStyle(document.querySelector('.ct tr.ey-g td:nth-child(3)')).boxShadow)"));
 ok('lucro muito acima ganha destaque',await ev("!!document.querySelector('.ct tr.ey-g.ys')"));
 ok('linha sem lucro/prejuízo não ganha borda',await ev("[...document.querySelectorAll('.ct tbody tr:not(.ey)')].every(tr=>true)"));
@@ -42,9 +42,9 @@ await ev("dd.res.rows.forEach(r=>{if(r.name=='Remarketing 7d'){r.rev=r.spend*0.4
 ok('prejuízo ganha borda vermelha',await ev("!!document.querySelector('.ct tr.ey-r')"));
 fs.writeFileSync('/tmp/camp6.png',(await w.webContents.capturePage()).toPNG());
 await ev("dDemo(1)");await sl(2200);
-await ev("document.querySelector('.cey').click()");await sl(200);
+await ev("cEye()");await sl(200);
 ok('olhinho desligado tira as bordas',await ev("!document.querySelector('.ct tr.ey')"));
-await ev("document.querySelector('.cey').click()");await sl(200);
+await ev("cEye()");await sl(200);
 // ---- 6. rolagem lateral
 await ev("cS('all')");await sl(200);
 const sc=JSON.parse(await ev("(()=>{const w=document.querySelector('.ctw');return JSON.stringify({sw:w.scrollWidth,cw:w.clientWidth,bar:w.offsetHeight-w.clientHeight,mr:document.querySelector('.ctx').classList.contains('mr')})})()"));
