@@ -51,7 +51,7 @@ ok('olhinho no dashboard',await ev("!!document.querySelector('h1 .dpe')"));
 fs.writeFileSync('/tmp/v58e.png',(await w.webContents.capturePage()).toPNG());
 await ev("document.querySelector('.dpe').click()");await sl(600);
 ok('números escondidos',await ev("document.querySelector('.pad.dx').classList.contains('dpv')&&cfg.dpv===true"));
-ok('filtros ainda clicáveis',await ev("getComputedStyle(document.querySelector('.dfl')).filter=='none'&&getComputedStyle(document.querySelector('.dk4 .dk b')).filter.includes('blur')"));
+ok('filtros ainda clicáveis',await ev("getComputedStyle(document.querySelector('.dfl')).filter=='none'&&getComputedStyle(document.querySelector('.dk4 .dk b,.s2k b')).filter.includes('blur')"));
 fs.writeFileSync('/tmp/v58f.png',(await w.webContents.capturePage()).toPNG());
 await ev("dRe&&0");await ev("go('camp')");await sl(300);await ev("go('dash')");await sl(700);
 ok('continua escondido ao voltar',await ev("document.querySelector('.pad.dx').classList.contains('dpv')"));

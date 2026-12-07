@@ -33,14 +33,14 @@ await ev("dd.at=Date.now()-3*60000-5000;document.querySelector('.dagr').textCont
 await ev("dd.at=Date.now()-61*60000");ok('há 1 hora',await ev("agoTxt()=='Atualizado há 1 hora'"));await ev("dd.at=Date.now()");
 // olhinho só nos números
 await ev("document.querySelector('.dpe').click()");await sl(700);
-const info=JSON.parse(await ev("JSON.stringify({pvn:document.querySelectorAll('.pad.dx .pvn').length,h4:[...document.querySelectorAll('.pad.dx h4')].some(h=>h.closest('.pvn')||getComputedStyle(h).filter!='none'),title:getComputedStyle(document.querySelector('.dtop h1')).filter,filt:getComputedStyle(document.querySelector('.dfl')).filter,kpi:getComputedStyle(document.querySelector('.dk4 .dk b')).filter,lab:getComputedStyle(document.querySelector('.dk4 .dk span')).filter})"));console.log(JSON.stringify(info));
+const info=JSON.parse(await ev("JSON.stringify({pvn:document.querySelectorAll('.pad.dx .pvn').length,h4:[...document.querySelectorAll('.pad.dx h4')].some(h=>h.closest('.pvn')||getComputedStyle(h).filter!='none'),title:getComputedStyle(document.querySelector('.dtop h1')).filter,filt:getComputedStyle(document.querySelector('.dfl')).filter,kpi:getComputedStyle(document.querySelector('.dk4 .dk b,.s2k b')).filter,lab:getComputedStyle(document.querySelector('.dk4 .dk span,.s2k span')).filter})"));console.log(JSON.stringify(info));
 ok('números borrados',info.pvn>20&&/blur/.test(info.kpi));
 ok('títulos e rótulos nítidos',!info.h4&&info.title=='none'&&info.filt=='none'&&info.lab=='none');
 fs.writeFileSync('/tmp/v59c.png',(await w.webContents.capturePage()).toPNG());
 await ev("document.getElementById('wmc').scrollIntoView({block:'center'})");await sl(500);
 fs.writeFileSync('/tmp/v59d.png',(await w.webContents.capturePage()).toPNG());
 await ev("document.querySelector('.dpe').click()");await sl(300);
-ok('mostra de novo',await ev("getComputedStyle(document.querySelector('.dk4 .dk b')).filter=='none'"));
+ok('mostra de novo',await ev("getComputedStyle(document.querySelector('.dk4 .dk b,.s2k b')).filter=='none'"));
 // Campanhas
 await ev("go('camp')");await sl(2200);
 ok('sem funil nas Campanhas',await ev("!document.querySelector('#cfn')&&!document.querySelector('.fzl')"));
