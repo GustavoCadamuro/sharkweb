@@ -1570,11 +1570,11 @@ function apxStat(){const m=apxS.mem,a=apxC(),f=apxMiss(),cl=apxCloud(),out=[];
  if(f.length)out.push('Falta conectar: '+f.join(', ')+'.');
  if(apxOn()){const l=m&&m.last;
   if(m&&m.off&&cl)out.push('Foi desligado pelo Telegram. Ligue de novo aqui.');
-  else if(l&&l.at){if(!l.ok&&l.err)out.push('Não consegui ler seus dados: '+String(l.err).slice(0,70)+'.');else if(Date.now()-l.at>(cl?75:100)*60000)out.push((cl?'A nuvem':'O Apex')+' não checa '+apxMin(l.at).replace('há ','há mais de ')+'.')}}
+  else if(l&&l.at){if(!l.ok&&l.err){const fr=l.tmp?{tmp:1,t:String(l.err)}:APX.friendlyErr(l.err);out.push(fr.tmp?'Leitura dos dados instável agora ('+fr.t.replace(/\.$/,'')+'). Tento de novo sozinho; não mexo em nada.':'Não consegui ler seus dados: '+fr.t)}else if(Date.now()-l.at>(cl?75:100)*60000)out.push((cl?'A nuvem':'O Apex')+' não checa '+apxMin(l.at).replace('há ','há mais de ')+'.')}}
  const nu=apxNoUtm();if(nu)out.push(nu+' campanha'+(nu==1?'':'s')+' SEM UTM (o Apex não mexe '+(nu==1?'nela':'nelas')+').');
  return{t:out.join(' '),c:out.length?'warn':''}}
 function apxOpen(a){if(api.adOpen&&!api.mobile){api.adOpen({url:a.href});return false}return true}
-const apxMas=(z)=>`<svg class=apxm width=${z||38} height=${z||38} viewBox="0 0 48 48" aria-hidden=true><defs><linearGradient id=apg${z||38} x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#8fd0ff"/><stop offset=1 stop-color="#2b79f2"/></linearGradient></defs><ellipse class=apsh cx=24 cy=44 rx=11 ry=2.4 fill="#000" opacity=".35"/><g class=apbd><path d="M24 4l5 8H19z" fill="#5db0ff"/><rect x=8 y=9 width=32 height=31 rx=15 fill="url(#apg${z||38})"/><ellipse cx=18 cy=24 rx=4.2 ry=5 fill="#fff"/><ellipse cx=30 cy=24 rx=4.2 ry=5 fill="#fff"/><circle class=apey cx=19 cy=25 r=2.3 fill="#10203a"/><circle class=apey cx=31 cy=25 r=2.3 fill="#10203a"/><path d="M20 33q4 3.4 8 0" stroke="#10203a" stroke-width=2 fill=none stroke-linecap=round /></g></svg>`;
+const apxMas=(z)=>`<svg class=apxm width=${z||38} height=${z||38} viewBox="0 0 48 48" aria-hidden=true><defs><linearGradient id=apg${z||38} x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color="#4f9bff"/><stop offset=1 stop-color="#1c4fd0"/></linearGradient></defs><g class=apbd><rect x=4 y=4 width=40 height=40 rx=12 fill="url(#apg${z||38})"/><rect x=4.5 y=4.5 width=39 height=39 rx=11.5 fill=none stroke="#fff" stroke-opacity=".2"/><path d="M14 34L24 13l10 21" fill=none stroke="#fff" stroke-width=3.6 stroke-linecap=round stroke-linejoin=round /><path d="M18.6 28h10.8" stroke="#fff" stroke-opacity=".55" stroke-width=3 stroke-linecap=round /><circle class=apdt cx=24 cy=13 r=2.7 fill="#cfe6ff"/></g></svg>`;
 function apxOffList(m){m=m||apxS.mem||{};return(m.hist||[]).filter(h=>h.type=='pause'&&(h.status=='ok'||(h.status=='obs'&&apxObs())))}
 function apxOffN(){const t=APX.spDay(Date.now());return apxOffList().filter(h=>APX.spDay(h.at)==t).length}
 function apxBar(){const on=apxOn(),md=apxMode(),s=apxStat(),n=apxPend().length,nd=apxOffN();
@@ -2737,10 +2737,28 @@ const IC_SL='<svg viewBox="0 0 24 24" width=16 height=16 fill=none stroke=curren
 const IC_AU='<svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M20 11a8 8 0 1 0-2.4 5.7"/><path d="M20 4.5V11h-6.5"/></svg>',IC_AUX='<svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M20 11a8 8 0 0 0-13.7-5.6M4 13a8 8 0 0 0 13.6 5.7"/><path d="M20 4.5V11h-6.5M4 19.5V13h6.5"/><path d="M3.500 3.500l17 17"/></svg>',IC_MO='<svg viewBox="0 0 24 24" width=18 height=18 fill=currentColor aria-hidden=true><circle cx=5 cy=12 r=1.8 /><circle cx=12 cy=12 r=1.8 /><circle cx=19 cy=12 r=1.8 /></svg>';
 function autoBtn(k){const on=!!cfg[k];return`<button class="dpe dpa${on?' on':''}" onclick="autoTog('${k}')" title="${on?'Atualiza sozinho: ligado (clique para desligar)':'Só atualiza quando você clicar em Atualizar (clique para ligar o automático)'}" aria-pressed="${on?'true':'false'}" aria-label="Atualizar sozinho">${on?IC_AU:IC_AUX}</button>`}
 function autoTog(k){cfg[k]=cfg[k]?0:1;sc();toast(cfg[k]?'Atualiza sozinho: ligado':'Só atualiza quando você clicar em Atualizar');render()}
+/* cabeçalho que acompanha (Campanhas): só aparece quando o original sai da tela */
+let cskE=null,cskOn=0,cskRaf=0,cskH=null;
+function cskHide(){if(cskE&&cskOn){cskOn=0;cskE.classList.remove('on')}}
+function cskTick(){cskRaf=0;try{
+ if(view!='camp'){cskHide();return}
+ const th=document.querySelector('.ctw .ct thead'),w=th&&th.closest('.ctw'),pad=document.querySelector('.pad');
+ if(!th||!w||!pad||!w.offsetWidth){cskHide();return}
+ const a=th.getBoundingClientRect(),b=w.getBoundingClientRect(),pt=pad.getBoundingClientRect().top;
+ if(!(a.bottom<=pt+1&&b.bottom>pt+90)){cskHide();return}
+ if(!cskE){cskE=document.createElement('div');cskE.id='cstk';cskE.innerHTML='<div></div>';document.body.appendChild(cskE)}
+ const sl=w.scrollLeft,box=cskE.firstChild;
+ if(!cskOn||cskH!==th){cskH=th;const t=document.createElement('table');t.className='ct';let sm=0;const c=th.cloneNode(true);const o=th.querySelectorAll('th'),n=c.querySelectorAll('th');n.forEach((x,i)=>{const r=o[i].getBoundingClientRect().width;sm+=r;x.style.cssText='width:'+r+'px;min-width:'+r+'px;max-width:'+r+'px;position:'+(/\bc[01]\b/.test(x.className)?'relative;left:0;z-index:2':'static')});t.style.cssText='table-layout:fixed;border-collapse:separate;width:'+sm+'px';t.appendChild(c);box.innerHTML='';box.appendChild(t)}
+ cskE.style.left=b.left+'px';cskE.style.width=b.width+'px';cskE.style.top=pt+'px';
+ box.style.transform='translateX('+(-sl)+'px)';box.querySelectorAll('th.c0,th.c1').forEach(x=>x.style.transform='translateX('+sl+'px)');
+ if(!cskOn){cskOn=1;cskE.classList.add('on')}
+}catch{cskHide()}}
+function cskReq(){if(!cskRaf)cskRaf=requestAnimationFrame(cskTick)}
+document.addEventListener('scroll',cskReq,{capture:true,passive:true});window.addEventListener('resize',()=>{cskH=null;cskReq()});
 function cMore(b){const c=cmCfg(),r=b.getBoundingClientRect();lmShow(r.right-220,r.bottom+6,[['Código de rastreio','',()=>cTrk()],['Verificar UTM','',()=>utOpen()],['Personalizar métricas','',()=>cmOpen()],['Cores das métricas',cCorN()?'ligado':'',()=>cCorOpen()],['Resumo no topo',c.hs?'escondido':'visível',()=>cHs()],['Bordas de lucro e prejuízo',c.eye?'ligado':'desligado',()=>cEye()],['Segurança ao desativar',c.shield?'ligado':'desligado',()=>cShield()]])}
 function apxMore(b){const r=b.getBoundingClientRect(),nd=apxOffN(),it=[];if(apxOn())it.push(['Mapa','',()=>apxMap()]);it.push(['Desativadas pelo Apex',nd?String(nd):'',()=>apxOff()]);it.push(['Ajustes','',()=>apxSet()]);lmShow(r.left,r.bottom+6,it)}
 function cBuild(){if(!dd.res)dSnapUse(1);const R=dd.res,ago=dd.at?Math.max(0,Math.round((Date.now()-dd.at)/60000)):0;
-const top=`<div class=dtop><div><div class=sub>Anúncios${syncNudge()}</div><h1 style="margin:2px 0 0">Campanhas${autoBtn('autoC')}</h1>${dd.at?`<span class="mut dag">${agoTxt()}</span>`:''}</div><span class=sp></span><button class="dpe cmo" onclick="cMore(this)" title="Mais opções" aria-label="Mais opções">${IC_MO}</button><button class=b onclick="dLoad({force:1})" ${dd.busy?'disabled':''}>${dd.busy?'<i class=sp2></i>Atualizando':'Atualizar'}</button></div>`;
+const top=`<div class=dtop><div><div class=sub>Anúncios${syncNudge()}</div><h1 style="margin:2px 0 0">Campanhas${autoBtn('autoC')}</h1>${dd.at?`<span class="mut dag">${agoTxt()}</span>`:''}</div><span class=sp></span><button class="dpe cmx" onclick="cMore(this)" title="Mais opções" aria-label="Mais opções">${IC_MO}</button><button class=b onclick="dLoad({force:1})" ${dd.busy?'disabled':''}>${dd.busy?'<i class=sp2></i>Atualizando':'Atualizar'}</button></div>`;
 if(!R&&!dd.busy&&!dd.demo&&!hasKeys())return`<div class="pad dx">${top}<div class="blk dcn"><h3>Conecte o Facebook para ver suas campanhas</h3><p class=mut>Aqui você vê o resultado de cada campanha, conjunto e anúncio, liga e pausa, e muda o orçamento.</p><div class=row><button class=b onclick="go('cfg')">Abrir Configurações</button><button class=b2 onclick="dDemo(1)">Ver com dados de exemplo</button></div></div></div>`;
 if(!R&&!dd.busy&&!dd.cerr)setTimeout(()=>dLoad(),0);
 if(!R)return`<div class="pad dx">${top}${cWarn()}<div class="blk dcn">${dd.cerr?'<p class=mut style="margin:0">Não deu para montar a tela agora.</p>':dd.busy?'<p class=mut><i class=sp2></i>Buscando dados e o status das campanhas…</p>':'<p class=mut style="margin:0 0 12px">Clique em Atualizar para ver as campanhas.</p><button class=b onclick="dLoad({force:1})">Atualizar</button>'}</div></div>`;
@@ -3205,7 +3223,7 @@ function fqParse(t,ovr){
  if(!raw.length){ // sem marcações: separa pelos documentos HTML
   const dd=[];{const rx=/<!doctype html/gi;let m;while((m=rx.exec(t)))dd.push(m.index);if(!dd.length){const r2=/<html[\s>]/gi;while((m=r2.exec(t)))dd.push(m.index)}}
   fb=true;unk=[];dd.forEach((a,k)=>{const nx=k+1<dd.length?dd[k+1]:t.length,html=t.slice(a,nx).trim(),pre=t.slice(k?dd[k-1]:0,a).split('\n').map(x=>x.replace(/[\s\[\]*#=_<>`!:\-]+/g,' ').trim()).filter(Boolean).pop()||'',ti=(html.match(/<title[^>]*>([^<]*)/i)||[])[1]||'';
-   let kk=ovr[k]?{role:ovr[k],n:0}:(pre.length<40&&fqNorm(pre))||fqNorm(ti);
+   let kk=ovr[k]?{role:ovr[k],n:0}:(pre.length<40&&fqNorm(pre))||fqNorm(ti)||fqGuess(html);
    raw.push({role:kk?kk.role:null,n:kk?kk.n:0,html,done:/<\/html>/i.test(html)&&html.length>20,idx:k,pick:1})})}
  const used={up:new Set(),down:new Set()};raw.forEach(r=>{if(r.n&&used[r.role])used[r.role].add(r.n)});
  raw.forEach(r=>{if((r.role=='up'||r.role=='down')&&!r.n){let k=1;while(used[r.role].has(k))k++;r.n=k;used[r.role].add(k)}});
@@ -3214,6 +3232,10 @@ function fqParse(t,ovr){
  L.sort((a,b)=>{const x=ord(a),y=ord(b);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2]});
  L.forEach(r=>{r.name=!r.role?'Página '+(r.idx+1):r.role=='front'?'Front':r.role=='thanks'?'Obrigado':(r.role=='up'?'Upsell ':'Downsell ')+r.n});
  return{items:L,unk,fb}}
+function fqGuess(h){let b;try{b=fqBtns(h)}catch{b={}}const t=String(h).replace(/<(script|style)[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]+>/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(b.acc&&b.ref)return{role:/cupom|desconto|ultima chance|ultima oportunidade|so mais uma|oferta final|\d\s*%\s*off/.test(t)?'down':'up',n:0};
+ if(/obrigad[oa]|compra (confirmada|aprovada|realizada)|parabens|pedido (confirmado|realizado)/.test(t)&&!/comprar|garantir|quero /.test(t))return{role:'thanks',n:0};
+ if(/comprar|garantir|quero /.test(t))return{role:'front',n:0};return null}
 function fqPath(d,e){const p=[];while(e&&e!==d.body){const q=e.parentElement;if(!q)return null;p.unshift(Array.prototype.indexOf.call(q.children,e));e=q}return e===d.body?p:null}
 function fqBtns(html){let d;try{d=new DOMParser().parseFromString(html,'text/html')}catch{return{acc:null,ref:null,xa:[],xr:[]}}
  const mk=e=>{const p=e&&fqPath(d,e);return p?{path:p,text:(e.textContent||'').trim().slice(0,60),k:e.tagName=='A'?'href':'onclick'}:null},all=sel=>[...d.querySelectorAll(sel)],sim=all('[data-sl="sim"]'),nao=all('[data-sl="nao"]');
@@ -3224,7 +3246,7 @@ function fqBtns(html){let d;try{d=new DOMParser().parseFromString(html,'text/htm
  return{acc:mk(a),ref:mk(r),xa:xa.map(mk).filter(Boolean),xr:xr.map(mk).filter(Boolean)}}
 function fqNext(L,n){return L.find(x=>x.role=='up'&&x.n>n)||null}
 async function fqRun(nm,col,items,btn,prog,into){
- if(into){const made=[],bad=[];for(let i=0;i<items.length;i++){const it=items[i];prog(i+1,items.length);await new Promise(r=>setTimeout(r,40));const id=uid();let r;try{r=await api.himp({id,html:it.html})}catch(e){r={ok:false,error:String(e)}}if(!r||!r.ok){bad.push(it.name);continue}pages.push({id,name:nm+' · '+it.name,mirror:true,files:1,ops:[],updated:Date.now(),origin:''});into.items=into.items||[];into.items.push({pid:id,role:it.role,color:''});made.push(it)}if(made.length){into.updated=Date.now();sv()}return{bad,n:made.length,lost:0,pid:into.id,made}}
+ if(into){const made=[],bad=[];for(let i=0;i<items.length;i++){const it=items[i];prog(i+1,items.length);await new Promise(r=>setTimeout(r,40));if(it.role=='up'||it.role=='down'){const hv=(into.items||[]).filter(q=>q.role==it.role).length;it.n=hv+items.slice(0,i).filter(q=>q.role==it.role).length+1;it.name=(it.role=='up'?'Upsell ':'Downsell ')+it.n}const id=uid();let r;try{r=await api.himp({id,html:it.html})}catch(e){r={ok:false,error:String(e)}}if(!r||!r.ok){bad.push(it.name);continue}pages.push({id,name:nm+' · '+it.name,mirror:true,files:1,ops:[],updated:Date.now(),origin:''});into.items=into.items||[];into.items.push({pid:id,role:it.role,color:''});made.push(it)}if(made.length){into.updated=Date.now();sv()}return{bad,n:made.length,lost:0,pid:into.id,made}}
  const P={id:'r'+uid(),kind:'product',name:nm,color:col,img:'',items:[],created:Date.now(),updated:Date.now()},F={id:'f'+uid(),kind:'funnel',name:nm,domain:'',dest:'ht',steps:[],created:Date.now(),updated:Date.now()};
  const made=[],bad=[];
  for(let i=0;i<items.length;i++){const it=items[i];prog(i+1,items.length);await new Promise(r=>setTimeout(r,40));const id=uid();let r;try{r=await api.himp({id,html:it.html})}catch(e){r={ok:false,error:String(e)}}
@@ -3241,7 +3263,7 @@ async function fqRun(nm,col,items,btn,prog,into){
   [['acc',b.xa],['ref',b.xr]].forEach(([r,xs])=>{const h=fnTarget(F,it.s,r);if(!h)return;xs.forEach(x=>{const t=Date.now(),v=x.k=='onclick'?"location.href='"+h.replace(/'/g,"\\'")+"'":h;pg.ops.push({op:'attr',path:x.path,k:x.k,v,t,g:t,fn:1})})})});
  pages.push(P,F);fnSync(F);P.updated=Date.now();sv();
  return{bad,n:made.length,lost,pid:P.id}}
-function fqNew(addId){const into=addId?prodOf(addId):null;let col=PCOL[0],items=[],busy=false,ovr={};const o=modal(into?'Adicionar funil':'Criar funil',into?'':`<label class=dpl style="margin-top:0">Nome do produto</label><input id=fqn placeholder="Ex.: 500 Slides de Programação" maxlength=60 autocomplete=off><label class=dpl style="margin-top:12px">Cor</label><div class=pcs>${PCOL.map(c=>`<button class=pcw data-c="${c}" style="background:${c}" aria-label="Cor"></button>`).join('')}</div>`+`<label class=dpl style="margin-top:${into?0:12}px">① Peça ao Claude</label><button class=b2 id=fqc style="width:100%">Copiar o pedido para o Claude</button><label class=dpl style="margin-top:12px">② Cole a resposta <a id=fqx class=fqx>Limpar</a></label><textarea id=fqt class=fqt placeholder="Cole aqui o que o Claude respondeu" spellcheck=false></textarea><div id=fql class=fql></div>`,[['Cancelar'],[into?'Adicionar':'Criar funil',null,'b']]);
+function fqNew(addId){const into=addId?prodOf(addId):null;let col=PCOL[0],items=[],busy=false,ovr={};const o=modal(into?'Adicionar funil':'Criar funil',(into?'':`<label class=dpl style="margin-top:0">Nome do produto</label><input id=fqn placeholder="Ex.: 500 Slides de Programação" maxlength=60 autocomplete=off><label class=dpl style="margin-top:12px">Cor</label><div class=pcs>${PCOL.map(c=>`<button class=pcw data-c="${c}" style="background:${c}" aria-label="Cor"></button>`).join('')}</div>`)+`<label class=dpl style="margin-top:${into?0:12}px">① Peça ao Claude</label><button class=b2 id=fqc style="width:100%">Copiar o pedido para o Claude</button><label class=dpl style="margin-top:12px">② Cole a resposta <a id=fqx class=fqx>Limpar</a></label><textarea id=fqt class=fqt placeholder="Cole aqui o que o Claude respondeu" spellcheck=false></textarea><div id=fql class=fql></div>`,[['Cancelar'],[into?'Adicionar':'Criar funil',null,'b']]);
  const nm=o.querySelector('#fqn')||{value:'',focus(){}},t=o.querySelector('#fqt'),L=o.querySelector('#fql'),gb=o.querySelector('[data-i="1"]'),cn=o.querySelector('[data-i="0"]');gb.disabled=true;
  const cs=()=>o.querySelectorAll('.pcw').forEach(b=>b.classList.toggle('on',b.dataset.c==col));cs();o.querySelectorAll('.pcw').forEach(b=>b.onclick=e=>{e.stopPropagation();col=b.dataset.c;cs()});
  o.querySelector('#fqc').onclick=e=>{e.stopPropagation();cp(FQ_PROMPT)};o.querySelector('#fqx').onclick=e=>{e.stopPropagation();t.value='';ovr={};upd()};

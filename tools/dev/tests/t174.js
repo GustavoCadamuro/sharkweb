@@ -23,7 +23,7 @@ ok('campanhas: botao redondo auto desligado e riscado',await ev("(()=>{const b=d
 await ev("document.querySelector('.dtop .dpa').click()");await sl(600);
 ok('campanhas: clique liga o auto',await ev("cfg.autoC==1&&document.querySelector('.dtop .dpa').classList.contains('on')"));
 ok('campanhas: sem Modo limpo e sem botoes soltos no topo',await ev("!document.querySelector('.clm,.crt,.cvu,.cpz,.cey')&&document.querySelectorAll('.dtop button').length<=4"),await ev("document.querySelectorAll('.dtop button').length"));
-await ev("document.querySelector('.dtop .cmo').click()");await sl(300);
+await ev("document.querySelector('.dtop .cmx').click()");await sl(300);
 ok('campanhas: menu Mais com 7 opcoes',await ev("document.querySelectorAll('#lmenu button').length==7"));
 await ev("lmHide();go('dash');0");await sl(1200);
 ok('dashboard: botao auto ao lado do olhinho',await ev("!!document.querySelector('.dtop h1 .dpe + .dpa')"));

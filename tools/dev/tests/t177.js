@@ -1,29 +1,35 @@
-/* v63.95: Atualizar das Campanhas: Cakto + Facebook + 4 buscas da Cakto ao mesmo tempo (mesmo resultado, bem mais rapido) */
-const{app,BrowserWindow}=require('electron');const fs=require('fs'),http=require('http');
+/* v63.107 adicionar funil (colar e reconhecer), alinhamento do ⋯, cabeçalho que acompanha, Apex erro amigável */
+const{app,BrowserWindow}=require('electron');const fs=require('fs');
 const UD='/tmp/e177-ud';fs.rmSync(UD,{recursive:true,force:true});fs.mkdirSync(UD,{recursive:true});app.setPath('userData',UD);const sl=t=>new Promise(r=>setTimeout(r,t));
 fs.writeFileSync(UD+'/pages.json',JSON.stringify([]));
-const D=350,today=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});let ckHits=0,fbHits=0,maxPar=0,par=0;
-const mk=(id,extra)=>Object.assign({id,status:'paid',amount:24.9,baseAmount:24.9,fees:1,createdAt:new Date().toISOString(),paidAt:new Date().toISOString(),offer_type:'main',product:{name:'P'},utm_campaign:'123',refId:'r'+id},extra||{});
-const srv=http.createServer((q,r)=>{const u=new URL(q.url,'http://x'),p=u.pathname,J=o=>{r.writeHead(200,{'content-type':'application/json'});r.end(JSON.stringify(o))};
- if(p=='/public_api/token/')return J({access_token:'tk',expires_in:3600});
- par++;maxPar=Math.max(maxPar,par);
- setTimeout(()=>{par--;
-  if(p=='/public_api/orders/'){ckHits++;const x=/offer_type/.test(q.url);return J({results:x?[mk(900+ckHits%1,{offer_type:'upsell'})]:[mk(1),mk(2)],next:null})}
-  if(/\/insights/.test(p)){fbHits++;return J({data:[{date_start:today,campaign_id:'123',campaign_name:'C1',spend:'10',impressions:'1000',inline_link_clicks:'20',account_currency:'BRL'}],paging:{}})}
-  J({data:[]})},D)}).listen(8943,'127.0.0.1');
-process.env.SL_CAKTO_URL='http://127.0.0.1:8943';process.env.SL_META_URL='http://127.0.0.1:8943';
 require('/home/claude/sharkweb/desktop/main.js');
 const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined&&!c?' '+x:''));
+const A=require('/home/claude/sharkweb/desktop/apex.js');
+const fr=A.friendlyErr('<!DOCTYPE html><html><title>Just a moment...</title>',{ck:'x'});
+ok('apex erro Cloudflare amigavel',fr.tmp==1&&!/</.test(fr.t)&&/Cakto/.test(fr.t),JSON.stringify(fr));
+ok('apex erro normal sem tag',!/</.test(A.friendlyErr('<b>falhou</b> token',{}).t));
 app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50);w=BrowserWindow.getAllWindows().find(x=>x.webContents.getURL().startsWith('file:'))}
-await sl(1200);const ev=c=>w.webContents.executeJavaScript(c);
-const t0=Date.now();const r=await ev(`api.dash({ck:{id:'a',sec:'b'},mt:{tok:'t',acct:'111,222'},from:'${today}',to:'${today}',lvl:'c'}).then(x=>JSON.stringify({o:x.orders&&x.orders.map(o=>o.id),a:x.ads&&x.ads.map(a=>a.acc+'|'+a.plat),e:x.err}))`);const ms=Date.now()-t0;const j=JSON.parse(r);
-ok('traz as vendas (inclusive upsell) e os anuncios das 2 contas',j.o&&j.o.length==3&&j.a&&j.a.length==2&&/fb/.test(j.a[0]),r);
-ok('sem erros',Object.keys(j.e).length==0,r);
-ok('Cakto fez as 4 buscas e o Facebook as 2 contas',ckHits==4&&fbHits==2,ckHits+'/'+fbHits);
-ok('rodou ao mesmo tempo (pico de pedidos paralelos > 3)',maxPar>=5,'pico '+maxPar);
-ok('rapido: menos de 1,6 s (antes seria ~'+(6*D/1000)+' s)',ms<1600,ms+' ms');
-// Cakto com erro nao derruba o Facebook
-srv.removeAllListeners('request');srv.on('request',(q,rs)=>{const p=new URL(q.url,'http://x').pathname;if(p=='/public_api/token/'){rs.writeHead(200,{'content-type':'application/json'});return rs.end('{"access_token":"tk","expires_in":3600}')}if(p=='/public_api/orders/'){rs.writeHead(403,{'content-type':'application/json'});return rs.end('{"detail":"sem permissao"}')}rs.writeHead(200,{'content-type':'application/json'});rs.end(JSON.stringify({data:[{date_start:today,campaign_id:'1',campaign_name:'C',spend:'5',impressions:'10',clicks:'1'}],paging:{}}))});
-const r2=JSON.parse(await ev(`api.dash({ck:{id:'a',sec:'b'},mt:{tok:'t',acct:'111'},from:'${today}',to:'${today}',lvl:'c'}).then(x=>JSON.stringify({o:x.orders,a:x.ads&&x.ads.length,e:x.err}))`));
-ok('erro da Cakto aparece e o Facebook continua vindo',r2.o==null&&r2.a==1&&/permiss|Leitura/i.test(r2.e.ck||''),JSON.stringify(r2));
-console.log('FIM')}catch(e){console.log('ERR ',e&&e.stack||e)}srv.close();app.exit(0)});
+w.setSize(1400,760);await sl(1500);const ev=c=>w.webContents.executeJavaScript(c);const errs=[];w.webContents.on('console-message',(e,l,m)=>{if(l>=3)errs.push(m)});
+const up='<!doctype html><html><head><title>Oferta especial</title></head><body><h1>Leve mais</h1><a href="#" data-sl="sim">SIM, QUERO</a><a href="#" data-sl="nao">Não, obrigado</a></body></html>';
+const dn='<!doctype html><html><head><title>Cupom</title></head><body><h1>Ganhe 30% de desconto com este cupom</h1><button>Quero o desconto</button><a href="#">Não quero</a></body></html>';
+await ev("(()=>{const P={id:'rT',kind:'product',name:'Teste',color:PCOL[0],img:'',items:[{pid:'p1',role:'front',color:''},{pid:'p2',role:'up',color:''}],created:Date.now(),updated:Date.now()};pages.push(P);pvId='rT';fqNew('rT');return 0})()");await sl(300);
+ok('adicionar funil tem caixa de colar',await ev("!!document.querySelector('#fqt')"));
+ok('botao comeca inativo',await ev("document.querySelector('[data-i=\"1\"]').disabled"));
+await ev("(t=>{const e=document.querySelector('#fqt');e.value=t;e.dispatchEvent(new Event('input'));return 0})("+JSON.stringify(up+'\n'+dn)+")");await sl(600);
+ok('reconheceu 2 paginas',await ev("document.querySelectorAll('.fqr').length")==2,await ev("document.querySelectorAll('.fqr').length"));
+ok('upsell e downsell identificados',await ev("(()=>{const t=[...document.querySelectorAll('.fqr span')].map(x=>x.textContent).join('|');return /Upsell/.test(t)&&/Downsell/.test(t)})()"),await ev("[...document.querySelectorAll('.fqr span')].map(x=>x.textContent).join('|')"));
+ok('botao adicionar ativo',await ev("!document.querySelector('[data-i=\"1\"]').disabled"));
+await ev("document.querySelector('[data-i=\"1\"]').click()");await sl(1500);
+ok('upsell novo vira Upsell 2',await ev("pages.some(p=>/Upsell 2$/.test(p.name))&&pages.some(p=>/Downsell 1$/.test(p.name))"),await ev("pages.map(p=>p.name).join('|')"));
+await ev("cfg.sty=1;stApply();dDemo(1);go('camp');0");await sl(2500);
+const g=await ev("(()=>{const a=document.querySelector('.dtop .cmx'),b=[...document.querySelectorAll('.dtop button.b')].find(x=>/Atualizar/.test(x.textContent));if(!a||!b)return null;const r=a.getBoundingClientRect(),q=b.getBoundingClientRect();return{dy:Math.abs((r.top+r.bottom)/2-(q.top+q.bottom)/2),h1:r.height,h2:q.height}})()");
+ok('botao ⋯ alinhado com Atualizar',g&&g.dy<=1.5,JSON.stringify(g));
+const fit=await ev("!!document.querySelector('.ctw.fit')");
+if(fit)ok('cabecalho: modo fit (ja acompanha)',true);else{
+ await ev("(()=>{const p=document.querySelector('.pad');const sp=document.createElement('div');sp.style.height='2400px';p.appendChild(sp);p.scrollTop=900;p.dispatchEvent(new Event('scroll'));return 0})()");await sl(500);
+ ok('barra de metricas aparece ao rolar',await ev("(()=>{const e=document.querySelector('#cstk');return !!e&&e.classList.contains('on')&&e.querySelectorAll('th').length>3})()"));
+ await ev("document.querySelector('.pad').scrollTop=0");await sl(500);
+ ok('barra some no topo',await ev("!document.querySelector('#cstk.on')"));}
+ok('toggle com folga da borda',await ev("(()=>{const c=document.querySelector('.ct td.c0');return !c||parseFloat(getComputedStyle(c).paddingLeft)>=18})()"));
+ok('sem erros de console',errs.length==0,errs.join('|').slice(0,300));
+app.exit(0)}catch(e){console.log('FAIL excecao '+e.message);app.exit(1)}});

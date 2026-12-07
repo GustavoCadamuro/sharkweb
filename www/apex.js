@@ -385,16 +385,21 @@
   }
 
   /* ---------- um ciclo completo ---------- */
+  /* erro de leitura: reconhece tela de proteção (Cloudflare "Just a moment"), limite e rede, e devolve texto simples */
+  function transient(t) { return /<!doctype|<html|just a moment|cloudflare|attention required|\b429\b|\b5\d\d\b|timeout|timed out|econn|etimedout|enotfound|fetch failed|network|socket|rate limit/i.test(String(t || '')) }
+  function friendlyErr(t, er) { t = String(t || ''); const who = er && er.ck ? 'da Cakto' : er && er.mt ? 'do Meta' : ''; if (/<!doctype|<html|just a moment|cloudflare|attention required|challenge/i.test(t)) return { tmp: 1, t: 'O site ' + (who || 'de onde leio os dados') + ' pediu uma verificação de segurança (passageiro).' }; if (/\b429\b|rate limit|muitas/i.test(t)) return { tmp: 1, t: 'Muitos pedidos seguidos ao site ' + (who || '') + '; esperando um pouco.' }; if (/timeout|timed out|econn|etimedout|enotfound|fetch failed|network|socket|sem resposta/i.test(t)) return { tmp: 1, t: 'Sem conexão com o site ' + (who || 'dos dados') + ' agora.' }; if (/\b5\d\d\b/.test(t)) return { tmp: 1, t: 'O site ' + (who || 'dos dados') + ' está fora do ar agora.' }; return { tmp: 0, t: (t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'sem dados') + '.' } }
   async function cycle(io, cfg0, mem0_, now) { try { return await cycle1(io, cfg0, mem0_, now) } finally { clock = () => Date.now() } }
   async function cycle1(io, cfg0, mem0_, now) {
     const cfg = conf(cfg0), mem = memFix(mem0_); mem.curSrc = (io && io.src) || ''; now = now || clock(); const t0 = Date.now(); clock = () => now + (Date.now() - t0);
     const res = { acted: [], asked: [], alerts: [], blocked: null, skipped: null, notes: [], obs: [], observe: cfg.observe };
     const say = async (t, o) => { try { if (io.notify) await io.notify(t, o) } catch (e) { } };
-    let raw; try { raw = await io.raw() } catch (e) { raw = { err: { net: String(e && e.message || e) } } }
-    const er = raw.err || {}; const errTxt = er.mt || er.ck || er.net || '';
+    const rd = async () => { let r; try { r = await io.raw() } catch (e) { r = { err: { net: String(e && e.message || e) } } } return r || { err: { net: 'sem resposta' } } };
+    let raw = await rd(), er = raw.err || {}, errTxt = er.mt || er.ck || er.net || '';
+    /* erro passageiro (tela de proteção do site, rede, limite): espera e tenta de novo antes de desistir */
+    for (const ms of (io.noRetry ? [] : [6000, 20000])) { if (!(errTxt && transient(errTxt))) break; await (io.sleep ? io.sleep(ms) : new Promise(r => setTimeout(r, ms))); raw = await rd(); er = raw.err || {}; errTxt = er.mt || er.ck || er.net || '' }
     if (errTxt || !raw.ads || !raw.orders) {
-      const k = 'err:' + spDay(now); res.skipped = 'dados'; mem.last = { at: now, ok: false, err: String(errTxt || 'sem dados').slice(0, 200) };
-      if (!mem.alerts[k]) { mem.alerts[k] = 1; await say('⚠️ ' + cfg.name + ' não conseguiu ler seus dados (' + String(errTxt || 'sem resposta').slice(0, 160) + '). Não mexi em nada.') }
+      const k = 'err:' + spDay(now), fr = friendlyErr(errTxt, er); res.skipped = 'dados'; mem.last = { at: now, ok: false, err: fr.t, tmp: fr.tmp ? 1 : 0 };
+      if (!mem.alerts[k]) { mem.alerts[k] = 1; await say('⚠️ ' + cfg.name + ' não conseguiu ler seus dados agora: ' + fr.t + ' Não mexi em nada' + (fr.tmp ? ' e tento de novo na próxima checagem.' : '.')) }
       return { mem, res };
     }
     const B = build(raw, cfg, now);
@@ -520,5 +525,5 @@
     return { mem, res, B };
   }
 
-  return { fixOrders, applyEvent, DEF, conf, mem0, memFix, build, decide, review, needsAsk, cycle, evaluate, addLesson, logAct, undoOf, limFor, cumShare, hoursLessons, brl, spDay, addDay, hourSP, minSP, uid, isMain, rnd, info, utChk, utmFrom, stepUp, nextHours, lateNow, winOf };
+  return { friendlyErr, fixOrders, applyEvent, DEF, conf, mem0, memFix, build, decide, review, needsAsk, cycle, evaluate, addLesson, logAct, undoOf, limFor, cumShare, hoursLessons, brl, spDay, addDay, hourSP, minSP, uid, isMain, rnd, info, utChk, utmFrom, stepUp, nextHours, lateNow, winOf };
 });
