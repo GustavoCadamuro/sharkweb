@@ -17,7 +17,7 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - `crea.js` (298 linhas) v63.80: secao Criativos (copy com o Claude do PC + edicao de audio/video) e analise da Biblioteca de Anuncios.
 - `diag.js` (26 linhas) Shark Lab - verificacao da copia da pagina (so roda quando a copia e aberta com ?diag=1, nunca na pagina publi
 - `h2i.js` (2 linhas) # sourceMappingURL=html-to-image.js.map
-- `main.js` (861 linhas) v63.85: todo "Salvar/Baixar" vai direto para a pasta Downloads do Windows, sem janela (nome repetido vira "nom
+- `main.js` (862 linhas) v63.85: todo "Salvar/Baixar" vai direto para a pasta Downloads do Windows, sem janela (nome repetido vira "nom
 - `nacl.js` (1 linhas) 
 - `patch-x.js` (42 linhas) elementos de conversao: blocos com data-sl-x (no editor so aparecem como cartoes; na pagina funcionam de verda
 - `patch.js` (85 linhas) 
@@ -25,63 +25,63 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - `trkx.js` (164 linhas) Shark Lab: gasto de anuncios (TikTok, Taboola, Google) e vendas por webhook. Usado no computador e no celular.
 - `usage.js` (19 linhas) v63.84: uso do Claude na semana. Guarda SO o que o proprio Claude informa (rate_limit_event); nunca estima.
 - `vz.js` (106 linhas) v63.77: reconhecimento de voz no proprio PC (whisper.cpp), com pontuacao. Baixa uma vez (programa + modelo) e 
-- `index.html` (4644 linhas) tela inteira do app (CSS + HTML + 1 script grande). O celular e gerado a partir dele por `tools/port.py` (www/)
+- `index.html` (4678 linhas) tela inteira do app (CSS + HTML + 1 script grande). O celular e gerado a partir dele por `tools/port.py` (www/)
 - `../mobile/m-core.js` camada do celular (mesma `api` do desktop); `m-ui.js`, `boot.js`, `speed.js`, `sw.js`
 
 ## Secoes do index.html (marcadores)
 
-- 454: v63: visual novo (azul-tubarão) e toques finais
-- 574: v63.54: rolagem lateral, olhinho, produto
-- 603: v63.55: Personalizar em duas listas
-- 610: v63.55: erro de vinculação
-- 612: v63.55: funil
-- 622: v63.55: vendas por horário
-- 629: v63.56: lista corrida, sem rolagem vertical interna
-- 636: v63.57: seleção, escudo, status, colunas
-- 648: v63.58: cores por métrica, caixinha do orçamento, olhinho do Dashboard
-- 676: v63.59: funil e mapa no Dashboard, olhinho só nos números
-- 706: v63.59: Campanhas com mais respiro
-- 759: v63.92: Campanhas clean e profissional (só visual)
-- 804: v63.84: Criativos premium (limpo, espaçado)
-- 1221: v63.36: conectar PC e celular de forma guiada
-- 1257: v63.37: aviso de renovação da hospedagem (Hostinger) + proteção do site publicado
-- 1288: v63.47: Mapa de calor (dados reais das visitas)
-- 1372: v63.68: velocidade da página (nota 0 a 100 como o Google PageSpeed)
-- 1500: v63.17: seções (divisórias) na tela Páginas: só organização visual
-- 1540: v63: miniaturas. Cada aparelho guarda as suas (fora dos arquivos da página), então nunca v
-- 1556: v63: Continuar de onde parou (celular). Discreto: some sozinho quando não há nada pendente
-- 1809: v63.80: CRIATIVOS
-- 1963: Vortex: Variações de criativo (v63.83)
-- 2168: v63.84: EDITOR DE ÁUDIO (manual, sem Claude)
-- 2340: v63.84: anel de uso do Claude (so dados que o proprio Claude informa)
-- 2351: v63.80: BIBLIOTECA DE ANUNCIOS
-- 2386: v63.85: VIPER (espião de ofertas que escalam)
-- 2510: Apex: gestor de tráfego (v63.82)
-- 2999: v63.35: Qualidade da imagem (peso em KB/MB) + Imagens pesadas
-- 3058: Velocidade (v49)
-- 3087: v63: Título e compartilhamento (aba do navegador, Google, WhatsApp e Facebook)
-- 3115: v63: voltar para a publicação anterior (guarda as 2 últimas; vale para as edições do edito
-- 3123: v63: imagens para anúncios (Facebook e Instagram): quadrada, vertical e stories
-- 3158: v63: lixeira (30 dias) e backup
-- 3193: v61: Ver minhas modificações (celular)
-- 3225: Dashboard
-- 3335: Vendas por horário (v63.55): bloco com período e produto próprios
-- 3368: v63.53: Campanhas (status real, metricas escolhidas, desfazer)
-- 3436: v63.57: desativadas hoje, seleção em lote, escudo
-- 3587: v63.62: codigo de rastreio das campanhas (copiar e colar nos anuncios)
-- 3616: v63.65: Verificar UTM — quais campanhas estao com o codigo colado certo nos anuncios
-- 3762: v63.50: tela Campanhas, v63.49: dashboard novo + mapa de calor + rastreamento de vendas (U
-- 3837: Ponte com o Claude (plano Pro, sem chave de API)
-- 3857: Página inteira: copiar o código e aplicar trocas (v55)
-- 3869: v63.14: Criar Upsell / Downsell (só gera e copia o prompt)
-- 3958: Funis
-- 4011: v63.8: Produtos (pastas de páginas por produto; só organização)
-- 4026: v63.33: trocar de página do mesmo produto sem sair do editor
-- 4036: v63.73: Copiar funil (páginas do produto num código só, para mandar ao Claude como referên
-- 4056: v63.73: Fixar, Duplicar e arrastar (Produtos e Páginas)
-- 4099: v63.30: Criar funil (cola o código do Claude → produto + páginas + funil ligado)
-- 4601: v63.95: Meus elementos, modelos e referências do Nexo (biblioteca global, vale para todos 
+- 479: v63: visual novo (azul-tubarão) e toques finais
+- 599: v63.54: rolagem lateral, olhinho, produto
+- 628: v63.55: Personalizar em duas listas
+- 635: v63.55: erro de vinculação
+- 637: v63.55: funil
+- 647: v63.55: vendas por horário
+- 654: v63.56: lista corrida, sem rolagem vertical interna
+- 661: v63.57: seleção, escudo, status, colunas
+- 673: v63.58: cores por métrica, caixinha do orçamento, olhinho do Dashboard
+- 701: v63.59: funil e mapa no Dashboard, olhinho só nos números
+- 731: v63.59: Campanhas com mais respiro
+- 784: v63.92: Campanhas clean e profissional (só visual)
+- 829: v63.84: Criativos premium (limpo, espaçado)
+- 1246: v63.36: conectar PC e celular de forma guiada
+- 1282: v63.37: aviso de renovação da hospedagem (Hostinger) + proteção do site publicado
+- 1313: v63.47: Mapa de calor (dados reais das visitas)
+- 1397: v63.68: velocidade da página (nota 0 a 100 como o Google PageSpeed)
+- 1525: v63.17: seções (divisórias) na tela Páginas: só organização visual
+- 1565: v63: miniaturas. Cada aparelho guarda as suas (fora dos arquivos da página), então nunca v
+- 1581: v63: Continuar de onde parou (celular). Discreto: some sozinho quando não há nada pendente
+- 1834: v63.80: CRIATIVOS
+- 1988: Vortex: Variações de criativo (v63.83)
+- 2193: v63.84: EDITOR DE ÁUDIO (manual, sem Claude)
+- 2365: v63.84: anel de uso do Claude (so dados que o proprio Claude informa)
+- 2376: v63.80: BIBLIOTECA DE ANUNCIOS
+- 2411: v63.85: VIPER (espião de ofertas que escalam)
+- 2535: Apex: gestor de tráfego (v63.82)
+- 3024: v63.35: Qualidade da imagem (peso em KB/MB) + Imagens pesadas
+- 3083: Velocidade (v49)
+- 3112: v63: Título e compartilhamento (aba do navegador, Google, WhatsApp e Facebook)
+- 3140: v63: voltar para a publicação anterior (guarda as 2 últimas; vale para as edições do edito
+- 3148: v63: imagens para anúncios (Facebook e Instagram): quadrada, vertical e stories
+- 3183: v63: lixeira (30 dias) e backup
+- 3218: v61: Ver minhas modificações (celular)
+- 3250: Dashboard
+- 3360: Vendas por horário (v63.55): bloco com período e produto próprios
+- 3393: v63.53: Campanhas (status real, metricas escolhidas, desfazer)
+- 3461: v63.57: desativadas hoje, seleção em lote, escudo
+- 3612: v63.62: codigo de rastreio das campanhas (copiar e colar nos anuncios)
+- 3641: v63.65: Verificar UTM — quais campanhas estao com o codigo colado certo nos anuncios
+- 3788: v63.50: tela Campanhas, v63.49: dashboard novo + mapa de calor + rastreamento de vendas (U
+- 3869: Ponte com o Claude (plano Pro, sem chave de API)
+- 3889: Página inteira: copiar o código e aplicar trocas (v55)
+- 3901: v63.14: Criar Upsell / Downsell (só gera e copia o prompt)
+- 3990: Funis
+- 4043: v63.8: Produtos (pastas de páginas por produto; só organização)
+- 4058: v63.33: trocar de página do mesmo produto sem sair do editor
+- 4068: v63.73: Copiar funil (páginas do produto num código só, para mandar ao Claude como referên
+- 4088: v63.73: Fixar, Duplicar e arrastar (Produtos e Páginas)
+- 4131: v63.30: Criar funil (cola o código do Claude → produto + páginas + funil ligado)
+- 4635: v63.95: Meus elementos, modelos e referências do Nexo (biblioteca global, vale para todos 
 
 ## Linhas gigantes (mais de 6000 caracteres)
 
-102 (6k), 968 (7k), 3465 (121k)
+102 (6k), 993 (7k), 3490 (121k)
