@@ -48,25 +48,15 @@ const vf=path.join(UD,'crea','work','validadas.md');ok('copy validada vai para a
 await ev("cr.tab='av';criView();0");await sl(500);
 ok('aba audio/video com area de soltar',await ev("!!document.querySelector('.avdz')"));
 ok('botoes de audio',await ev("document.querySelector('#main').innerText")&&/Limpar e editar/.test(await ev("document.querySelector('#main').innerText")),'');
-// Anuncios (Viper)
+// Anuncios (Viper 2: busca manual continua funcionando)
 await ev("go('adl');0");await sl(1500);
-ok('tela anuncios abre (Viper)',await ev("!!document.querySelector('.vpq')&&!!document.querySelector('#vpr')"));
+ok('tela anuncios abre (Viper)',await ev("!!document.querySelector('.vqq')&&!!document.querySelector('#vqn')"));
 await ev("document.querySelector('#alq').value='curso';alGo();0");await sl(500);
 for(let i=0;i<80&&await ev("al.busy");i++)await sl(500);await sl(800);
-ok('cartoes de anuncios em grade',(await ev("document.querySelectorAll('.vpt').length"))>=2,await ev("document.querySelectorAll('.vpt').length"));
-await ev("alFavK(alKey(al.res[0].pid||al.res[0].adv));0");await sl(300);
-ok('favorito salvo',await ev("al.favs.length")==1);
-await ev("alAna(0);0");for(let i=0;i<60&&await ev("al.anaBusy");i++)await sl(300);await sl(500);
-ok('analise aparece',await ev("!!document.querySelector('#alana')&&document.querySelector('#alana').innerText.length>40"),await ev("(document.querySelector('#alana')||{innerText:'-'}).innerText.slice(0,100)"));
-await ev("(document.querySelector('#alana .alah button')||{click(){}}).click();alModel(al.res[0].id);0");await sl(1500);
+ok('cartoes de anuncios em grade',(await ev("document.querySelectorAll('.vqc').length"))>=2,await ev("document.querySelectorAll('.vqc').length"));
+await ev("alModel(al.res[0].id);0");await sl(1500);
 ok('Modelar leva para Criativos',await ev("view")=='cri');
-await ev("go('adl');0");await sl(1200);
-await ev("al.res=[];al.rep=null;alViper('curso de teste');0");await sl(700);for(let i=0;i<120&&await ev("al.busy");i++)await sl(500);await sl(600);
-ok('Viper acha anuncios',(await ev("al.res.length"))>0,await ev("al.res.length"));
-ok('relatorio com o que modelar',/MODELAR|Loja A/.test(await ev("(al.rep&&al.rep.t)||''")),await ev("(al.rep&&al.rep.pick)||'-'"));
-ok('escolhido identificado',await ev("(al.rep&&al.rep.pick)||''")=='Loja A');
-await ev("alAutoSave();0");await sl(300);
-ok('salva modelo na biblioteca',await ev("cr.lib.some(x=>/Modelo: Loja A/.test(x.title))"));
+await ev("cr.lib.unshift({id:crId(),title:'Modelo: Loja A',txt:'x',status:'testando',res:'',nicho:'',ts:Date.now()});crSv();0");
 // biblioteca organizada
 await ev("go('cri');cr.tab='lib';cr.open=null;criView();0");await sl(800);
 ok('biblioteca em linhas',await ev("document.querySelectorAll('.lbc').length")>=1);

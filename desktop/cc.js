@@ -153,7 +153,7 @@ module.exports=function setup(ipcMain,H){
   ipcMain.handle('cc:cancel',(_,{id})=>{const r=RUN.get(id);if(!r)return{ok:true};r.canceled=1;kill(r.p);return{ok:true}});
   function kill(p){if(!p)return;try{if(process.platform=='win32')spawn('taskkill',['/pid',String(p.pid),'/T','/F'],{windowsHide:true});else p.kill('SIGTERM')}catch{}}
 
-  ipcMain.handle('cc:run',async(e,{id,prompt,sid,html,ops,keep,sel,rid,effort,imgs,prod,prodName,pageName})=>{
+  ipcMain.handle('cc:run',async(e,{id,prompt,sid,html,ops,keep,sel,rid,effort,imgs,prod,prodName,pageName,ficha})=>{
     if(!okId(id))return{ok:false,error:'página inválida'};if(RUN.has(id))return{ok:false,error:'Já estou trabalhando nesta página. Espere terminar.'};
     const dir=path.join(H.MD(),id);if(!fs.existsSync(dir))return{ok:false,error:'Página não encontrada.'};
     const b=await findBin();if(!b)return{ok:false,needInstall:1};
@@ -166,7 +166,7 @@ module.exports=function setup(ipcMain,H){
     /* edições visuais pendentes: a página como está na tela (com elas aplicadas) vira o arquivo principal e a lista zera */
     if(FLAT){try{fs.writeFileSync(dir+main,cleanJunk(html));fs.writeFileSync(opsF,JSON.stringify(keep));const m=main.replace(/^\//,'');if(files[m]&&files[m].t)files[m].h=hashOf(fs.readFileSync(dir+main))}catch(er){try{fs.rmSync(bkDir,{recursive:true,force:true})}catch{}return{ok:false,error:String(er.message||er)}}}
     const dF=path.join(H.userData(),'cc-diario.json'),pk=String(prod||'_').slice(0,40);let dj=dLoad(dF);const dOther=(Array.isArray(dj[pk])?dj[pk]:[]).filter(x=>x&&x.id!==id&&x.q).slice(-6),DIARY=dOther.length?'\n\nO que já foi pedido e feito nas OUTRAS páginas deste produto'+(prodName?' ('+String(prodName).slice(0,60)+')':'')+' (contexto para manter tudo coerente; não refaça nada disso aqui, a menos que peçam):\n'+dOther.map(x=>'- '+(x.n||'outra página')+': '+x.q+(x.a?' → '+x.a:'')).join('\n'):'';
-    const memF=path.join(H.userData(),'cc-memoria.json'),mem=memLoad(memF);const sysF=path.join(H.userData(),'cc-sys.txt');try{fs.writeFileSync(sysF,SYS+(mem.length?'\n\nPreferências já combinadas com o usuário (siga sempre):\n'+mem.map(x=>'- '+x).join('\n'):'')+DIARY)}catch{}
+    const memF=path.join(H.userData(),'cc-memoria.json'),mem=memLoad(memF);const sysF=path.join(H.userData(),'cc-sys.txt');try{fs.writeFileSync(sysF,SYS+(mem.length?'\n\nPreferências já combinadas com o usuário (siga sempre):\n'+mem.map(x=>'- '+x).join('\n'):'')+DIARY+(ficha?'\n\nFICHA DO PRODUTO desta página (use para entender o produto, o público, as dores e a promessa; não invente nada além disto):\n'+String(ficha).slice(0,1500):''))}catch{}
     const imgDir=path.join(H.userData(),'ccimg',id+'-'+stamp),imgP=[];
     try{if(Array.isArray(imgs)&&imgs.length){fs.mkdirSync(imgDir,{recursive:true});imgs.slice(0,4).forEach((x,i)=>{const m=/^data:image\/(png|jpe?g|webp|gif);base64,(.+)$/i.exec(String(x&&x.data||''));if(!m)return;const f=path.join(imgDir,'imagem'+(i+1)+'.'+(m[1].toLowerCase()=='jpeg'?'jpg':m[1].toLowerCase()));fs.writeFileSync(f,Buffer.from(m[2],'base64'));imgP.push(f)})}}catch{}
     const MODE=intentOf(prompt),MAP=pageMap(dir,main),SIG0=timingSig(dir),speedQ=MODE=='edit'&&SPEEDQ.test(String(prompt||''));

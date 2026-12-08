@@ -87,7 +87,7 @@ module.exports=function setup(ipcMain,H){
     const wc=e.sender;ctx=ctx&&typeof ctx=='object'?ctx:{};
     try{fs.mkdirSync(W(),{recursive:true})}catch(er){return{ok:false,error:String(er.message||er)}}
     const br=ctx.brief||{};
-    wfile('brief.md',['produto','nicho','publico','oferta','destino','tom'].map(k=>br[k]?'- '+({produto:'Produto',nicho:'Nicho',publico:'Público',oferta:'Oferta (preço, bônus, garantia)',destino:'Destino do anúncio',tom:'Tom'}[k])+': '+String(br[k]).slice(0,600):'').filter(Boolean).join('\n'));
+    wfile('brief.md',['produto','nicho','publico','dores','promessa','oferta','diferencial','destino','tom'].map(k=>br[k]?'- '+({produto:'Produto',nicho:'Nicho',publico:'Público',dores:'Dores do público',promessa:'Promessa',oferta:'Oferta (preço, bônus, garantia)',diferencial:'Diferencial',destino:'Destino do anúncio',tom:'Tom'}[k])+': '+String(br[k]).slice(0,600):'').filter(Boolean).join('\n'));
     wfile('atual.md',String(ctx.atual||'').slice(0,12000));
     wfile('validadas.md',(Array.isArray(ctx.validadas)?ctx.validadas:[]).slice(0,25).map(x=>'## '+String(x.title||'Copy').slice(0,80)+(x.nicho?' ('+String(x.nicho).slice(0,40)+')':'')+(x.res?'\nResultado: '+String(x.res).slice(0,200):'')+'\n'+String(x.txt||'').slice(0,3500)).join('\n\n'));
     wfile('ganchos.md',(Array.isArray(ctx.ganchos)?ctx.ganchos:[]).slice(0,60).map(x=>'- '+String(x.txt||x).slice(0,300)).join('\n'));

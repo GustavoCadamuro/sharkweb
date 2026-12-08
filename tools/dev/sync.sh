@@ -8,3 +8,4 @@ rm -rf $W/v49/node_modules $W/pk/CriadorDePaginas/app/node_modules; cp -r $D/pac
 cp $D/pack/INSTALAR.bat $W/pk/CriadorDePaginas/INSTALAR.bat
 rm -rf /tmp/dk140; cp -r $R/desktop /tmp/dk140; ln -s $W/v49/node_modules /tmp/dk140/node_modules
 cp $D/tests/*.js /tmp/slw/spd/ 2>/dev/null || true
+cp -r $D/fixtures/slw/adl/. $W/adl/ 2>/dev/null || true; cp $D/mocks/mockclaude.js $W/cc/ 2>/dev/null || true
