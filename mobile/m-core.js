@@ -339,16 +339,21 @@ Regras:
   const addDay = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) };
   const CK_PAIDLIKE = new Set(['paid', 'refund_requested', 'prechargeback', 'in_protest', 'med']);
   const sleepMs = ms => new Promise(r => setTimeout(r, ms));
-  async function ckGet(url, H) { let err; for (let t = 0; t < 4; t++) { try { return await jf(url, { headers: H }) } catch (e) { err = e; if (!(e.status == 429 || e.status >= 500 || !e.status)) throw e; await sleepMs(700 * (t + 1)) } } throw err }
+  async function ckGet(url, H) { url = String(url).replace(/^http:\/\//i, 'https://'); let err; for (let t = 0; t < 4; t++) { try { return await jf(url, { headers: H }) } catch (e) { err = e; if (!(e.status == 429 || e.status >= 500 || !e.status)) throw e; await sleepMs(700 * (t + 1)) } } throw err }
   const ckAmt = o => { let a = o.amount == null || o.amount === '' ? NaN : +o.amount; if (!(a > 0)) { const b = +o.baseAmount || 0; if (b > 0) a = Math.max(0, b - (+o.discount || 0)) } return a > 0 ? a : 0 };
   const ckMap = o => { const s0 = String(o.status || '').toLowerCase(), paidAt = o.paidAt || null, like = CK_PAIDLIKE.has(s0) && (s0 == 'paid' || paidAt); return { id: o.id, ref: o.refId, st: like ? 'paid' : s0, st0: s0, amount: ckAmt(o), fees: +o.fees || 0, created: o.createdAt, paid: paidAt, refunded: o.refundedAt || null, cb: o.chargedbackAt || null, pm: o.paymentMethod || '', type: o.type || '', offer: String(o.offer_type || '').toLowerCase(), parent: String(o.parent_order || o.parentOrder || (o.parent && (o.parent.refId || o.parent.id)) || ''), prod: (o.product && o.product.name) || '', camp: o.utm_campaign || '', src: o.utm_source || '', med: o.utm_medium || '', cont: o.utm_content || '', sck: o.sck || '', cc: o.countryCode || '', em: String((o.customer && (o.customer.email || o.customer.phone)) || o.customerEmail || o.email || '').toLowerCase().replace(/\s/g, '') } };
   async function ckOrders(id, sec, from) {
-    const tok = await ckToken(id, sec), H = { Authorization: 'Bearer ' + tok }, stop = addDay(from, -6), seen = new Map(); let url = CKU + '/public_api/orders/?limit=100&ordering=-createdAt', pages = 0, dn = false;
-    while (url && !dn && pages++ < 400) { const j = await ckGet(url, H); for (const o of j.results || []) { if (spDay(o.createdAt) < stop) { dn = true; break } if (o.id != null && !seen.has(o.id)) seen.set(o.id, ckMap(o)) } url = j.next || null }
-    try { let u2 = CKU + '/public_api/orders/?limit=100&ordering=-paidAt&status=paid,refund_requested,prechargeback,in_protest,MED&paidAt__gte=' + encodeURIComponent(from + 'T00:00:00-03:00'), p2 = 0; while (u2 && p2++ < 60) { const j = await ckGet(u2, H); for (const o of j.results || []) { if (o.id != null && !seen.has(o.id)) seen.set(o.id, ckMap(o)) } u2 = j.next || null } } catch (e) { }
-    const XT = '&offer_type=' + encodeURIComponent('orderbump,upsell,downsell');
-    try { let u3 = CKU + '/public_api/orders/?limit=100&ordering=-createdAt' + XT + '&createdAt__gte=' + encodeURIComponent(stop + 'T00:00:00-03:00'), p3 = 0, d3 = false; while (u3 && !d3 && p3++ < 60) { const j = await ckGet(u3, H); for (const o of j.results || []) { if (spDay(o.createdAt) < stop) { d3 = true; break } if (o.id != null && !seen.has(o.id)) seen.set(o.id, ckMap(o)) } u3 = j.next || null } } catch (e) { }
-    try { let u4 = CKU + '/public_api/orders/?limit=100&ordering=-paidAt&status=paid,refund_requested,prechargeback,in_protest,MED' + XT + '&paidAt__gte=' + encodeURIComponent(from + 'T00:00:00-03:00'), p4 = 0; while (u4 && p4++ < 60) { const j = await ckGet(u4, H); for (const o of j.results || []) { if (o.id != null && !seen.has(o.id)) seen.set(o.id, ckMap(o)) } u4 = j.next || null } } catch (e) { }
+    const tok = await ckToken(id, sec), H = { Authorization: 'Bearer ' + tok }, stop = addDay(from, -6), seen = new Map();
+    /* v63.110: as 4 buscas rodam ao mesmo tempo (antes era uma depois da outra) e juntam na mesma ordem de antes */
+    const walk = async (u, max, until) => { const out = []; let pg = 0, dn = false; while (u && !dn && pg++ < max) { const j = await ckGet(u, H); for (const o of j.results || []) { if (until && spDay(o.createdAt) < stop) { dn = true; break } if (o.id != null) out.push(o) } u = j.next || null } return out };
+    const ST = 'status=paid,refund_requested,prechargeback,in_protest,MED', XT = '&offer_type=' + encodeURIComponent('orderbump,upsell,downsell'), B = CKU + '/public_api/orders/?limit=100&ordering=';
+    const soft = p => p.catch(() => []);
+    const [a1, a2, a3, a4] = await Promise.all([
+      walk(B + '-createdAt', 400, true),
+      soft(walk(B + '-paidAt&' + ST + '&paidAt__gte=' + encodeURIComponent(from + 'T00:00:00-03:00'), 60, false)),
+      soft(walk(B + '-createdAt' + XT + '&createdAt__gte=' + encodeURIComponent(stop + 'T00:00:00-03:00'), 60, true)),
+      soft(walk(B + '-paidAt&' + ST + XT + '&paidAt__gte=' + encodeURIComponent(from + 'T00:00:00-03:00'), 60, false))]);
+    for (const o of [...a1, ...a2, ...a3, ...a4]) if (!seen.has(o.id)) seen.set(o.id, ckMap(o));
     return [...seen.values()];
   }
   async function mtRows(token, acct, from, to, ver) {
@@ -669,8 +674,9 @@ Regras:
     },
     dash: async ({ ck, mt, tt, tb, gg, trk, from, to, lvl }) => {
       const R = { ok: true, orders: null, ads: null, err: {} };
-      if (ck && ck.id && ck.sec) { try { R.orders = await ckOrders(ck.id.trim(), ck.sec.trim(), from) } catch (e) { R.err.ck = e.status == 401 || e.status == 400 ? 'A Cakto recusou as credenciais (' + (e.message || e.status) + '). Confira o client_id e o client_secret.' : String(e.message || e) } }
-      if (mt && mt.tok && mt.acct) { try { R.ads = []; for (const a of String(mt.acct).split(/[,;\s]+/).filter(Boolean)) R.ads.push(...(await SLX(jf).metaRows(mt.tok.trim(), a, from, to, ((mt.ver || '').trim() || 'v25.0'), lvl || 'c'))) } catch (e) { R.ads = null; R.err.mt = /token|OAuth|session|expired/i.test(e.message || '') ? 'O token da Meta expirou ou é inválido. Gere outro. (' + e.message + ')' : String(e.message || e) } }
+      const pCk = (async () => { if (ck && ck.id && ck.sec) { try { R.orders = await ckOrders(ck.id.trim(), ck.sec.trim(), from) } catch (e) { R.err.ck = e.status == 401 || e.status == 400 ? 'A Cakto recusou as credenciais (' + (e.message || e.status) + '). Confira o client_id e o client_secret.' : String(e.message || e) } } })();
+      const pMt = (async () => { if (mt && mt.tok && mt.acct) { try { R.ads = []; for (const a of String(mt.acct).split(/[,;\s]+/).filter(Boolean)) R.ads.push(...(await SLX(jf).metaRows(mt.tok.trim(), a, from, to, ((mt.ver || '').trim() || 'v25.0'), lvl || 'c'))) } catch (e) { R.ads = null; R.err.mt = /token|OAuth|session|expired/i.test(e.message || '') ? 'O token da Meta expirou ou é inválido. Gere outro. (' + e.message + ')' : String(e.message || e) } } })();
+      await Promise.all([pCk, pMt]); /* v63.110: Cakto e Facebook ao mesmo tempo */
       R.trk = null; if (R.ads) for (const r of R.ads) r.plat = 'fb';
       const X = SLX(jf), sub = async (k, f) => { try { return await f() } catch (e) { R.err[k] = (e.status == 401 || e.status == 403 || e.status == 400) ? 'Recusado (' + (e.message || e.status) + '). Confira os dados.' : String(e.message || e); return null } }, tasks = [];
       if (tt && tt.tok && tt.adv) tasks.push(sub('tt', () => X.tiktokRows(tt, from, to)).then(x => { if (x) R.ads = (R.ads || []).concat(x) }));
