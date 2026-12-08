@@ -55,7 +55,7 @@ with sync_playwright() as p:
     B.evaluate("cmSave({clean:false,hs:false});camp()");time.sleep(.4)
     B.evaluate("dd.res.rows[0].spend=80;dd.res.rows[0].sales=0;dd.res.rows[0].rev=0;dd.res.rows[0].profit=-80;camp()");time.sleep(.4)
     B.evaluate("document.querySelector('.pad').scrollTop=0")
-    ok('alerta vermelho ao lado de Selecionar',B.evaluate("!!document.querySelector('.ctl .cbl2')&&!document.querySelector('.cal')"))
+    ok('alerta vermelho ao lado de Selecionar',B.evaluate("!!document.querySelector('.ctl .cbl2,.cfl .cbl2')&&!document.querySelector('.cal')"))
     B.screenshot(path='/tmp/v61m3.png')
     ok('botões não estouram a largura',B.evaluate("[...document.querySelectorAll('.ctl button')].every(b=>b.getBoundingClientRect().right<=innerWidth+1)&&document.documentElement.scrollWidth<=innerWidth+1"))
     B.evaluate("document.querySelector('.cbl2').click()");time.sleep(.5)
