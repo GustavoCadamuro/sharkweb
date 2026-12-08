@@ -8,7 +8,7 @@ const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined?' '+x:''));
 app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50);w=BrowserWindow.getAllWindows().find(x=>x.webContents.getURL().startsWith('file:'))}
 const errs=[];w.webContents.on('console-message',(e,l,m)=>{if(l>=3)errs.push(m)});
 await sl(1500);const ev=c=>w.webContents.executeJavaScript(c);
-ok('itens no menu (Criativos 1o)',await ev("(()=>{const n=[...document.querySelectorAll('#side .nav')].map(x=>x.dataset.v);return n[2]=='cri'&&n.indexOf('adl')==n.indexOf('prod')+1})()"));
+ok('itens no menu (Criativos 1o)',await ev("(()=>{const n=[...document.querySelectorAll('#side .nav')].map(x=>x.dataset.v);return n[2]=='cri'&&n.indexOf('fin')==n.indexOf('prod')+1&&n.indexOf('adl')==n.indexOf('fin')+1})()"));
 await ev("go('cri');0");await sl(2500);
 ok('tela inicial da Vortex abre',await ev("cr.tab=='home'&&document.querySelectorAll('.vxcd').length==6"),await ev("document.querySelector('#main').innerText.slice(0,200)"));
 await ev("vxGoTab('criar');0");await sl(1200);

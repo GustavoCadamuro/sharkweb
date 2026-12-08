@@ -24,7 +24,7 @@ ok('anel quase cheio fica vermelho',await ev("(()=>{const c=[...document.querySe
 U.note({status:'allowed',rateLimitType:'seven_day',utilization:.3,resetsAt:Math.floor(Date.now()/1000)+86400*3});
 // ---- inicio ----
 await ev("go('cri');0");await sl(1200);await ev("ccS={installed:true,loggedIn:true};0");
-ok('inicio tem 6 cartoes (inclui Editor de audio)',await ev("document.querySelectorAll('.vxcd').length==6&&/Editor de áudio/.test(document.querySelector('.vxcards').textContent)"));
+ok('inicio tem 6 cartoes (inclui FinCut)',await ev("document.querySelectorAll('.vxcd').length==6&&/FinCut/.test(document.querySelector('.vxcards').textContent)"));
 ok('descricoes curtas (ate 60 letras)',await ev("[...document.querySelectorAll('.vxcd>span:not(.vxi)')].every(s=>s.textContent.length<=60)"));
 // ---- variacoes: configuracao ----
 await ev("vxGoTab('var');0");await sl(500);
@@ -144,43 +144,7 @@ await ev("mkRun('estudo');0");for(let i=0;i<60&&(await ev("cr.mk.busy")||await e
 ok('mercado: resultado aparece em cartao proprio e fica guardado',await ev("cr.mk.items.length==1&&document.querySelectorAll('#mkres .mkr').length==1"),await ev("cr.mk.err||''"));
 L=LOG();last=L[L.length-1];ok('mercado nao reaproveita a conversa do Criar',!/--resume/.test(last.args.join(' ')));
 await sl(900);ok('mercado persiste',JSON.parse(fs.readFileSync(UD+'/crea/estado.json','utf8')).mk.length==1);
-// ---- editor ----
-await ev("vxGoTab('edit');0");await sl(500);
-ok('editor: barra de arquivos, linha do tempo e exportar',await ev("!!document.querySelector('.eds')&&!!document.querySelector('#edcv')&&/Exportar/.test(document.querySelector('.edtr').textContent)"));
-await ev("edAddList([{path:'"+A+"',name:'aud.wav'},{path:'"+V+"',name:'vid.mp4'}]);0");for(let i=0;i<60&&await ev("cr.ed.files.some(f=>!f.dur)||!Object.keys(cr.ed.peaks).length");i++)await sl(250);await sl(300);
-ok('editor: arquivos aparecem na lateral com duracao',await ev("document.querySelectorAll('.edf').length==2&&cr.ed.files.every(f=>f.dur>3)"),await ev("JSON.stringify(cr.ed.files)"));
-ok('editor: primeiro arquivo ja entra na linha do tempo',await ev("cr.ed.clips.length==1&&cr.ed.clips[0].f==cr.ed.files[0].id&&cr.ed.clips[0].t==0"));
-ok('editor: ondas desenhadas (pixels claros no canvas)',await ev("(()=>{const c=document.querySelector('#edcv'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>200&&d[i+1]>200&&d[i+2]>230)n++;return n>300})()"));
-await ev("(()=>{for(let i=0;i<40;i++)cr.ed.files.push({id:'z'+i,path:'/tmp/nao'+i+'.mp3',name:'download - 2026-12-02T02391'+i+'.weba',dur:16.7,video:0});edList();edLayout();return 0})()");await sl(300);
-ok('editor: com muitos arquivos a linha do tempo e o exportar continuam visiveis',await ev("(()=>{const w=document.querySelector('.edw').getBoundingClientRect(),t=document.querySelector('#edtl').getBoundingClientRect(),b=[...document.querySelectorAll('.edtr button')].find(x=>/Exportar/.test(x.textContent)).getBoundingClientRect(),l=document.querySelector('#edlst');const s=document.querySelector('.eds').getBoundingClientRect();return s.height<=w.height+1&&t.bottom<=w.bottom+1&&b.bottom<=w.bottom&&l.scrollHeight>l.clientHeight})()"),await ev("JSON.stringify([document.querySelector('.eds').getBoundingClientRect().height,document.querySelector('.edw').getBoundingClientRect().height,document.querySelectorAll('.edf').length,innerHeight])"));
-await ev("cr.ed.files=cr.ed.files.filter(f=>!/^z\\d/.test(f.id));edList();0");
-const d0=await ev("cr.ed.clips[0].b");
-await ev("cr.ed.t=1;edSplit();0");await sl(100);
-ok('cortar no cursor divide em 2 sem abrir espaco',await ev("cr.ed.clips.length==2&&Math.abs(cr.ed.clips[0].b-1)<.01&&Math.abs(cr.ed.clips[1].a-1)<.01&&Math.abs(cr.ed.clips[1].t-1)<.01"));
-await ev("cr.ed.t=2;edSplit();0");await sl(100);ok('segundo corte: 3 trechos',await ev("cr.ed.clips.length==3"));
-await ev("cr.ed.sel=cr.ed.clips[1].id;edDelSel();0");await sl(150);
-ok('remover o do meio deixa espaco com lixeirinha',await ev("cr.ed.clips.length==2&&document.querySelectorAll('.gp').length==1"));
-const t2=await ev("cr.ed.clips.find(c=>c.t>1.5).t");
-await ev("document.querySelector('.gp').click();0");await sl(150);
-ok('clicar na lixeira junta os dois lados (sem espaco)',await ev("document.querySelectorAll('.gp').length==0&&Math.abs(cr.ed.clips.find(c=>c.t>0.5).t-1)<.02"),t2);
-await ev("edUndo();0");await sl(100);ok('desfazer traz o espaco de volta',await ev("document.querySelectorAll('.gp').length==1"));
-await ev("edRedo();0");await sl(100);ok('refazer junta de novo',await ev("document.querySelectorAll('.gp').length==0"));
-await ev("edUndo();edUndo();edUndo();edUndo();0");await sl(100);ok('desfazer varias vezes volta a 1 trecho inteiro',await ev("cr.ed.clips.length==1&&Math.abs(cr.ed.clips[0].b-"+d0+")<.01"));
-// mover o audio de lado com o mouse
-await ev("(()=>{const tl=document.querySelector('#edtl');tl.scrollLeft=0})()");
-const pos=await ev("(()=>{const r=document.querySelector('#edtl').getBoundingClientRect();return[r.left,r.top,cr.ed.pps]})()");
-const mx=pos[0]+16+pos[2]*0.8,my=pos[1]+40+85;
-await ev("(()=>{const tl=document.querySelector('#edtl'),mk=(t,x,y)=>new MouseEvent(t,{clientX:x,clientY:y,button:0,bubbles:true});tl.dispatchEvent(mk('mousedown',"+mx+","+my+"));for(let k=1;k<=6;k++)document.dispatchEvent(mk('mousemove',"+mx+"+k*"+pos[2]+"*0.5,"+my+"));document.dispatchEvent(mk('mouseup',"+mx+"+3*"+pos[2]+","+my+"))})();0");await sl(300);
-ok('arrastar o trecho para o lado move no tempo (abre espaco no inicio)',await ev("cr.ed.clips[0].t>2.5&&cr.ed.clips[0].t<3.6&&document.querySelectorAll('.gp').length==1"),await ev("cr.ed.clips[0].t"));
-await ev("document.querySelector('.gp').click();0");await sl(100);ok('lixeira do inicio puxa o audio para o zero',await ev("cr.ed.clips[0].t==0"));
-// tocar
-await ev("cr.ed.t=0;edPlay();0");await sl(900);const tPlay=await ev("cr.ed.t");await ev("edStop();0");
-ok('tocar faz o cursor andar',tPlay>.5,tPlay);
-// exportar de verdade pelo botao
-await ev("cr.ed.xf='mp3';cr.ed.xq='media';cr.ed.xn='Meu teste';edExport();0");for(let i=0;i<80&&(saved.length==0);i++)await sl(250);
-ok('exportar: arquivo gerado e entregue para salvar',saved.length==1&&fs.existsSync(saved[0].out)&&saved[0].name=='Meu teste.mp3',JSON.stringify(saved[0]));
-// persistencia do editor
-await sl(900);const st2=JSON.parse(fs.readFileSync(UD+'/crea/estado.json','utf8'));
-ok('editor: arquivos e trechos guardados (voltam depois)',st2.ed&&st2.ed.files.length==2&&st2.ed.clips.length>=1&&!st2.ed.files[0].peaks);
+// ---- editor: agora e o FinCut (teste t183) ----
+await ev("vxGoTab('edit');0");await sl(500);ok('cartao do editor abre o FinCut',await ev("view=='fin'&&!!document.querySelector('.fnnew')"));
 ok('sem erros de script na tela',errs.length==0,errs.slice(0,3).join(' | '));
 console.log('FIM');app.exit(0)}catch(e){console.log('EXC',e&&e.stack||e);app.exit(1)}});

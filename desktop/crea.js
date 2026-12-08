@@ -201,7 +201,7 @@ module.exports=function setup(ipcMain,H){
       p.on('error',x=>res({ok:false,error:String(x.message||x)}));
       p.on('close',()=>{const all=Buffer.concat(out);res(all.length?{ok:true,dur:pr.dur,video:pr.video,peaks:all.toString('base64')}:{ok:false,error:'Não consegui ler o áudio deste arquivo.'})})})}catch(x){return{ok:false,error:String(x&&x.message||x)}}});
 
-  ipcMain.handle('ed:export',async(e,{id,clips,files,fmt,q,name})=>{
+  ipcMain.handle('ed:export',async(e,{id,clips,files,fmt,q,name,sz,loud,mus,dest})=>{
     id=String(id||Date.now());const wc=e.sender;const j={ps:[],canceled:0};J.set(id,j);const reg=p=>j.ps.push(p);
     const ev=(pct,txt)=>send(wc,'av:evt',{k:'job',id,pct:Math.max(0,Math.min(100,Math.round(pct))),txt});
     const fail=m=>{J.delete(id);return{ok:false,error:m,canceled:j.canceled}};
@@ -209,27 +209,35 @@ module.exports=function setup(ipcMain,H){
       if(!ffOk())return fail('O programa de edição ainda não está instalado.');
       fmt=['mp3','wav','m4a','mp4'].includes(fmt)?fmt:'mp3';q=['alta','media','baixa'].includes(q)?q:'alta';
       const F=new Map();for(const f of Array.isArray(files)?files:[]){if(f&&typeof f.path=='string'&&isM(f.path)&&fs.existsSync(f.path))F.set(String(f.id),{path:f.path})}
-      let C=(Array.isArray(clips)?clips:[]).map(c=>({f:String(c.f),a:+c.a,b:+c.b,t:+c.t})).filter(c=>F.has(c.f)&&isFinite(c.a)&&isFinite(c.b)&&isFinite(c.t)&&c.b-c.a>0.01&&c.a>=0&&c.t>=0).sort((x,y)=>x.t-y.t).slice(0,600);
+      let C=(Array.isArray(clips)?clips:[]).map(c=>({f:String(c.f),a:+c.a,b:+c.b,t:+c.t,sp:Math.max(.25,Math.min(4,+c.sp||1)),vol:Math.max(0,Math.min(3,c.vol==null?1:+c.vol))})).filter(c=>F.has(c.f)&&isFinite(c.a)&&isFinite(c.b)&&isFinite(c.t)&&c.b-c.a>0.01&&c.a>=0&&c.t>=0).sort((x,y)=>x.t-y.t).slice(0,600);
       if(!C.length)return fail('Não há nada na linha do tempo para exportar.');
       const used=[...new Set(C.map(c=>c.f))],info={};let anyV=false;
       for(const k of used){info[k]=await probe(F.get(k).path);if(info[k].video)anyV=true}
       /* v63.85: so audio tambem sai em MP4 (imagem preta) */
       const wantV=fmt=='mp4',segs=[];let cur=0;
-      for(const c of C){const d=c.b-c.a;if(c.t>cur+.004)segs.push({gap:1,d:c.t-cur});segs.push({c,d});cur=Math.max(cur,c.t)+d}
+      const SZ={v:[1080,1920],q:[1080,1080],h:[1280,720]}[sz]||[1280,720],VW=SZ[0],VH=SZ[1];
+      const tempo=sp=>{if(Math.abs(sp-1)<1e-3)return'';const o=[];let r=sp;while(r>2.0001){o.push('atempo=2');r/=2}while(r<0.4999){o.push('atempo=0.5');r/=0.5}o.push('atempo='+r.toFixed(4));return','+o.join(',')};
+      for(const c of C){const d=(c.b-c.a)/c.sp;if(c.t>cur+.004)segs.push({gap:1,d:c.t-cur});segs.push({c,d});cur=Math.max(cur,c.t)+d}
       const f3=n=>n.toFixed(3),idx=Object.fromEntries(used.map((k,i)=>[k,i]));let fc='';
       segs.forEach((s,k)=>{const d=s.d;
-        if(s.gap){fc+=`anullsrc=r=44100:cl=stereo:d=${f3(d)},asetpts=PTS-STARTPTS[a${k}];`;if(wantV)fc+=`color=c=black:s=1280x720:r=30:d=${f3(d)},format=yuv420p[v${k}];`;return}
+        if(s.gap){fc+=`anullsrc=r=44100:cl=stereo:d=${f3(d)},asetpts=PTS-STARTPTS[a${k}];`;if(wantV)fc+=`color=c=black:s=${VW}x${VH}:r=30:d=${f3(d)},format=yuv420p[v${k}];`;return}
         const c=s.c,i=idx[c.f],inf=info[c.f],fd=Math.min(.008,d/2);
-        fc+=inf.audio?`[${i}:a]atrim=start=${f3(c.a)}:end=${f3(c.b)},asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo,afade=t=in:st=0:d=${fd},afade=t=out:st=${f3(Math.max(0,d-fd))}:d=${fd}[a${k}];`:`anullsrc=r=44100:cl=stereo:d=${f3(d)},asetpts=PTS-STARTPTS[a${k}];`;
-        if(wantV)fc+=inf.video?`[${i}:v]trim=start=${f3(c.a)}:end=${f3(c.b)},setpts=PTS-STARTPTS,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=yuv420p[v${k}];`:`color=c=black:s=1280x720:r=30:d=${f3(d)},format=yuv420p[v${k}];`});
-      fc+=wantV?segs.map((_,k)=>`[v${k}][a${k}]`).join('')+`concat=n=${segs.length}:v=1:a=1[vo][ao]`:segs.map((_,k)=>`[a${k}]`).join('')+`concat=n=${segs.length}:v=0:a=1[ao]`;
-      const tot=segs.reduce((s,x)=>s+x.d,0),jd=path.join(OUT(),id);fs.mkdirSync(jd,{recursive:true});const sf=path.join(jd,'f.txt');fs.writeFileSync(sf,fc);
+        fc+=inf.audio?`[${i}:a]atrim=start=${f3(c.a)}:end=${f3(c.b)},asetpts=PTS-STARTPTS${tempo(c.sp)}${Math.abs(c.vol-1)>1e-3?',volume='+c.vol.toFixed(3):''},aresample=44100,aformat=channel_layouts=stereo,afade=t=in:st=0:d=${fd},afade=t=out:st=${f3(Math.max(0,d-fd))}:d=${fd}[a${k}];`:`anullsrc=r=44100:cl=stereo:d=${f3(d)},asetpts=PTS-STARTPTS[a${k}];`;
+        if(wantV)fc+=inf.video?`[${i}:v]trim=start=${f3(c.a)}:end=${f3(c.b)},setpts=(PTS-STARTPTS)/${c.sp.toFixed(4)},scale=${VW}:${VH}:force_original_aspect_ratio=decrease,pad=${VW}:${VH}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=yuv420p[v${k}];`:`color=c=black:s=${VW}x${VH}:r=30:d=${f3(d)},format=yuv420p[v${k}];`});
+      fc+=wantV?segs.map((_,k)=>`[v${k}][a${k}]`).join('')+`concat=n=${segs.length}:v=1:a=1[vo][ao0]`:segs.map((_,k)=>`[a${k}]`).join('')+`concat=n=${segs.length}:v=0:a=1[ao0]`;
+      const tot=segs.reduce((s,x)=>s+x.d,0);let AL='ao0';
+      /* v63.116 FinCut: voz alta (padrao anuncio) e musica de fundo */
+      if(loud){fc+=`;[${AL}]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[ao1]`;AL='ao1'}
+      const mz=mus&&typeof mus.path=='string'&&isM(mus.path)&&fs.existsSync(mus.path)?{path:mus.path,vol:Math.max(0,Math.min(1,+mus.vol||.12))}:null;
+      if(mz){fc+=`;[${used.length}:a]volume=${mz.vol.toFixed(3)},atrim=0:${f3(tot)},asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo,afade=t=in:st=0:d=0.6,afade=t=out:st=${f3(Math.max(0,tot-1.5))}:d=1.5[mu];[${AL}][mu]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[ao2]`;AL='ao2'}
+      fc=fc.replace(/;+$/,'');
+      if(AL!='ao')fc+=`;[${AL}]anull[ao]`;const jd=path.join(OUT(),id);fs.mkdirSync(jd,{recursive:true});const sf=path.join(jd,'f.txt');fs.writeFileSync(sf,fc);
       const base=String(name||'Áudio editado').replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,90)||'Áudio editado',out=path.join(jd,base+'.'+fmt);
       const AQ={alta:['-q:a','0'],media:['-q:a','2'],baixa:['-q:a','5']}[q],AB={alta:'256k',media:'192k',baixa:'128k'}[q],CRF={alta:'18',media:'22',baixa:'27'}[q];
-      const a=['-y'].concat(...used.map(k=>['-i',F.get(k).path]),['-filter_complex_script',sf]).concat(wantV?['-map','[vo]','-map','[ao]','-c:v','libx264','-preset','veryfast','-crf',CRF,'-pix_fmt','yuv420p','-c:a','aac','-b:a',AB,'-movflags','+faststart']:['-map','[ao]'].concat(fmt=='wav'?['-c:a','pcm_s16le']:fmt=='m4a'?['-c:a','aac','-b:a',AB]:['-c:a','libmp3lame'].concat(AQ)),[out]);
+      const a=['-y'].concat(...used.map(k=>['-i',F.get(k).path]),mz?['-stream_loop','-1','-i',mz.path]:[],['-filter_complex_script',sf]).concat(wantV?['-map','[vo]','-map','[ao]','-c:v','libx264','-preset','veryfast','-crf',CRF,'-pix_fmt','yuv420p','-c:a','aac','-b:a',AB,'-movflags','+faststart']:['-map','[ao]'].concat(fmt=='wav'?['-c:a','pcm_s16le']:fmt=='m4a'?['-c:a','aac','-b:a',AB]:['-c:a','libmp3lame'].concat(AQ)),[out]);
       ev(4,'Exportando…');const r=await ff(a,{reg,onTime:t=>ev(4+Math.min(1,t/(tot||1))*95,'Exportando…')});try{fs.rmSync(sf,{force:true})}catch{}
-      if(j.canceled)return fail('Parado.');if(!r.ok)return fail('Não consegui exportar. Confira se os arquivos ainda estão no mesmo lugar.');
-      J.delete(id);ev(100,'Pronto');return{ok:true,id,name:path.basename(out),out,dur:tot}}catch(x){try{J.delete(id)}catch{}return{ok:false,error:String(x&&x.message||x),canceled:j.canceled}}});
+      if(process.env.SL_FFDBG&&!r.ok)try{fs.writeFileSync(process.env.SL_FFDBG,fc+'\n----\n'+(r.err||r.error||JSON.stringify(r)))}catch{}if(j.canceled)return fail('Parado.');if(!r.ok)return fail('Não consegui exportar. Confira se os arquivos ainda estão no mesmo lugar.');
+      J.delete(id);ev(100,'Pronto');let saved='';if(dest=='downloads'){try{const dd=require('electron').app.getPath('downloads'),ext=path.extname(out),bn=path.basename(out,ext);let tgt=path.join(dd,bn+ext),n=2;while(fs.existsSync(tgt)&&n<200)tgt=path.join(dd,bn+' ('+(n++)+')'+ext);fs.copyFileSync(out,tgt);saved=tgt}catch{}}return{ok:true,id,name:path.basename(out),out,dur:tot,saved}}catch(x){try{J.delete(id)}catch{}return{ok:false,error:String(x&&x.message||x),canceled:j.canceled}}});
   ipcMain.handle('usage:get',()=>USO.refresh());
 
   /* nome no padrao do usuario: "Cv 21 Som Pro editado" */
@@ -288,6 +296,14 @@ module.exports=function setup(ipcMain,H){
     }catch(x){try{J.delete(id)}catch{}return{ok:false,error:String(x&&x.message||x),canceled:j.canceled}}});
 
   /* "Baixar": o usuario escolhe onde salvar */
+  /* v63.116: FinCut — projetos, capa, biblioteca de Downloads */
+  const FINF=()=>path.join(H.userData(),'fincut.json');
+  ipcMain.handle('fin:load',()=>{try{return fs.readFileSync(FINF(),'utf8')}catch{return''}});
+  ipcMain.handle('fin:save',(_,{json})=>{try{if(typeof json!='string'||json.length>40e6)return{ok:false};fs.writeFileSync(FINF()+'.tmp',json);fs.renameSync(FINF()+'.tmp',FINF());return{ok:true}}catch(x){return{ok:false,error:String(x.message||x)}}});
+  ipcMain.handle('fin:downloads',()=>{try{const dd=require('electron').app.getPath('downloads');const L=[];for(const n of fs.readdirSync(dd)){const p=path.join(dd,n);if(!isM(p))continue;let st;try{st=fs.statSync(p)}catch{continue}if(!st.isFile())continue;L.push({path:p,name:n,size:st.size,t:st.mtimeMs,video:VID.test(p)?1:0})}L.sort((a,b)=>b.t-a.t);return{ok:true,dir:dd,files:L.slice(0,300)}}catch(x){return{ok:false,error:String(x.message||x)}}});
+  ipcMain.handle('fin:cover',async(_,{file,t})=>{try{if(typeof file!='string'||!isM(file)||!fs.existsSync(file)||!ffOk())return{ok:false};const jd=path.join(OUT(),'cv'+Date.now()+Math.random().toString(36).slice(2,6));fs.mkdirSync(jd,{recursive:true});const o=path.join(jd,'c.jpg');
+    const r=await ff(['-y','-ss',String(Math.max(0,+t||0).toFixed(2)),'-i',file,'-frames:v','1','-vf','scale=480:-2','-q:v','5',o]);let data='';if(r.ok&&fs.existsSync(o))data='data:image/jpeg;base64,'+fs.readFileSync(o).toString('base64');try{fs.rmSync(jd,{recursive:true,force:true})}catch{}return data?{ok:true,data}:{ok:false}}catch(x){return{ok:false}}});
+  ipcMain.handle('fin:reveal',(_,{file})=>{try{if(typeof file=='string'&&fs.existsSync(file)){require('electron').shell.showItemInFolder(file);return{ok:true}}return{ok:false}}catch{return{ok:false}}});
   ipcMain.handle('av:save',async(_,{out,name})=>{try{if(typeof out!='string'||path.resolve(out).indexOf(path.resolve(OUT()))!==0||!fs.existsSync(out))return{ok:false,error:'Arquivo não encontrado.'};
     const r=await H.dialog.showSaveDialog(H.win(),{title:'Salvar',defaultPath:String(name||path.basename(out)).replace(/[\\/:*?"<>|]/g,' ')});if(r.canceled||!r.filePath)return{ok:false,canceled:1};
     fs.copyFileSync(out,r.filePath);return{ok:true,path:r.filePath}}catch(e){return{ok:false,error:String(e.message||e)}}});
