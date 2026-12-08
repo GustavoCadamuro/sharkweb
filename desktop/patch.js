@@ -1,4 +1,6 @@
 (function(){if(window.__SL_P)return;window.__SL_P=1;
+/* v63.114: a página sempre abre no topo ao atualizar (não volta para a oferta); o link com #oferta, #planos etc. salvo na barra é limpo */
+if(!window.__SL_EDIT)try{if('scrollRestoration' in history)history.scrollRestoration='manual';if(/^#(oferta|planos?|pacotes?|comprar|checkout|pre[cç]o)/i.test(location.hash))history.replaceState(null,'',location.pathname+location.search);addEventListener('load',function(){if(!location.hash)scrollTo(0,0)})}catch(e){}
 var MD={},ops=(window.__SL_OPS||[]).slice(),edit=!!window.__SL_EDIT,done=false,timer,mo;
 function rvKey(n,k){n.setAttribute('data-rvid',k);var a=n.querySelectorAll('*');for(var i=0;i<a.length;i++)a[i].setAttribute('data-rvid',k+'.'+(i+1))}
 function el(p,r){var e=r||document.body;for(var i=0;e&&i<p.length;i++)e=e.children[p[i]];return e||null}

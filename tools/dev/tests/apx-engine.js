@@ -41,6 +41,7 @@ d=dec(raw([1,2,3,4,5].map(i=>({id:'10000000000'+i,t:{spend:20,clicks:20}}))),cfg
 d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1)),cfg());T('10 15->30 com 1 venda',d.actions.length==1&&d.actions[0].type=='scale'&&d.actions[0].from==15&&d.actions[0].to==30);
 d=dec(raw([{id:C1,db:30,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1)),cfg());T('10b 30->60',d.actions[0]&&d.actions[0].to==60);
 d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:10,ic:0,pur:1}}],sale(C1,1,1)),cfg());T('10c dobra mesmo com CPC caro (abaixo de 60)',d.actions[0]&&d.actions[0].to==30);
+d=dec(raw([{id:C1,db:15,t:{spend:20,clicks:10,ic:1,pur:3}}],sale(C1,1,1)),cfg());T('10d 1 finalizacao e 3 compras no Facebook = upsell: conta 1 venda e avisa',d.actions[0]&&d.actions[0].to==30&&/upsell/.test(d.actions[0].why));
 d=dec(raw([{id:C1,db:15,t:{spend:5,clicks:20,ic:3,pur:1}}],sale(C1,1,1)),cfg());T('10d mesmo gastando pouco e com prejuizo, venda dobra',d.actions[0]&&d.actions[0].to==30);
 // ---- de 60 pra cima: o CPC decide ----
 d=dec(raw([{id:C1,db:60,t:{spend:24,clicks:30,ic:6,pur:2}}],sale(C1,2,2)),cfg());T('11 CPC 0,80: dobra 60->120',d.actions[0]&&d.actions[0].to==120);

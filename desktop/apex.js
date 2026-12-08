@@ -66,7 +66,7 @@
 
   /* ---------- montar os numeros de cada campanha ---------- */
   const isMain = o => { const f = String(o.offer || '').toLowerCase(); return !(/bump|upsell|downsell/.test(f) || (o.parent && String(o.parent).length > 3)) };
-  const blank = () => ({ spend: 0, clicks: 0, imps: 0, ic: 0, lpv: 0, fbp: 0, sales: 0, main: 0, rev: 0, fees: 0, est: 0 });
+  const blank = () => ({ spend: 0, clicks: 0, imps: 0, ic: 0, lpv: 0, fbp: 0, fbpRaw: 0, sales: 0, main: 0, rev: 0, fees: 0, est: 0 });
   function profitOf(d, fin) { return d.rev - (fin.fees ? d.fees : 0) - d.rev * num(fin.tax) / 100 - d.sales * num(fin.cost) - d.spend }
 
   /* venda cujo UTM aponta para campanha que NAO gastou naquele dia (copia de anuncio antigo) vai para a campanha que o Meta marcou compra sem venda ligada */
@@ -102,7 +102,7 @@
     for (const c of Object.values(camps)) {
       if (!c.prod && c.pp) { let b = '', n = 0; for (const p in c.pp) if (c.pp[p] > n) { n = c.pp[p]; b = p } c.prod = b }
       if (!c.prod && cfg.cprod && cfg.cprod[c.cid]) c.prod = cfg.cprod[c.cid];
-      for (const k in c.d) { const d = c.d[k]; d.profit = profitOf(d, fin); d.cpc = d.clicks ? d.spend / d.clicks : 0; d.cpa = d.main ? d.spend / d.main : 0 }
+      for (const k in c.d) { const d = c.d[k]; /* compra do Facebook nunca passa das finalizacoes de compra: o que passa e upsell/order bump (pixel marca de novo) e NAO e venda nova da campanha */ d.fbpRaw = d.fbp; if (d.ic >= 1) d.fbp = Math.min(d.fbp, Math.max(d.ic, d.main)); d.profit = profitOf(d, fin); d.cpc = d.clicks ? d.spend / d.clicks : 0; d.cpa = d.main ? d.spend / d.main : 0 }
       c.T = c.d[today] || blank(); c.Y = c.d[yday] || blank();
       for (const x of [c.T, c.Y]) { if (x.profit === undefined) { x.profit = profitOf(x, fin); x.cpc = x.clicks ? x.spend / x.clicks : 0; x.cpa = x.main ? x.spend / x.main : 0 } }
       const m = c.meta || {}; c.on = m.st == 'ACTIVE' && !/PAUSED|ARCHIVED|DELETED|DISAPPROVED/.test(String(m.eff || '')); c.db = num(m.db); c.realDb = c.db; c.ct = m.ct ? Date.parse(m.ct) || 0 : 0;
@@ -168,19 +168,19 @@
         if (ageMin < 20) { idle[c.cid] = 'Campanha muito nova (menos de 20 minutos).'; continue }
         const nh = mem.man[c.cid]; if (nh && nh.k == 'night' && now < nh.until) { idle[c.cid] = 'Você baixou o orçamento à noite (depois das 21h30). Deixo como está: nesse horário vende pouco.'; continue }
         const man = mem.man[c.cid], grace = !!(man && now - man.at < cfg.graceH * H);
-        const hasY = Y.spend >= 1, soldY = Y.sales > 0 || Y.fbp > 0, fbGap = T.fbp >= 3 && T.fbp >= 2 * T.main + 2, trackGap = T.fbp >= 2 && T.sales == 0;
+        const hasY = Y.spend >= 1, soldY = Y.sales > 0 || Y.fbpRaw > 0, fbGap = T.fbpRaw >= 3 && T.fbpRaw >= 2 * T.main + 2, trackGap = T.fbpRaw >= 2 && T.sales == 0;
         /* 0. primeiro dia do criativo foi ontem: gastou o limite sem vender e sem sinais bons -> desativa na virada do dia */
-        if (hasY && !soldY && Y.spend >= L && T.sales == 0 && T.fbp == 0 && Y.ic < cfg.icMany && !(Y.clicks > 0 && Y.cpc <= cfg.cpcLow) && !Object.keys(c.d).some(k => k < B.yday && c.d[k].spend >= 1)) {
+        if (hasY && !soldY && Y.spend >= L && T.sales == 0 && T.fbpRaw == 0 && Y.ic < cfg.icMany && !(Y.clicks > 0 && Y.cpc <= cfg.cpcLow) && !Object.keys(c.d).some(k => k < B.yday && c.d[k].spend >= 1)) {
           if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }
           out.push(Object.assign({ type: 'pause', why: 'Criativo novo: ontem foi o primeiro dia, gastou ' + brl(Y.spend) + ' sem vender e sem sinais bons (checkouts ' + Y.ic + ', CPC ' + brl(Y.cpc) + ').' }, base)); continue;
         }
         /* 0b. primeiro dia do criativo e ja sao 23h30: sem venda, poucas finalizacoes e CPC nao baixo -> desativa agora (nao espera amanha) */
-        if (late && T.spend >= 1 && T.sales == 0 && T.fbp == 0 && T.ic < cfg.icMany && !(T.clicks > 0 && T.cpc <= cfg.cpcLow) && !Object.keys(c.d).some(k => k < B.today && c.d[k].spend >= 1)) {
+        if (late && T.spend >= 1 && T.sales == 0 && T.fbpRaw == 0 && T.ic < cfg.icMany && !(T.clicks > 0 && T.cpc <= cfg.cpcLow) && !Object.keys(c.d).some(k => k < B.today && c.d[k].spend >= 1)) {
           if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }
           out.push(Object.assign({ type: 'pause', why: 'Criativo novo, primeiro dia: às 23h30 gastou ' + brl(T.spend) + ' sem vender, com poucas finalizações (' + T.ic + ') e CPC ' + brl(T.cpc) + '. Não espero até amanhã.' }, base)); continue;
         }
         /* 1. desativar: ontem nao vendeu E hoje gastou o limite sem vender */
-        if (T.spend >= L && T.sales == 0 && T.fbp == 0) {
+        if (T.spend >= L && T.sales == 0 && T.fbpRaw == 0) {
           if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }
           if (soldY) { notes.push({ cid: c.cid, k: 'hold', t: nm + ': gastou ' + brl(T.spend) + ' sem vender hoje, mas vendeu ontem. Não mexo; se amanhã também não vender, desativo.' }); idle[c.cid] = 'Vendeu ontem e hoje ainda não vendeu (gastou ' + brl(T.spend) + '). Não aumento nem desativo.'; continue }
           if (hasY) { out.push(Object.assign({ type: 'pause', why: 'Ontem não vendeu e hoje gastou ' + brl(T.spend) + ' sem vender.' }, base)); continue }
@@ -189,7 +189,7 @@
           out.push(Object.assign({ type: 'pause', why: 'Criativo novo gastou ' + brl(T.spend) + ' sem vender.' }, base)); continue;
         }
         /* 2. clique absurdamente caro, sem vender ontem nem hoje */
-        if (!grace && !soldY && T.spend >= L && T.clicks >= 3 && T.cpc >= cfg.cpcMax && T.sales == 0 && T.fbp == 0) { out.push(Object.assign({ type: 'pause', why: 'CPC de ' + brl(T.cpc) + ' está muito fora do normal e não vendeu ontem nem hoje.' }, base)); continue }
+        if (!grace && !soldY && T.spend >= L && T.clicks >= 3 && T.cpc >= cfg.cpcMax && T.sales == 0 && T.fbpRaw == 0) { out.push(Object.assign({ type: 'pause', why: 'CPC de ' + brl(T.cpc) + ' está muito fora do normal e não vendeu ontem nem hoje.' }, base)); continue }
         if (trackGap) { idle[c.cid] = 'O Facebook registrou compras que não bateram com pedidos (confira a UTM). Não mexo.'; continue }
         if (c.db <= 0) { idle[c.cid] = 'Sem orçamento diário para eu mexer.'; continue }
         if (late) { idle[c.cid] = 'Depois das 23h30 não aumento nada: o orçamento volta ao original.'; continue }
@@ -214,7 +214,7 @@
           if (c.db < cfg.ask && to > cfg.ask) to = cfg.ask;
           if (to > c.db) {
             const atCeil = c.db >= cfg.ask;
-            out.push(Object.assign({ type: 'scale', from: c.db, to, why: st.why + (atCeil ? ' O orçamento já está no teto de ' + brl(cfg.ask) + ': preciso da sua autorização.' : to == cfg.ask && st.to > cfg.ask ? ' Parei no teto de ' + brl(cfg.ask) + '.' : ''), baseT, fbBase, n: nd + 1, ceil: atCeil }, base));
+            out.push(Object.assign({ type: 'scale', from: c.db, to, why: st.why + (T.fbpRaw > T.fbp ? ' (O Facebook marcou ' + T.fbpRaw + ' compras, mas só ' + T.ic + ' finalizações: o resto é upsell/bump e não conta.)' : '') + (atCeil ? ' O orçamento já está no teto de ' + brl(cfg.ask) + ': preciso da sua autorização.' : to == cfg.ask && st.to > cfg.ask ? ' Parei no teto de ' + brl(cfg.ask) + '.' : ''), baseT, fbBase, n: nd + 1, ceil: atCeil }, base));
             continue;
           }
         }
@@ -341,6 +341,7 @@
     L.push('Se a campanha vender, eu aumento o orçamento na hora, a cada venda nova, sem esperar.');
     L.push('Abaixo de ' + n0(c.small) + ', cada venda dobra o orçamento (15 → 30 → 60), sem olhar o CPC.');
     L.push('De ' + n0(c.small) + ' até ' + n0(c.high) + ': CPC abaixo de ' + b(c.cpcVery) + ' (muito bom ou maravilhoso) e bons horários dobram (60 → 120); CPC até ' + b(c.cpcOk) + ' sobe 50% (60 → 90); CPC mais caro sobe só 30%.');
+    L.push('Compra que o Facebook marca acima das finalizações de compra é upsell ou order bump: eu conto no máximo uma venda por finalização. 2 finalizações e 3 compras = 2 vendas.');
     L.push('Se o CPC passa de ' + b(c.cpcOk) + ', mas mais da metade dos cliques chega no checkout, eu trato como CPC bom.');
     L.push('De ' + n0(c.high) + ' para cima eu subo em passos menores (mais 15%, 20% se o CPC for maravilhoso, ou 8% se o CPC for caro), olhando também o custo por venda (até ' + b(c.cpaMax) + ').');
     L.push('Meu teto de orçamento é ' + n0(c.ask) + '. Quando a campanha chega nele, eu marco "Teto do Apex" e peço a sua autorização para passar.');
