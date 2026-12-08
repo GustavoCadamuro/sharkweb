@@ -86,4 +86,4 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 
 ## Linhas gigantes (mais de 6000 caracteres)
 
-102 (6k), 1103 (7k), 3605 (121k)
+102 (6k), 3605 (121k)
