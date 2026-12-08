@@ -19,7 +19,7 @@ if not exist "%DIR%\electron\electron.exe" (
 echo Copiando o programa...
 xcopy "%SRC%" "%DIR%\electron\resources\app\" /E /I /Y /Q >nul
 echo Criando atalho na area de trabalho...
-powershell -NoProfile -Command "$d=[Environment]::GetFolderPath('Desktop');Remove-Item ($d+'\Criador de Paginas.lnk') -ErrorAction SilentlyContinue;$s=(New-Object -ComObject WScript.Shell).CreateShortcut($d+'\Shark Lab.lnk');$s.TargetPath='%DIR%\electron\electron.exe';$s.WorkingDirectory='%DIR%\electron';$s.IconLocation='%DIR%\electron\resources\app\shark.ico';$s.Save()"
+powershell -NoProfile -Command "$d=[Environment]::GetFolderPath('Desktop');Remove-Item ($d+'\Criador de Paginas.lnk') -ErrorAction SilentlyContinue;$s=(New-Object -ComObject WScript.Shell).CreateShortcut($d+'\Shark Lab.lnk');$s.TargetPath='%DIR%\electron\electron.exe';$s.WorkingDirectory='%DIR%\electron';$s.IconLocation='%DIR%\electron\resources\app\shark2.ico';$s.Save()"
 ie4uinit.exe -show >nul 2>&1
 echo.
 echo Pronto! Abra pelo atalho "Shark Lab" na area de trabalho.
