@@ -98,7 +98,7 @@ function diffSnap(dir,files){const now={};for(const r of walk(dir,'',[])){const 
 function restoreBk(dir,bkDir){const was=walk(path.join(bkDir,'files'),'',[]);
   for(const r of was){const o=path.join(dir,r);fs.mkdirSync(path.dirname(o),{recursive:true});fs.copyFileSync(path.join(bkDir,'files',r),o)}
   let snapList=null;try{snapList=JSON.parse(fs.readFileSync(path.join(bkDir,'list.json'),'utf8'))}catch{}
-  if(snapList)for(const r of walk(dir,'',[]))if(!snapList.includes(r)){try{fs.rmSync(path.join(dir,r),{force:true})}catch{}}
+  if(snapList)for(const r of walk(dir,'',[]))if(!snapList.includes(r)&&TEXT.test(r)&&!/^_sl/.test(r)){try{fs.rmSync(path.join(dir,r),{force:true})}catch{}}
   try{const m=JSON.parse(fs.readFileSync(path.join(bkDir,'imgs.json'),'utf8'));for(const r of Object.keys(m)){const o=path.join(dir,r),sf=path.join(IMGDIR,m[r]);if(!fs.existsSync(sf))continue;let ok=false;try{ok=hashOf(fs.readFileSync(o))===m[r]}catch{}if(!ok){fs.mkdirSync(path.dirname(o),{recursive:true});fs.copyFileSync(sf,o)}}}catch{}}
 /* a pagina "quebrou"? compara como ela carregava antes e depois da mudanca */
 function brokenWhy(a,b){if(!a||!b)return'';
@@ -241,10 +241,15 @@ module.exports=function setup(ipcMain,H){
     const ps="Add-Type -Namespace W -Name K -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte b, byte s, uint f, UIntPtr e);';[W.K]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W.K]::keybd_event(0x48,0,0,[UIntPtr]::Zero);Start-Sleep -Milliseconds 60;[W.K]::keybd_event(0x48,0,2,[UIntPtr]::Zero);[W.K]::keybd_event(0x5B,0,2,[UIntPtr]::Zero)";
     try{const p=spawn('powershell.exe',['-NoProfile','-NonInteractive','-WindowStyle','Hidden','-Command',ps],{windowsHide:true});p.on('error',()=>res({ok:false}));p.on('close',c=>res({ok:c===0}))}catch{res({ok:false})}}));
 
-  ipcMain.handle('cc:undo',(_,{id,bk})=>{try{if(!okId(id)||!/^[\w-]+$/.test(String(bk||'')))return{ok:false,error:'cópia inválida'};
+  /* desfazer/refazer da Nexo: antes de voltar, guarda o estado atual (para poder refazer) */
+  const swapBk=(id,bk)=>{try{if(!okId(id)||!/^[\w-]+$/.test(String(bk||'')))return{ok:false,error:'cópia inválida'};
     const bkDir=path.join(BK(),id,bk),mf=path.join(bkDir,'meta.json');if(!fs.existsSync(mf))return{ok:false,error:'Não tenho mais a cópia desta alteração.'};
     const meta=JSON.parse(fs.readFileSync(mf,'utf8')),dir=path.join(H.MD(),id);if(!fs.existsSync(dir))return{ok:false,error:'Página não encontrada.'};
+    const nb=Date.now()+'-'+Math.random().toString(36).slice(2,6),nd=path.join(BK(),id,nb);
+    try{const files=snapshot(dir,nd);fs.writeFileSync(path.join(nd,'imgs.json'),JSON.stringify(Object.fromEntries(Object.entries(files).filter(([r,o])=>o.img&&o.h).map(([r,o])=>[r,o.h]))));fs.writeFileSync(path.join(nd,'list.json'),JSON.stringify(Object.keys(files)));let ops=null;try{ops=JSON.parse(fs.readFileSync(path.join(dir,'_sl_ops.json'),'utf8'))}catch{}fs.writeFileSync(path.join(nd,'meta.json'),JSON.stringify({ops,time:Date.now(),swap:1}))}catch(er){try{fs.rmSync(nd,{recursive:true,force:true})}catch{}return{ok:false,error:'Não consegui guardar a cópia: '+String(er.message||er)}}
     restoreBk(dir,bkDir);
-    if(Array.isArray(meta.ops))fs.writeFileSync(path.join(dir,'_sl_ops.json'),JSON.stringify(meta.ops));fs.rmSync(bkDir,{recursive:true,force:true});return{ok:true,ops:Array.isArray(meta.ops)?meta.ops:null}}catch(e){return{ok:false,error:String(e.message||e)}}});
+    if(Array.isArray(meta.ops))fs.writeFileSync(path.join(dir,'_sl_ops.json'),JSON.stringify(meta.ops));fs.rmSync(bkDir,{recursive:true,force:true});return{ok:true,ops:Array.isArray(meta.ops)?meta.ops:null,bk:nb}}catch(e){return{ok:false,error:String(e.message||e)}}};
+  ipcMain.handle('cc:undo',(_,{id,bk})=>swapBk(id,bk));
+  ipcMain.handle('cc:redo',(_,{id,bk})=>swapBk(id,bk));
 };
 module.exports._h={findBin,cleanEnv,needShell,sendIn,status};module.exports._t={snapshot,diffSnap,walk,cleanJunk,pageMap,timingSig,intentOf,sendIn};module.exports.cleanJunk=cleanJunk;
