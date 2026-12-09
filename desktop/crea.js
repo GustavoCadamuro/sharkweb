@@ -201,7 +201,7 @@ module.exports=function setup(ipcMain,H){
       p.on('error',x=>res({ok:false,error:String(x.message||x)}));
       p.on('close',()=>{const all=Buffer.concat(out);res(all.length?{ok:true,dur:pr.dur,video:pr.video,peaks:all.toString('base64')}:{ok:false,error:'Não consegui ler o áudio deste arquivo.'})})})}catch(x){return{ok:false,error:String(x&&x.message||x)}}});
 
-  ipcMain.handle('ed:export',async(e,{id,clips,files,fmt,q,name,sz,loud,mus,dest})=>{
+  ipcMain.handle('ed:export',async(e,{id,clips,files,fmt,q,name,sz,loud,mus,dest,res,fps})=>{
     id=String(id||Date.now());const wc=e.sender;const j={ps:[],canceled:0};J.set(id,j);const reg=p=>j.ps.push(p);
     const ev=(pct,txt)=>send(wc,'av:evt',{k:'job',id,pct:Math.max(0,Math.min(100,Math.round(pct))),txt});
     const fail=m=>{J.delete(id);return{ok:false,error:m,canceled:j.canceled}};
@@ -215,15 +215,18 @@ module.exports=function setup(ipcMain,H){
       for(const k of used){info[k]=await probe(F.get(k).path);if(info[k].video)anyV=true}
       /* v63.85: so audio tambem sai em MP4 (imagem preta) */
       const wantV=fmt=='mp4',segs=[];let cur=0;
-      const SZ={v:[1080,1920],q:[1080,1080],h:[1280,720]}[sz]||[1280,720],VW=SZ[0],VH=SZ[1];
+      /* v63.119: qualidade em p (360 a 4K), tamanho igual ao do video por padrao, 60 fps */
+      const RS=[360,480,720,1080,1440,2160].includes(+res)?+res:(sz?1080:720),FPS=[24,25,30,60].includes(+fps)?+fps:30,ev2=n=>Math.max(2,Math.round(n/2)*2);let AR=sz=='v'?9/16:sz=='q'?1:sz=='h'?16/9:0;
+      if(!AR){const fv=used.find(k=>info[k].video&&info[k].w);AR=fv?info[fv].w/info[fv].h:9/16}
+      const VW=AR<1?ev2(RS):ev2(RS*AR),VH=AR<1?ev2(RS/AR):ev2(RS);
       const tempo=sp=>{if(Math.abs(sp-1)<1e-3)return'';const o=[];let r=sp;while(r>2.0001){o.push('atempo=2');r/=2}while(r<0.4999){o.push('atempo=0.5');r/=0.5}o.push('atempo='+r.toFixed(4));return','+o.join(',')};
       for(const c of C){const d=(c.b-c.a)/c.sp;if(c.t>cur+.004)segs.push({gap:1,d:c.t-cur});segs.push({c,d});cur=Math.max(cur,c.t)+d}
       const f3=n=>n.toFixed(3),idx=Object.fromEntries(used.map((k,i)=>[k,i]));let fc='';
       segs.forEach((s,k)=>{const d=s.d;
-        if(s.gap){fc+=`anullsrc=r=44100:cl=stereo:d=${f3(d)},asetpts=PTS-STARTPTS[a${k}];`;if(wantV)fc+=`color=c=black:s=${VW}x${VH}:r=30:d=${f3(d)},format=yuv420p[v${k}];`;return}
+        if(s.gap){fc+=`anullsrc=r=44100:cl=stereo:d=${f3(d)},asetpts=PTS-STARTPTS[a${k}];`;if(wantV)fc+=`color=c=black:s=${VW}x${VH}:r=${FPS}:d=${f3(d)},format=yuv420p[v${k}];`;return}
         const c=s.c,i=idx[c.f],inf=info[c.f],fd=Math.min(.008,d/2);
         fc+=inf.audio?`[${i}:a]atrim=start=${f3(c.a)}:end=${f3(c.b)},asetpts=PTS-STARTPTS${tempo(c.sp)}${Math.abs(c.vol-1)>1e-3?',volume='+c.vol.toFixed(3):''},aresample=44100,aformat=channel_layouts=stereo,afade=t=in:st=0:d=${fd},afade=t=out:st=${f3(Math.max(0,d-fd))}:d=${fd}[a${k}];`:`anullsrc=r=44100:cl=stereo:d=${f3(d)},asetpts=PTS-STARTPTS[a${k}];`;
-        if(wantV)fc+=inf.video?`[${i}:v]trim=start=${f3(c.a)}:end=${f3(c.b)},setpts=(PTS-STARTPTS)/${c.sp.toFixed(4)},scale=${VW}:${VH}:force_original_aspect_ratio=decrease,pad=${VW}:${VH}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=yuv420p[v${k}];`:`color=c=black:s=${VW}x${VH}:r=30:d=${f3(d)},format=yuv420p[v${k}];`});
+        if(wantV)fc+=inf.video?`[${i}:v]trim=start=${f3(c.a)}:end=${f3(c.b)},setpts=(PTS-STARTPTS)/${c.sp.toFixed(4)},scale=${VW}:${VH}:force_original_aspect_ratio=decrease,pad=${VW}:${VH}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=${FPS},format=yuv420p[v${k}];`:`color=c=black:s=${VW}x${VH}:r=${FPS}:d=${f3(d)},format=yuv420p[v${k}];`});
       fc+=wantV?segs.map((_,k)=>`[v${k}][a${k}]`).join('')+`concat=n=${segs.length}:v=1:a=1[vo][ao0]`:segs.map((_,k)=>`[a${k}]`).join('')+`concat=n=${segs.length}:v=0:a=1[ao0]`;
       const tot=segs.reduce((s,x)=>s+x.d,0);let AL='ao0';
       /* v63.116 FinCut: voz alta (padrao anuncio) e musica de fundo */
@@ -233,7 +236,7 @@ module.exports=function setup(ipcMain,H){
       fc=fc.replace(/;+$/,'');
       if(AL!='ao')fc+=`;[${AL}]anull[ao]`;const jd=path.join(OUT(),id);fs.mkdirSync(jd,{recursive:true});const sf=path.join(jd,'f.txt');fs.writeFileSync(sf,fc);
       const base=String(name||'Áudio editado').replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,90)||'Áudio editado',out=path.join(jd,base+'.'+fmt);
-      const AQ={alta:['-q:a','0'],media:['-q:a','2'],baixa:['-q:a','5']}[q],AB={alta:'256k',media:'192k',baixa:'128k'}[q],CRF={alta:'18',media:'22',baixa:'27'}[q];
+      const AQ={alta:['-q:a','0'],media:['-q:a','2'],baixa:['-q:a','5']}[q],AB={alta:'256k',media:'192k',baixa:'128k'}[q],CRF=res?(RS>=1440?'20':RS<=480?'24':'20'):{alta:'18',media:'22',baixa:'27'}[q];
       const a=['-y'].concat(...used.map(k=>['-i',F.get(k).path]),mz?['-stream_loop','-1','-i',mz.path]:[],['-filter_complex_script',sf]).concat(wantV?['-map','[vo]','-map','[ao]','-c:v','libx264','-preset','veryfast','-crf',CRF,'-pix_fmt','yuv420p','-c:a','aac','-b:a',AB,'-movflags','+faststart']:['-map','[ao]'].concat(fmt=='wav'?['-c:a','pcm_s16le']:fmt=='m4a'?['-c:a','aac','-b:a',AB]:['-c:a','libmp3lame'].concat(AQ)),[out]);
       ev(4,'Exportando…');const r=await ff(a,{reg,onTime:t=>ev(4+Math.min(1,t/(tot||1))*95,'Exportando…')});try{fs.rmSync(sf,{force:true})}catch{}
       if(process.env.SL_FFDBG&&!r.ok)try{fs.writeFileSync(process.env.SL_FFDBG,fc+'\n----\n'+(r.err||r.error||JSON.stringify(r)))}catch{}if(j.canceled)return fail('Parado.');if(!r.ok)return fail('Não consegui exportar. Confira se os arquivos ainda estão no mesmo lugar.');
@@ -247,7 +250,7 @@ module.exports=function setup(ipcMain,H){
   function ff(args,o){o=o||{};return new Promise(res=>{let er='',p;try{p=spawn(ffExe(),args,{windowsHide:true})}catch(x){return res({ok:false,err:String(x.message||x)})}
     if(o.reg)o.reg(p);p.stderr.on('data',d=>{er+=d;if(er.length>200000)er=er.slice(-100000);if(o.onTime){const m=String(d).match(/time=(\d+):(\d+):(\d+\.?\d*)/g);if(m){const t=m[m.length-1].match(/(\d+):(\d+):(\d+\.?\d*)/);o.onTime(+t[1]*3600+ +t[2]*60+ +t[3])}}});
     p.on('error',x=>res({ok:false,err:String(x.message||x)}));p.on('close',c=>res({ok:c===0,err:er,code:c}))})}
-  const probe=async f=>{const r=await ff(['-hide_banner','-i',f]);const m=/Duration:\s*(\d+):(\d+):(\d+\.?\d*)/.exec(r.err||'');return{dur:m?+m[1]*3600+ +m[2]*60+ +m[3]:0,video:/Stream #\d+:\d+.*Video:/.test(r.err||'')&&!/Video:\s*(mjpeg|png)/.test(r.err||''),audio:/Stream #\d+:\d+.*Audio:/.test(r.err||'')}};
+  const probe=async f=>{const r=await ff(['-hide_banner','-i',f]);const m=/Duration:\s*(\d+):(\d+):(\d+\.?\d*)/.exec(r.err||'');const vm=/Stream #\d+:\d+.*Video:.*?\b(\d{2,5})x(\d{2,5})\b/.exec(r.err||''),rot=/rotat(?:e\s*:\s*|ion of\s*)(-?\d+)/.exec(r.err||''),sw=rot&&Math.abs(+rot[1])%180==90;return{w:vm?+(sw?vm[2]:vm[1]):0,h:vm?+(sw?vm[1]:vm[2]):0,dur:m?+m[1]*3600+ +m[2]*60+ +m[3]:0,video:/Stream #\d+:\d+.*Video:/.test(r.err||'')&&!/Video:\s*(mjpeg|png)/.test(r.err||''),audio:/Stream #\d+:\d+.*Audio:/.test(r.err||'')}};
 
   const AC=require('./acut.js');
   /* le o wav de 16 kHz mono (16 bits) como numeros de -1 a 1 */

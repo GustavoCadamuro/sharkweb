@@ -26,8 +26,20 @@ ok('refazer: nexo voltou',(await H())=='Novo Título Top',await H());
 ok('refazer: edicoes voltaram',(await ev("cur.ops.length"))==n0,await ev("cur.ops.length"));
 await ev("undo();0");for(let i=0;i<20&&await ev("hqN>0");i++)await sl(150);await sl(2500);
 ok('undo depois do redo tira 1 manual',(await ev("cur.ops.length"))==n0-1&&(await H())=='Novo Título Top');
+// desfazer na hora (sem recarregar a pagina)
+await F("(()=>{const e=document.getElementById('btn');for(const t of ['mousedown','mouseup','click'])e.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,view:window}));return 1})()");await sl(500);
+await ev("bDesign(9);0");await sl(1200);const fr0=await ev("document.querySelector('#fr').src");const nA=await ev("cur.ops.length");
+const t0=Date.now();await ev("undo();0");let tt=0;for(let i=0;i<60;i++){if((await ev("cur.ops.length"))==nA-1&&!(await ev("hqN"))){tt=Date.now()-t0;break}await sl(25)}
+ok('desfazer instantaneo (<700ms)',tt>0&&tt<700,tt+'ms');ok('sem recarregar a pagina',(await ev("!pend||pend.bg"))&&(await ev("document.querySelector('#fr').src"))==fr0);
+await ev("redo();0");await sl(600);ok('refazer instantaneo',(await ev("cur.ops.length"))==nA);
+// Publicar so azul se a pagina mudou de verdade
+await ev("cur.pub=1;cur.pubN=cur.ops.length;cur.pubSig=sigOf(cur.ops);cur.cdirty=0;0");
+ok('publicado: nada pendente',!(await ev("dirty()")));
+await ev("cur.ops.push({op:'dup',path:[0,1],t:1,t0:1});cur.ops.push({op:'rm',path:[0,1],t:2,t0:2});0");ok('duplicou e apagou o original: nada pendente',!(await ev("dirty()")));
+await ev("cur.ops.splice(-2);cur.ops.push({op:'dup',path:[0,1],t:1,t0:1});cur.ops.push({op:'rm',path:[0,2],t:2,t0:2});0");ok('duplicou e apagou a copia: nada pendente',!(await ev("dirty()")));
+await ev("cur.ops.splice(-2);cur.ops.push({op:'dup',path:[0,1],t:1,t0:1});0");ok('so duplicou: pendente',await ev("dirty()"));await ev("cur.ops.splice(-1);0");
 // historico
-await ev("histToggle();0");await sl(300);const ht=await ev("document.querySelector('#hist').innerText");
+await ev("undo();0");await sl(900);await ev("histToggle();0");await sl(300);const ht=await ev("document.querySelector('#hist').innerText");
 ok('historico mostra Nexo, Atual e original',/Nexo/.test(ht)&&/Atual/.test(ht)&&/Página original/.test(ht),JSON.stringify(ht.slice(0,300)));
 try{const im=await w.webContents.capturePage();fs.writeFileSync('/tmp/h184.png',im.toPNG())}catch{}
 ok('historico com refazer ativo',await ev("!document.querySelector('#hist .hvb button:nth-child(2)').disabled"));
