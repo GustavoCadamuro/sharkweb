@@ -160,7 +160,7 @@
     for (const c of Object.values(B.camps)) {
       const nm = c.name || ('Campanha ' + c.cid);
       if (cfg.locked[c.cid]) { if (c.on) idle[c.cid] = 'Está com 🔒 Não mexer.'; continue }
-      const T = c.T, Y = c.Y, p = c.prod; let L = limFor(cfg, mem, c.prod); if (c.db > 0 && c.db * .95 < L) L = rnd(c.db * .95, 2); /* o limite nunca fica acima do orcamento diario: campanha que gastou o orcamento sem vender pode ser desativada */
+      const T = c.T, Y = c.Y, p = c.prod; let L = limFor(cfg, mem, c.prod); const LF = c.db > 0 ? Math.min(L, c.db) : L; /* criativo novo so e julgado depois de gastar o limite INTEIRO (ex.: R$ 15) */ if (c.db > 0 && c.db * .95 < L) L = rnd(c.db * .95, 2); /* o limite nunca fica acima do orcamento diario: campanha que gastou o orcamento sem vender pode ser desativada */
       const ageMin = c.ct ? (now - c.ct) / 60000 : 1e9;
       const base = { cid: c.cid, name: nm, prod: p, nums: { spend: rnd(T.spend), sales: T.main, cpa: rnd(T.cpa), cpc: rnd(T.cpc), ic: T.ic, profit: rnd(T.profit), ySpend: rnd(Y.spend), yProfit: rnd(Y.profit), lim: L } };
       if (c.on) {
@@ -170,12 +170,12 @@
         const man = mem.man[c.cid], grace = !!(man && now - man.at < cfg.graceH * H);
         const hasY = Y.spend >= 1, soldY = Y.sales > 0 || Y.fbpRaw > 0, fbGap = T.fbpRaw >= 3 && T.fbpRaw >= 2 * T.main + 2, trackGap = T.fbpRaw >= 2 && T.sales == 0;
         /* 0. primeiro dia do criativo foi ontem: gastou o limite sem vender e sem sinais bons -> desativa na virada do dia */
-        if (hasY && !soldY && Y.spend >= L && T.sales == 0 && T.fbpRaw == 0 && Y.ic < cfg.icMany && !(Y.clicks > 0 && Y.cpc <= cfg.cpcLow) && !Object.keys(c.d).some(k => k < B.yday && c.d[k].spend >= 1)) {
+        if (hasY && !soldY && Y.spend >= LF - .01 && T.sales == 0 && T.fbpRaw == 0 && Y.ic == 0 && !(Y.clicks > 0 && Y.cpc <= cfg.cpcLow) && !Object.keys(c.d).some(k => k < B.yday && c.d[k].spend >= 1)) {
           if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }
           out.push(Object.assign({ type: 'pause', why: 'Criativo novo: ontem foi o primeiro dia, gastou ' + brl(Y.spend) + ' sem vender e sem sinais bons (checkouts ' + Y.ic + ', CPC ' + brl(Y.cpc) + ').' }, base)); continue;
         }
         /* 0b. primeiro dia do criativo e ja sao 23h30: sem venda, poucas finalizacoes e CPC nao baixo -> desativa agora (nao espera amanha) */
-        if (late && T.spend >= 1 && T.sales == 0 && T.fbpRaw == 0 && T.ic < cfg.icMany && !(T.clicks > 0 && T.cpc <= cfg.cpcLow) && !Object.keys(c.d).some(k => k < B.today && c.d[k].spend >= 1)) {
+        if (late && T.spend >= LF - .01 && T.sales == 0 && T.fbpRaw == 0 && T.ic == 0 && !(T.clicks > 0 && T.cpc <= cfg.cpcLow) && !Object.keys(c.d).some(k => k < B.today && c.d[k].spend >= 1)) {
           if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }
           out.push(Object.assign({ type: 'pause', why: 'Criativo novo, primeiro dia: às 23h30 gastou ' + brl(T.spend) + ' sem vender, com poucas finalizações (' + T.ic + ') e CPC ' + brl(T.cpc) + '. Não espero até amanhã.' }, base)); continue;
         }
@@ -184,9 +184,10 @@
           if (grace) { idle[c.cid] = 'Você mexeu há pouco: espero ' + cfg.graceH + ' horas antes de julgar.'; continue }
           if (soldY) { notes.push({ cid: c.cid, k: 'hold', t: nm + ': gastou ' + brl(T.spend) + ' sem vender hoje, mas vendeu ontem. Não mexo; se amanhã também não vender, desativo.' }); idle[c.cid] = 'Vendeu ontem e hoje ainda não vendeu (gastou ' + brl(T.spend) + '). Não aumento nem desativo.'; continue }
           if (hasY) { out.push(Object.assign({ type: 'pause', why: 'Ontem não vendeu e hoje gastou ' + brl(T.spend) + ' sem vender.' }, base)); continue }
-          const lowCpc = T.clicks > 0 && T.cpc <= cfg.cpcLow;
-          if (T.ic >= cfg.icMany && lowCpc) { notes.push({ cid: c.cid, k: 'hold', t: nm + ': criativo novo com ' + T.ic + ' checkouts e CPC baixo. Deixei mais um dia.' }); idle[c.cid] = 'Criativo novo com ' + T.ic + ' checkouts e CPC baixo: deixo mais um dia.'; continue }
-          out.push(Object.assign({ type: 'pause', why: 'Criativo novo gastou ' + brl(T.spend) + ' sem vender.' }, base)); continue;
+          /* criativo novo (1o dia): com finalizacao de compra testa mais um dia; sem nenhuma, so desativa depois de gastar o limite inteiro */
+          if (T.ic >= 1) { notes.push({ cid: c.cid, k: 'hold', t: nm + ': criativo novo com ' + T.ic + ' finalização(ões) de compra. Deixo testar mais um dia.' }); idle[c.cid] = 'Criativo novo com ' + T.ic + ' finalização(ões) de compra: testa mais um dia.'; continue }
+          if (T.spend < LF - .01) { idle[c.cid] = 'Criativo novo: só julgo depois de gastar ' + brl(LF) + ' (gastou ' + brl(T.spend) + ').'; continue }
+          out.push(Object.assign({ type: 'pause', why: 'Criativo novo gastou ' + brl(T.spend) + ' sem vender e sem nenhuma finalização de compra.' }, base)); continue;
         }
         /* 2. clique absurdamente caro, sem vender ontem nem hoje */
         if (!grace && !soldY && T.spend >= L && T.clicks >= 3 && T.cpc >= cfg.cpcMax && T.sales == 0 && T.fbpRaw == 0) { out.push(Object.assign({ type: 'pause', why: 'CPC de ' + brl(T.cpc) + ' está muito fora do normal e não vendeu ontem nem hoje.' }, base)); continue }
@@ -352,7 +353,7 @@
     L.push('Só desativo campanha que não vendeu ontem e também não vendeu hoje, depois de gastar ' + b(c.cpaMax) + ' hoje sem vender.');
     L.push('Campanha que vendeu ontem e hoje ainda não vendeu: não aumento nem desativo.');
     L.push('Campanha que está vendendo hoje eu nunca desativo, nem por CPC.');
-    L.push('Campanha nova (sem dia de ontem) que gasta ' + b(c.cpaMax) + ' sem vender eu desativo, a menos que tenha ' + c.icMany + ' ou mais checkouts e CPC até ' + b(c.cpcLow) + '.');
+    L.push('Criativo novo (1º dia): com qualquer finalização de compra ele testa mais um dia. Só desativo se gastar ' + b(c.cpaMax) + ' inteiros sem nenhuma finalização de compra; nunca antes disso.');
     L.push('Se o CPC passa de ' + b(c.cpcMax) + ' sem nenhuma venda ontem nem hoje, eu desativo.');
     L.push('Orçamento acima de ' + n0(c.high) + ': se nas últimas 3 horas gastou ao menos ' + n0(c.winMin) + ' com prejuízo e o dia custa mais de ' + b(c.cpaMax) + ' por venda, eu diminuo ' + Math.round(c.cut * 100) + '%, no máximo uma vez a cada 3 horas, e nunca abaixo do dobro do original.');
     L.push('Se você mudar o orçamento na mão, eu respeito, anoto no Histórico e espero 3 horas antes de julgar de novo.');

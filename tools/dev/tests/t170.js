@@ -24,7 +24,7 @@ ok('anel quase cheio fica vermelho',await ev("(()=>{const c=[...document.querySe
 U.note({status:'allowed',rateLimitType:'seven_day',utilization:.3,resetsAt:Math.floor(Date.now()/1000)+86400*3});
 // ---- inicio ----
 await ev("go('cri');0");await sl(1200);await ev("ccS={installed:true,loggedIn:true};0");
-ok('inicio tem 6 cartoes (inclui FinCut)',await ev("document.querySelectorAll('.vxcd').length==6&&/FinCut/.test(document.querySelector('.vxcards').textContent)"));
+ok('inicio tem 7 cartoes (inclui FinCut e Converter)',await ev("document.querySelectorAll('.vxcd').length==7&&/FinCut/.test(document.querySelector('.vxcards').textContent)"));
 ok('descricoes curtas (ate 60 letras)',await ev("[...document.querySelectorAll('.vxcd>span:not(.vxi)')].every(s=>s.textContent.length<=60)"));
 // ---- variacoes: configuracao ----
 await ev("vxGoTab('var');0");await sl(500);

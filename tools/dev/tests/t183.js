@@ -44,7 +44,7 @@ await ev("cr.ed.xn='mus test';cr.ed.xf='mp3';cr.ed.loud=0;cr.ed.mus={path:'"+A+"
 for(let i=0;i<120&&!fs.existsSync(DL+'/mus test.mp3');i++)await sl(250);ok('exportar com música de fundo',fs.existsSync(DL+'/mus test.mp3'));
 // voltar: edição salva em bloco com capa
 await ev("finBack();0");await sl(1500);
-ok('voltar mostra a edição em bloco',await ev("document.querySelectorAll('.fnc').length==1&&/Edição 1/.test(document.querySelector('.fnc').innerText)&&!!document.querySelector('.fnx')"));
+ok('voltar mostra a edição em bloco',await ev("document.querySelectorAll('.fnc').length==1&&/mus test/.test(document.querySelector('.fnc').innerText)&&!!document.querySelector('.fnx')"));
 for(let i=0;i<20&&!(await ev("!!FN.ps[0].cover"));i++)await sl(300);
 ok('capa tirada do vídeo',await ev("/^data:image\\/jpeg/.test(FN.ps[0].cover||'')"));
 await ev("finDup(FN.ps[0].id);0");await sl(300);ok('duplicar',await ev("FN.ps.filter(p=>!p.del).length==2"));

@@ -23,10 +23,10 @@ await ev("cr.ed.t=1.5;edSplit();cr.ed.t=3;edSplit();0");await sl(200);const nc=a
 await ev("(()=>{const L=cr.ed.clips.slice().sort((a,b)=>a.t-b.t);cr.ed.sel=L[1].id;cr.ed.msel=[L[1].id];edDelSel();const R=cr.ed.clips.slice().sort((a,b)=>a.t-b.t);R[1].t=edEnd(R[0]);edAfter()})();0");await sl(300);
 ok('cortou e removeu o meio',nc==3&&(await ev("cr.ed.clips.length"))==2&&Math.abs((await ev("edDur()"))-4.5)<0.1,nc+' '+(await ev("edDur()")));
 try{await w.webContents.capturePage().then(im=>fs.writeFileSync('/tmp/f185.png',im.toPNG()))}catch{}
-await ev("cr.ed.t=1.0;edPlay();window.__lg=[];window.__li=setInterval(()=>{const v=document.querySelector('#edv');__lg.push([cr.ed.t.toFixed(2),v.currentTime.toFixed(2),v.paused?1:0,v.seeking?1:0,v.readyState,cr.ed.cc?1:0])},100);0");await sl(1700);
-const st=JSON.parse(await ev("JSON.stringify({t:cr.ed.t,on:cr.ed.on,p:document.querySelector('#edv').paused,ct:document.querySelector('#edv').currentTime})"));
+await ev("cr.ed.t=1.0;edPlay();window.__lg=[];window.__li=setInterval(()=>{const v=edVA();__lg.push([cr.ed.t.toFixed(2),v.currentTime.toFixed(2),v.paused?1:0,v.seeking?1:0,v.readyState,cr.ed.cc?1:0])},100);0");await sl(1700);
+const st=JSON.parse(await ev("JSON.stringify({t:cr.ed.t,on:cr.ed.on,p:edVA().paused,ct:edVA().currentTime})"));
 ok('toca passando pelo corte (video andando depois do corte)',st.on&&!st.p&&st.t>1.9&&st.ct>3.2,JSON.stringify(st));
-await ev("edStop();0");await sl(300);await ev("edPlay();0");await sl(900);const st2=JSON.parse(await ev("JSON.stringify({t:cr.ed.t,p:document.querySelector('#edv').paused})"));
+await ev("edStop();0");await sl(300);await ev("edPlay();0");await sl(900);const st2=JSON.parse(await ev("JSON.stringify({t:cr.ed.t,p:edVA().paused})"));
 console.log('LOG',await ev("clearInterval(__li);JSON.stringify(__lg)"));ok('pausa e volta a tocar',!st2.p&&st2.t>st.t+0.4,JSON.stringify(st2));await ev("edStop();0");
 // exportar: janela simples
 await ev("edExpOpen();0");await sl(400);const tx=await ev("document.querySelector('.ov .edex').innerText");try{await w.webContents.capturePage().then(im=>fs.writeFileSync('/tmp/x185.png',im.toPNG()))}catch{}console.log('HTML',(await ev("document.querySelector('.ov .edex').outerHTML")).slice(0,600));

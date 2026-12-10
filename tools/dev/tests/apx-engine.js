@@ -26,7 +26,8 @@ T('c2 so age se disser observe:false',A.conf({observe:false}).observe===false);
 T('c3 teto padrao 200, abaixo de 60 dobra',A.conf({}).ask==200&&A.conf({}).small==60);
 
 // ---- desativar ----
-let d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20,ic:1}}]),cfg());T('1 criativo novo gasta sem vender desativa',d.actions.length==1&&d.actions[0].type=='pause'&&/novo/i.test(d.actions[0].why));
+let d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20,ic:0}}]),cfg());{const e=dec(raw([{id:'1111111111',db:15,t:{spend:14.51,clicks:9,ic:2}}]),cfg({cpaMax:15}));T('1x Cv40: 1o dia, 2 finalizacoes, R$14,51: nao desativa',!e.actions.some(a=>a.type=='pause'));const f=dec(raw([{id:'1111111111',db:15,t:{spend:16,clicks:9,ic:2}}]),cfg({cpaMax:15}));T('1y 1o dia, 2 finalizacoes, gastou R$16: testa mais um dia',!f.actions.some(a=>a.type=='pause'));}
+T('1 criativo novo gasta sem vender desativa',d.actions.length==1&&d.actions[0].type=='pause'&&/novo/i.test(d.actions[0].why));
 d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}]),cfg());T('2 ontem nao vendeu e hoje gastou: desativa',d.actions.length==1&&/Ontem não vendeu/.test(d.actions[0].why));
 d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}],[ord(1,'1111111111',24.9,30),ord(2,'1111111111',24.9,29)]),cfg());T('3 vendeu ontem e hoje nao: nao aumenta nem desativa',d.actions.length==0&&d.notes.some(n=>n.k=='hold'));
 d=dec(raw([{id:'1111111111',t:{spend:16,clicks:20,ic:4}}]),cfg());T('4 novo com checkouts e CPC baixo: mais um dia',d.actions.length==0&&d.notes.some(n=>/mais um dia/.test(n.t)));
@@ -208,7 +209,7 @@ T('32c escada: 60 com CPC 0,80 (maravilhoso) dobra',to(60,0.8)==120);
 T('32d escada: 60 com CPC 1,80 (razoavel) sobe 50%',to(60,1.8)==90);
 T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<=180);}
 { // ---- v63.99c: limite nunca acima do orcamento diario ----
- const dN=A.decide(A.build(raw([{id:'1111111111',db:15,t:{spend:15.2,clicks:12,ic:1}}]),cfg({cpaMax:15}),NOW),A.conf(cfg({cpaMax:15})),A.memFix({adj:{ProvaFlash:{lim:1.5,at:NOW}}}),NOW);
+ const dN=A.decide(A.build(raw([{id:'1111111111',db:15,t:{spend:15.2,clicks:12,ic:0}}]),cfg({cpaMax:15}),NOW),A.conf(cfg({cpaMax:15})),A.memFix({adj:{ProvaFlash:{lim:1.5,at:NOW}}}),NOW);
  T('39 criativo novo gastou o orcamento (R$15) sem vender, mesmo com limite aprendido alto: desativa',dN.actions.length==1&&dN.actions[0].type=='pause');
 }
 { // ---- v63.98b: so conta o produto principal e o que o gerenciador mostra ----
@@ -275,7 +276,9 @@ T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<
 }
 { // ---- v63.99e: primeiro dia, 23h30, sem venda: desativa na hora ----
  const c0=cfg({cpaMax:15}),dn=(tt)=>A.decide(A.build(raw([{id:'1111111111',db:15,t:tt}]),c0,NOWL),A.conf(c0),A.memFix({}),NOWL);
- T('42 primeiro dia, 23h40, 0 venda, 1 finalizacao, CPC caro: desativa',dn({spend:8,clicks:5,ic:1}).actions.some(a=>a.type=='pause'));
+ T('42 primeiro dia, 23h40, gastou os R$15 sem nenhuma finalizacao: desativa',dn({spend:15,clicks:5,ic:0}).actions.some(a=>a.type=='pause'));
+ T('42x primeiro dia, 23h40, 1 finalizacao: testa mais um dia',!dn({spend:15,clicks:5,ic:1}).actions.some(a=>a.type=='pause'));
+ T('42y primeiro dia, 23h40, sem finalizacao mas so gastou R$8: nao desativa',!dn({spend:8,clicks:5,ic:0}).actions.some(a=>a.type=='pause'));
  T('42b com 4 finalizacoes: nao desativa',!dn({spend:8,clicks:5,ic:4}).actions.some(a=>a.type=='pause'));
  T('42c com CPC baixo (R$0,80): nao desativa',!dn({spend:8,clicks:10,ic:1}).actions.some(a=>a.type=='pause'));
  T('42d com venda: nao desativa',!dn({spend:8,clicks:5,ic:1,pur:1}).actions.some(a=>a.type=='pause'));

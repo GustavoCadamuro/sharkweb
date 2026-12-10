@@ -10,7 +10,7 @@ const errs=[];w.webContents.on('console-message',(e,l,m)=>{if(l>=3)errs.push(m)}
 await sl(1500);const ev=c=>w.webContents.executeJavaScript(c);
 ok('itens no menu (Criativos 1o)',await ev("(()=>{const n=[...document.querySelectorAll('#side .nav')].map(x=>x.dataset.v);return n[2]=='cri'&&n.indexOf('fin')==n.indexOf('prod')+1&&n.indexOf('adl')==n.indexOf('fin')+1})()"));
 await ev("go('cri');0");await sl(2500);
-ok('tela inicial da Vortex abre',await ev("cr.tab=='home'&&document.querySelectorAll('.vxcd').length==6"),await ev("document.querySelector('#main').innerText.slice(0,200)"));
+ok('tela inicial da Vortex abre',await ev("cr.tab=='home'&&document.querySelectorAll('.vxcd').length==7"),await ev("document.querySelector('#main').innerText.slice(0,200)"));
 await ev("vxGoTab('criar');0");await sl(1200);
 ok('criar com a Vortex abre',await ev("!!document.querySelector('.crw2')"),await ev("document.querySelector('#main').innerText.slice(0,200)"));
 ok('painel de briefing',await ev("!!document.querySelector('.crtb2')"));

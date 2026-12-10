@@ -4,7 +4,7 @@ const spDay=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Pau
 const S={gh:{files:{},secrets:{},disp:0},sets:[],tg:[],tgq:[],copies:0,camps:{}};
 function init(){const now=Date.now(),td=spDay(now);
  S.camps={
-  '1111111111':{name:'Cv 1 teste novo',status:'ACTIVE',db:3000,ct:new Date(now-2*36e5).toISOString(),rows:{[td]:{spend:16,clicks:20,ic:1,pur:0}}},
+  '1111111111':{name:'Cv 1 teste novo',status:'ACTIVE',db:3000,ct:new Date(now-2*36e5).toISOString(),rows:{[td]:{spend:16,clicks:20,ic:0,pur:0}}},
   '2222222222':{name:'Cv 2 vendendo',status:'ACTIVE',db:3000,ct:'2026-11-10T10:00:00Z',rows:{[td]:{spend:30,clicks:30,ic:6,pur:3}}},
   '3333333333':{name:'Cv 3 grande',status:'ACTIVE',db:15000,ct:'2026-11-10T10:00:00Z',rows:{[td]:{spend:40,clicks:20,ic:3,pur:3}}},
   '4444444444':{name:'Cv 4 sem utm',status:'ACTIVE',db:3000,ct:'2026-11-10T10:00:00Z',rows:{[td]:{spend:40,clicks:20,ic:1,pur:0}},nutm:1}};

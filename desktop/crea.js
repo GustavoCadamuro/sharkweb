@@ -190,6 +190,25 @@ module.exports=function setup(ipcMain,H){
     return{ok:false,error:'Pedido inválido.'}}catch(x){return{ok:false,error:String(x&&x.message||x)}}});
 
   /* ---------- v63.84: editor manual (ondas do audio + exportar a linha do tempo) ---------- */
+  /* ---------- v63.120: Vortex · Converter arquivos (vai direto para Downloads) ---------- */
+  ipcMain.handle('av:convert',async(e,{file,fmt,id})=>{try{
+    fmt=String(fmt||'').toLowerCase();if(!['mp3','wav','m4a','mp4'].includes(fmt))return{ok:false,error:'Formato inválido.'};
+    if(typeof file!='string'||!isM(file)||!fs.existsSync(file))return{ok:false,error:'Não achei o arquivo.'};
+    if(!ffOk())return{ok:false,error:'O programa de edição ainda não está instalado.'};
+    const pr=await probe(file);if(!pr||(!pr.audio&&!pr.video))return{ok:false,error:'Esse arquivo não tem vídeo nem áudio.'};
+    if(fmt!='mp4'&&!pr.audio)return{ok:false,error:'Esse vídeo não tem som para virar '+fmt.toUpperCase()+'.'};
+    const dd=require('electron').app.getPath('downloads'),bn=path.basename(file,path.extname(file));let tgt=path.join(dd,bn+'.'+fmt),n=2;while(fs.existsSync(tgt)&&n<500)tgt=path.join(dd,bn+' ('+(n++)+').'+fmt);
+    const A=['-y','-v','error','-progress','pipe:1','-nostats'];
+    if(fmt=='mp3')A.push('-i',file,'-vn','-c:a','libmp3lame','-b:a','192k');
+    else if(fmt=='wav')A.push('-i',file,'-vn','-c:a','pcm_s16le');
+    else if(fmt=='m4a')A.push('-i',file,'-vn','-c:a','aac','-b:a','192k');
+    else if(pr.video)A.push('-i',file,'-map','0:v:0','-map','0:a?','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart');
+    else A.push('-f','lavfi','-i','color=c=black:s=1080x1920:r=30','-i',file,'-map','0:v','-map','1:a','-shortest','-c:v','libx264','-preset','veryfast','-tune','stillimage','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart');
+    A.push(tgt);const dur=+pr.dur||0,wc=e.sender;
+    const code=await new Promise(res=>{let p;try{p=spawn(ffExe(),A,{windowsHide:true})}catch(x){return res(-1)}let err='';p.stderr.on('data',d=>{err+=d});
+      p.stdout.on('data',d=>{const m=/out_time_ms=(\d+)/.exec(String(d));if(m&&dur>0)send(wc,'av:evt',{k:'cv',id,pct:Math.min(99,Math.round(+m[1]/1e6/dur*100))})});p.on('close',c=>res(c));p.on('error',()=>res(-1))});
+    if(code!==0||!fs.existsSync(tgt)){try{fs.unlinkSync(tgt)}catch{}return{ok:false,error:'Não consegui converter este arquivo.'}}
+    return{ok:true,saved:tgt}}catch(x){return{ok:false,error:String(x.message||x)}}});
   ipcMain.handle('ed:peaks',async(_,{file})=>{try{
     if(typeof file!='string'||!isM(file)||!fs.existsSync(file))return{ok:false,error:'Não achei o arquivo.'};
     if(!ffOk())return{ok:false,error:'O programa de edição ainda não está instalado.'};
