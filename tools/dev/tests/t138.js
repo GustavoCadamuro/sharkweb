@@ -21,10 +21,10 @@ const run=async(label,trk)=>{const r=await ev(`api.dash({ck:{id:'a',sec:'b'},mt:
  const o=r.orders||[];console.log(label,'pedidos:',o.map(x=>x.prod+':'+x.amount+(x.camp?'['+x.camp+']':'[-]')).join(' | '),'err',JSON.stringify(r.err));
  const res=await ev(`(()=>{const raw=${JSON.stringify(r)};raw.ads=[];const x=dcalc(raw,'2026-11-25','2026-11-25');return{rev:x.K.rev,sales:x.K.sales,rows:x.rows.map(c=>({n:c.name,rev:c.rev,sales:c.sales}))}})()`);console.log(label,'dcalc',JSON.stringify(res));return{o,res}};
 const A=await run('[API]',null);
-ok('API: faturamento total = 16+16+27,90+9,90+16',Math.abs(A.res.rev-85.8)<0.001,A.res.rev);
+ok('API: faturamento liquido = (16+16+27,90+9,90+16) - 5 taxas',Math.abs(A.res.rev-80.8)<0.001,A.res.rev);
 ok('API: 5 vendas',A.res.sales==5,A.res.sales);
 const c1=A.res.rows.find(r=>/CAMP1/.test(r.n)||r.n=='Campanha 123'||/123/.test(r.n));
-ok('API: extras entram na campanha do principal (16+16+27,90+9,90=69,80)',c1&&Math.abs(c1.rev-69.8)<0.001&&c1.sales==4,JSON.stringify(c1));
+ok('API: extras entram na campanha do principal (69,80 - 4 taxas = 65,80 liquido)',c1&&Math.abs(c1.rev-65.8)<0.001&&c1.sales==4,JSON.stringify(c1));
 ok('API: nada ficou em "(sem UTM)"',!A.res.rows.some(r=>/sem UTM/.test(r.n)),JSON.stringify(A.res.rows.map(r=>r.n)));
 const PHPD='/tmp/slw/php1/_slt/data/orders.jsonl';fs.writeFileSync(PHPD,'');
 const post=b=>new Promise(r=>{const q=http.request({host:'127.0.0.1',port:8931,path:'/_slt/h.php?p=cakto&s=HS1',method:'POST',headers:{'content-type':'application/json'}},x=>{x.resume();x.on('end',r)});q.end(JSON.stringify(b))});

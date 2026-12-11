@@ -706,6 +706,21 @@ Regras:
     },
     /* ---------- sincronização com o computador (fase 1: ver tudo no celular) ---------- */
     mobile: true,
+    /* v63.121: notificacao do fim do dia (23h30) com o lucro de hoje. Reagendada com o numero mais novo sempre que o Painel calcula "hoje" */
+    notifDay: async (k) => { try {
+      const LN = NATIVE() ? (api._ln || (api._ln = plug('LocalNotifications'))) : null; if (!LN || !k) return;
+      if (!api._lnOk) { let st = null; try { st = await LN.checkPermissions() } catch (e) {} if (!st || st.display != 'granted') { try { st = await LN.requestPermissions() } catch (e) {} } if (!st || st.display != 'granted') return; api._lnOk = 1;
+        try { await LN.createChannel({ id: 'dia', name: 'Fechamento do dia', description: 'Lucro do dia às 23h30', importance: 4, visibility: 1 }) } catch (e) {}
+        try { const ex = await LN.checkExactNotificationSetting(); if (ex && ex.exact_alarm && ex.exact_alarm != 'granted' && !api._exAsk) { api._exAsk = 1; await LN.changeExactNotificationSetting() } } catch (e) {} }
+      const P = Math.round(+k.profit || 0), b = v => 'R$ ' + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const W = [[15000, 'um carro popular de entrada'], [8000, 'uma viagem internacional'], [5000, 'um iPhone Pro novinho'], [3000, 'um notebook top de linha'], [2000, 'um PlayStation 5 com 2 controles'], [1200, 'um AirPods Pro'], [700, 'um tênis de marca top'], [400, 'um jantar top num restaurante caro'], [200, 'um rodízio caprichado']];
+      let t, m; if (P < 0) { t = 'Dia fechou em ' + '−' + b(P); m = 'Dia difícil faz parte. Amanhã a gente vira o jogo.' }
+      else if (P < 200) { t = 'Dia positivo: ' + b(P) + ' de lucro'; m = 'Parabéns! Lucro é lucro, amanhã tem mais.' }
+      else { const w = W.find(x => P >= x[0]); t = 'Você fechou o dia com ' + b(P) + ' de lucro 🦈'; m = 'Parabéns! Isso já paga ' + w[1] + '.' }
+      const now = new Date(), at = new Date(); at.setHours(23, 30, 0, 0); if (now >= at) return;
+      try { await LN.cancel({ notifications: [{ id: 2330 }] }) } catch (e) {}
+      await LN.schedule({ notifications: [{ id: 2330, title: t, body: m, channelId: 'dia', schedule: { at: at.toISOString(), allowWhileIdle: true } }] });
+    } catch (e) {} },
     shttp: async ({ url, method, headers, b64, timeout }) => {
       const run = (async () => { const r = await nfetch(url, { method: method || 'GET', headers: headers || {}, body: b64 ? b64u8(b64) : undefined }); const u = new Uint8Array(await r.arrayBuffer()), hd = {}; r.headers.forEach((v, k) => hd[k] = v); return { status: r.status, headers: hd, b64: u8b64(u) } })();
       let tm; const lim = new Promise((_, rej) => { tm = setTimeout(() => rej(new Error('tempo esgotado')), timeout || 60000) });

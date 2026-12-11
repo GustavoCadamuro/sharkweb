@@ -10,9 +10,10 @@ async function jf(url, opt) {
   return j;
 }
 const PAIDLIKE = new Set(['paid', 'refund_requested', 'prechargeback', 'in_protest', 'med']);
-const ckAmt = o => { const b = +o.baseAmount || 0; const a = b > 0 ? Math.max(0, b - (+o.discount || 0)) : (o.amount == null || o.amount === '' ? NaN : +o.amount); return a > 0 ? Math.round(a * 100) / 100 : 0 };
-const ckFees = o => { const cm = Array.isArray(o.commissions) ? o.commissions.filter(c => c && String(c.type || 'producer') == 'producer' && c.commissionValue != null) : []; if (cm.length) { const v = cm.reduce((a, c) => a + (+c.commissionValue || 0), 0); return Math.max(0, Math.round((ckAmt(o) - v) * 100) / 100) } return +o.fees || 0 };
-const ckMap = o => { const s0 = String(o.status || '').toLowerCase(), paidAt = o.paidAt || null, like = PAIDLIKE.has(s0) && (s0 == 'paid' || paidAt); return { id: o.id, st: like ? 'paid' : s0, amount: ckAmt(o), fees: ckFees(o), created: o.createdAt, paid: paidAt, refunded: o.refundedAt || null, offer: String(o.offer_type || '').toLowerCase(), parent: String(o.parent_order || o.parentOrder || (o.parent && (o.parent.refId || o.parent.id)) || ''), prod: (o.product && o.product.name) || '', camp: o.utm_campaign || '', cont: o.utm_content || '' } };
+const ckGross = o => { const b = +o.baseAmount || 0; const a = b > 0 ? Math.max(0, b - (+o.discount || 0)) : (o.amount == null || o.amount === '' ? NaN : +o.amount); return a > 0 ? Math.round(a * 100) / 100 : 0 };
+const ckFees = o => { const cm = Array.isArray(o.commissions) ? o.commissions.filter(c => c && String(c.type || 'producer') == 'producer' && c.commissionValue != null) : []; if (cm.length) { const v = cm.reduce((a, c) => a + (+c.commissionValue || 0), 0); return Math.max(0, Math.round((ckGross(o) - v) * 100) / 100) } return +o.fees || 0 };
+const ckAmt = o => Math.max(0, Math.round((ckGross(o) - ckFees(o)) * 100) / 100);
+const ckMap = o => { const s0 = String(o.status || '').toLowerCase(), paidAt = o.paidAt || null, like = PAIDLIKE.has(s0) && (s0 == 'paid' || paidAt); return { id: o.id, st: s0 == 'refund_requested' ? 'refunded' : like ? 'paid' : s0, amount: ckAmt(o), fees: ckFees(o), created: o.createdAt, paid: paidAt, refunded: o.refundedAt || o.refundRequestedAt || (s0 == 'refund_requested' ? paidAt || o.createdAt : null), offer: String(o.offer_type || '').toLowerCase(), parent: String(o.parent_order || o.parentOrder || (o.parent && (o.parent.refId || o.parent.id)) || ''), prod: (o.product && o.product.name) || '', camp: o.utm_campaign || '', cont: o.utm_content || '' } };
 
 function make(env, opt) {
   opt = opt || {};
