@@ -67,7 +67,7 @@
   /* ---------- montar os numeros de cada campanha ---------- */
   const isMain = o => { const f = String(o.offer || '').toLowerCase(); return !(/bump|upsell|downsell/.test(f) || (o.parent && String(o.parent).length > 3)) };
   const blank = () => ({ spend: 0, clicks: 0, imps: 0, ic: 0, lpv: 0, fbp: 0, fbpRaw: 0, sales: 0, main: 0, rev: 0, fees: 0, est: 0 });
-  function profitOf(d, fin) { return d.rev - (fin.fees ? d.fees : 0) - d.rev * num(fin.tax) / 100 - d.sales * num(fin.cost) - d.spend }
+  function profitOf(d, fin) { return d.rev - d.rev * num(fin.tax) / 100 - d.sales * num(fin.cost) - d.spend }
 
   /* venda cujo UTM aponta para campanha que NAO gastou naquele dia (copia de anuncio antigo) vai para a campanha que o Meta marcou compra sem venda ligada */
   function fixOrders(orders, ads) {

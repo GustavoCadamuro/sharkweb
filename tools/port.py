@@ -5,7 +5,7 @@ import os, re, shutil, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D, M, W = R + '/desktop', R + '/mobile', R + '/www'
 t = open(D + '/index.html', encoding='utf8').read()
-i = t.index('<script>'); j = t.rindex('</script>')
+i = t.index('<script>', t.index('<div id=toast>')); j = t.rindex('</script>')
 head, js, tail = t[:i], t[i + 8:j], t[j + 9:]
 assert 'mirror://' in js
 js = js.replace('mirror://', '/m/')

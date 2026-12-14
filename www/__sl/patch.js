@@ -1,6 +1,7 @@
 (function(){if(window.__SL_P)return;window.__SL_P=1;
 /* v63.114: a página sempre abre no topo ao atualizar (não volta para a oferta); o link com #oferta, #planos etc. salvo na barra é limpo */
 if(!window.__SL_EDIT)try{if('scrollRestoration' in history)history.scrollRestoration='manual';if(/^#(oferta|planos?|pacotes?|comprar|checkout|pre[cç]o)/i.test(location.hash))history.replaceState(null,'',location.pathname+location.search);addEventListener('load',function(){if(!location.hash)scrollTo(0,0)})}catch(e){}
+if(!window.__SL_EDIT)try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations&&navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})})}catch(e){}
 var MD={},ops=(window.__SL_OPS||[]).slice(),edit=!!window.__SL_EDIT,done=false,timer,mo;
 function rvKey(n,k){n.setAttribute('data-rvid',k);var a=n.querySelectorAll('*');for(var i=0;i<a.length;i++)a[i].setAttribute('data-rvid',k+'.'+(i+1))}
 function el(p,r){var e=r||document.body;for(var i=0;e&&i<p.length;i++)e=e.children[p[i]];return e||null}
@@ -55,11 +56,15 @@ for(i=ops.length-1;i>=0;i--){o=ops[i];t=o.op;if(!o.__e)continue;var kk=t=='text'
 for(i=0;i<ops.length;i++){o=ops[i];t=o.op;if(dead[i]||o.__gv||o.__own||(t!='text'&&t!='style'&&t!='attr'&&t!='mstyle'))continue;
 if(o.__e&&o.__e.isConnected){if(!same(o,o.__e)){var nw=Date.now();if(!o.__r0||nw-o.__r0>15000){pv(o,'__r0',nw);pv(o,'__rc',0)}if(o.__rc>=5)pv(o,'__gv',1);else{pv(o,'__rc',o.__rc+1);apply(o,o.__e)}}}
 else if(!st){if(o.__e){var c=el(o.path||[]);if(c&&c!==o.__e&&sig(c)===o.__s){mem(o,c);apply(o,c)}}else if(Date.now()-tf<8000)apply(o)}}}
-var gb=false,gmo,tf=0;function guard(){if(gmo||edit||!ops.length)return;gmo=new MutationObserver(function(){if(gb)return;gb=true;try{again()}catch(x){}try{gmo.takeRecords()}catch(x){}gb=false});gmo.observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['style','class','src','href','srcset','data-slm']})}
+/* v63.124: rolagem sem travar - a protecao das edicoes roda no maximo a cada 150 ms (antes rodava a cada mudanca de estilo, inclusive durante animacoes) e, depois de 12 s, so olha texto e blocos novos */
+var gb=false,gmo,tf=0,gq=0;function gRun(){gq=0;if(gb)return;gb=true;try{again()}catch(x){}try{gmo.takeRecords()}catch(x){}gb=false}
+function guard(){if(gmo||edit||!ops.length)return;gmo=new MutationObserver(function(){if(gb||gq)return;gq=setTimeout(gRun,150)});gmo.observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['style','class','src','href','srcset','data-slm']});setTimeout(function(){try{gmo.disconnect();gmo.observe(document.body||document.documentElement,{childList:true,subtree:true,characterData:true})}catch(x){}},12000)}
 var hs;if(ops.length){hs=document.createElement('style');hs.textContent='html{visibility:hidden!important}';(document.head||document.documentElement).appendChild(hs)}
 function hasTxt(){var n=0,c=document.body.children;for(var i=0;i<c.length;i++){if(!NZ[c[i].nodeName]){n+=c[i].textContent.length;if(n>30)return true}}return false}
 function reveal(){if(hs){hs.remove();hs=null}}
-function fire(){if(done)return;done=true;tf=Date.now();if(mo)mo.disconnect();rvPrep();runAll();try{window.__SL_X&&window.__SL_X()}catch(x){}reveal();window.__SL_APPLIED=1;document.dispatchEvent(new Event('sl-applied'));if(!edit&&ops.length){guard();setTimeout(again,1200);setTimeout(again,3500)}}
+/* v63.124: nunca mostrar a versao antiga - em paginas que se montam por JavaScript, so mostra depois que a montagem acabou e as edicoes foram reaplicadas (no maximo 1,5 s) */
+function spaWait(cb){if(edit||!hs||!document.querySelector('script[type="module"]'))return cb();var q=Date.now(),lm=Date.now(),m2=new MutationObserver(function(){lm=Date.now()});try{m2.observe(document.documentElement,{childList:true,subtree:true,characterData:true})}catch(x){}(function tick(){if(Date.now()-lm>220||Date.now()-q>1500){try{m2.disconnect()}catch(x){}try{again()}catch(x){}cb()}else setTimeout(tick,60)})()}
+function fire(){if(done)return;done=true;tf=Date.now();if(mo)mo.disconnect();rvPrep();runAll();try{window.__SL_X&&window.__SL_X()}catch(x){}spaWait(reveal);window.__SL_APPLIED=1;document.dispatchEvent(new Event('sl-applied'));if(!edit&&ops.length){guard();setTimeout(again,1200);setTimeout(again,3500)}}
 function ready(){if(!document.body)return false;for(var i=0;i<ops.length;i++){var o=ops[i];if(!(o.op=='ins'&&o.pos=='end')&&!el(o.path||[]))return false;if(o.op=='ins'||o.op=='rm'||o.op=='dup'||o.op=='mv'||o.op=='mvto')break}return true}
 var last=Date.now(),t0=Date.now(),iv;
 if(!ops.length){window.__SL_APPLIED=1}else{var NZ={SCRIPT:1,STYLE:1,LINK:1,IFRAME:1,NOSCRIPT:1,META:1};function real(l){for(var j=0;j<l.length;j++)if(l[j].nodeType==1&&!NZ[l[j].nodeName])return true;return false}

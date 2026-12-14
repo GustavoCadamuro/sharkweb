@@ -125,6 +125,7 @@ module.exports=function setup(ipcMain,H){
     if(r.timeout){out.ok=false;out.error='Demorou demais e eu parei.';out.text=(r.text||'').trim();return out}
     const fin=r.final,errTxt=String((fin&&fin.result)||'')+' '+String(r.err||'');
     if(!fin){if(/not logged|\/login|log in/i.test(errTxt))out.needLogin=1;else{out.ok=false;out.error=String(r.err||'').trim().split('\n').slice(-2).join(' ').slice(0,220)||'O Claude não respondeu.'}return out}
+    try{USO.bump(1500)}catch{}
     if(fin.is_error){if(/not logged|\/login|invalid api key|authentication|credentials/i.test(errTxt))out.needLogin=1;else if(r.lim||/limit|usage|quota|overload|rate/i.test(errTxt))out.limit=1;else{out.ok=false;out.error=String(fin.result||'Erro do Claude').slice(0,220)}out.text=(r.text||'').trim();return out}
     out.text=String(fin.result||r.text||'').trim();return out});
 
@@ -261,6 +262,13 @@ module.exports=function setup(ipcMain,H){
       if(process.env.SL_FFDBG&&!r.ok)try{fs.writeFileSync(process.env.SL_FFDBG,fc+'\n----\n'+(r.err||r.error||JSON.stringify(r)))}catch{}if(j.canceled)return fail('Parado.');if(!r.ok)return fail('Não consegui exportar. Confira se os arquivos ainda estão no mesmo lugar.');
       J.delete(id);ev(100,'Pronto');let saved='';if(dest=='downloads'){try{const dd=require('electron').app.getPath('downloads'),ext=path.extname(out),bn=path.basename(out,ext);let tgt=path.join(dd,bn+ext),n=2;while(fs.existsSync(tgt)&&n<200)tgt=path.join(dd,bn+' ('+(n++)+')'+ext);fs.copyFileSync(out,tgt);saved=tgt}catch{}}return{ok:true,id,name:path.basename(out),out,dur:tot,saved}}catch(x){try{J.delete(id)}catch{}return{ok:false,error:String(x&&x.message||x),canceled:j.canceled}}});
   ipcMain.handle('usage:get',()=>USO.refresh());
+  /* v63.124: copiar imagem da pagina para a area de transferencia (cola direto no ChatGPT) */
+  ipcMain.handle('clip:img',async(_,{url,data})=>{try{const{clipboard,nativeImage,net}=require('electron');let buf,ct='';
+    if(data&&/^data:image\/(png|jpe?g);base64,/i.test(data)){clipboard.writeImage(nativeImage.createFromDataURL(data));return{ok:true}}
+    const u=String(url||data||'');if(/^data:/i.test(u)){const m=/^data:([^;,]+)(;base64)?,(.*)$/i.exec(u);if(!m)return{ok:false};ct=m[1];buf=m[2]?Buffer.from(m[3],'base64'):Buffer.from(decodeURIComponent(m[3]))}
+    else{const r=await net.fetch(u);if(!r.ok)return{ok:false};ct=r.headers.get('content-type')||'';buf=Buffer.from(await r.arrayBuffer())}
+    if(/png|jpe?g/i.test(ct)){const im=nativeImage.createFromBuffer(buf);if(!im.isEmpty()){clipboard.writeImage(im);return{ok:true}}}
+    return{ok:false,conv:'data:'+(ct||'image/webp')+';base64,'+buf.toString('base64')}}catch(e){return{ok:false,error:String(e.message||e)}}});
 
   /* nome no padrao do usuario: "Cv 21 Som Pro editado" */
   function outName(nm){const base=nm.replace(/\.[^.]+$/,'');const m=/cv[\s_\-]*(\d+)[\s_\-]+(?:som[\s_\-]+)?([^\s_\-]+)[\s_\-]+som/i.exec(base)||/cv[\s_\-]*(\d+)[\s_\-]+som[\s_\-]+([^\s_\-]+)/i.exec(base);

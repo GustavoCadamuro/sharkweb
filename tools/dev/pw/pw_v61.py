@@ -43,7 +43,7 @@ with sync_playwright() as p:
     r=B.evaluate("""(()=>{const k=[...document.querySelectorAll('.s2k')].map(e=>({t:(e.innerText||'').split('\\n')[0],top:Math.round(e.getBoundingClientRect().top),w:Math.round(e.getBoundingClientRect().width)}));return JSON.stringify(k)})()""")
     k=json.loads(r)
     ord_=sorted([x for x in k if x['w']>300],key=lambda x:x['top'])
-    ok('1º Lucro, 2º ROAS, 3º Faturamento (caixas grandes)',[x['t'] for x in ord_[:3]]==['Lucro','ROAS','Faturamento Líquido'],[x['t'] for x in ord_[:3]])
+    ok('1º Lucro, 2º ROAS, 3º Faturamento (caixas grandes)',[x['t'] for x in ord_[:3]]==['Lucro','ROAS','Faturamento'],[x['t'] for x in ord_[:3]])
     ok('períodos em botões rápidos',B.evaluate("document.querySelectorAll('.dchips button').length>=4"))
     ok('sem rolagem lateral no painel',B.evaluate("document.documentElement.scrollWidth<=innerWidth+1"))
     B.evaluate("document.querySelector('.dfm').click()");time.sleep(.3)
