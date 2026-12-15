@@ -274,6 +274,7 @@
     if (a.type == 'scale' || a.type == 'dup') {
       if (!near(c.db, a.from, 1)) pb.push('O orçamento atual (' + brl(c.db) + ') mudou desde que decidi (' + brl(a.from) + ').');
       if (a.type == 'scale' && num(a.to) > num(a.from) * 2 + 1) pb.push('O aumento passa de 2x.');
+      { const mn = mem.man && mem.man[a.cid]; if (a.type == 'scale' && mn && (mn.k == 'budget' || mn.k == 'night') && num(mn.to) < num(mn.from) && !c.ord.some(o => o.main && o.t > mn.at)) pb.push('Você baixou o orçamento e não entrou venda nova depois: respeito sua decisão.') }
       if (a.type == 'scale' && a.baseT != null && c.ord.filter(o => o.t > a.baseT && o.main).length < 1 && !(a.fbBase != null && T.fbp - a.fbBase >= 1)) pb.push('Não há venda nova desde o último ajuste.');
       if (a.type == 'scale' && num(a.from) >= cfg.mid && T.main > 0 && T.cpa > cfg.cpaMax * 1.25) pb.push('O custo por venda subiu para ' + brl(T.cpa) + '.');
       if (a.type == 'dup') { if (T.main < 2) pb.push('Faltam vendas para provar (' + T.main + ').'); if (T.profit <= 0) pb.push('Hoje não está dando lucro.'); if (T.cpa > cfg.cpaMax * 1.05) pb.push('O CPA subiu para ' + brl(T.cpa) + '.') }
@@ -373,6 +374,7 @@
       const o = mem.orig[id], c = B.camps[id]; const due = o && ((late && o.day <= today) || o.day < today); if (!due) continue;
       const base = num(o.base), cur = c ? c.realDb : 0;
       if (!c || !(base > 0)) { delete mem.orig[id]; delete mem.sim[id]; continue }
+      if (cur > 0 && cur < base - .5) { delete mem.orig[id]; delete mem.sim[id]; continue } /* nunca sobe de volta: se esta abaixo do original (voce baixou), respeita */
       const nm_ = mem.man[id]; if (nm_ && nm_.k == 'night' && cur > 0 && cur < base) { delete mem.orig[id]; delete mem.sim[id]; continue }
       if (obs) { list.push({ cid: id, name: c.name, from: mem.sim[id] ? mem.sim[id].db : cur, to: base, sim: 1 }); delete mem.orig[id]; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: base, from: base, reset: 1 }; continue }
       if (Math.abs(cur - base) <= .5) { delete mem.orig[id]; mem.lastScale[id] = { at: now, db: base, from: base, reset: 1 }; continue }
@@ -430,10 +432,10 @@
             logAct(mem, { type: 'scale', cid: id, name: c.name, why: 'O orçamento foi de ' + brl(ls.db) + ' para ' + brl(c.realDb) + ', igual a um aumento do Apex depois de uma venda. Entendo que foi o próprio Apex e não conto como mudança sua.', from: ls.db, to: c.realDb, nums: {} }, 'ok');
           } else if (nightCut) {
             /* baixou depois das 21h30: ele sabe que nesse horario vende pouco. Deixo como esta ate o fim da noite e nao mexo. O 23h30 continua valendo. */
-            mem.man[id] = { at: now, k: 'night', from: ls.db, to: c.realDb, until: dayStart(addDay(spDay(now), 1)) }; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1 };
+            mem.man[id] = { at: now, k: 'night', from: ls.db, to: c.realDb, until: dayStart(addDay(spDay(now), 1)) }; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1, fbp: c.T ? c.T.fbp : 0 };
             logAct(mem, { type: 'manual', cid: id, name: c.name, why: 'Você baixou o orçamento de ' + brl(ls.db) + ' para ' + brl(c.realDb) + ' depois das 21h30. Entendo que nesse horário vende pouco e não mexo mais nessa campanha até o fim da noite.', from: ls.db, to: c.realDb, nums: {} }, 'ok');
           } else {
-            mem.man[id] = { at: now, k: 'budget', from: ls.db, to: c.realDb }; delete mem.orig[id]; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1, n: c.T ? c.T.fbp : 0, day: spDay(now) };
+            mem.man[id] = { at: now, k: 'budget', from: ls.db, to: c.realDb }; delete mem.orig[id]; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1, n: c.T ? c.T.fbp : 0, fbp: c.T ? c.T.fbp : 0, day: spDay(now) };
             logAct(mem, { type: 'manual', cid: id, name: c.name, why: 'Você mudou o orçamento de ' + brl(ls.db) + ' para ' + brl(c.realDb) + '. Respeito e espero ' + cfg.graceH + ' horas antes de julgar.', from: ls.db, to: c.realDb, nums: {} }, 'ok');
           }
         }
