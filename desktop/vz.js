@@ -61,18 +61,18 @@ module.exports=function setup(ipcMain,H,net){
   const findSrv=dir=>{try{for(const e of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,e.name);if(e.isDirectory()){const r=findSrv(p);if(r)return r}else if(/^whisper-server(\.exe)?$/i.test(e.name))return p}}catch{}return null};
   const srvExe=()=>process.env.SL_WHISPER_SERVER||findSrv(BIN_DIR());
   const freePort=()=>new Promise(res=>{const s=netm.createServer();s.once('error',()=>res(0));s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>res(p))})});
-  let SRV=null,srvFail=0,srvIdle=null;
+  let SRV=null,srvFail=0,srvIdle=null,srvNoAc=0;
   const srvKill=()=>{clearTimeout(srvIdle);if(SRV){try{SRV.p.kill()}catch{}SRV=null}};
   process.on('exit',srvKill);
   async function srvUp(){
     if(SRV&&SRV.ok)return SRV;if(SRV&&SRV.starting)return SRV.starting;
     const ex=srvExe();if(!ex||!ready()||srvFail>=2)return null;
     const th=Math.max(2,Math.min(8,(os.cpus()||[]).length-1||4)),port=await freePort();if(!port)return null;
-    let p;try{p=spawn(ex,['-m',model(),'--host','127.0.0.1','--port',String(port),'-t',String(th),'-l','pt','-nf','-bs','1','-bo','1'],{cwd:path.dirname(ex),windowsHide:true,stdio:['ignore','pipe','pipe']})}catch{srvFail++;return null}
+    /* v63.128: trechos curtos (ate ~9 s): contexto de audio menor = transcricao bem mais rapida. Se este whisper nao aceitar, volta ao normal sozinho */const AC=srvNoAc?[]:['-ac','768'];let p;try{p=spawn(ex,['-m',model(),'--host','127.0.0.1','--port',String(port),'-t',String(th),'-l','pt','-nf','-bs','1','-bo','1'].concat(AC),{cwd:path.dirname(ex),windowsHide:true,stdio:['ignore','pipe','pipe']})}catch{srvFail++;return null}
     const me={p,port,ok:false};SRV=me;p.stdout.on('data',()=>{});p.stderr.on('data',()=>{});
     p.on('error',()=>{if(SRV===me)SRV=null;srvFail++});p.on('close',()=>{if(SRV===me)SRV=null});
     me.starting=(async()=>{const t0=Date.now();while(Date.now()-t0<45000&&SRV===me){try{const r=await fetch('http://127.0.0.1:'+port+'/',{signal:AbortSignal.timeout(1500)});if(r.status<500){me.ok=true;break}}catch{}await sl(350)}
-      delete me.starting;if(!me.ok){try{p.kill()}catch{}if(SRV===me)SRV=null;srvFail++;return null}return me})();
+      delete me.starting;if(!me.ok){try{p.kill()}catch{}if(SRV===me)SRV=null;if(!srvNoAc){srvNoAc=1;return srvUp()}srvFail++;return null}return me})();
     return me.starting}
   const sl=ms=>new Promise(r=>setTimeout(r,ms));
   async function runSrv({wav,prev}){
@@ -83,14 +83,14 @@ module.exports=function setup(ipcMain,H,net){
       const r=await fetch('http://127.0.0.1:'+s.port+'/inference',{method:'POST',body:fd,signal:AbortSignal.timeout(90000)});
       if(!r.ok)throw new Error('HTTP '+r.status);let t=(await r.text()).replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
       if(/^\{/.test(t)){try{t=String(JSON.parse(t).text||'').replace(/\s+/g,' ').trim()}catch{}}
-      if(GHOST.test(t))t='';clearTimeout(srvIdle);srvIdle=setTimeout(srvKill,10*60*1000);srvFail=0;return{ok:true,text:fixTerms(t)}}
+      if(GHOST.test(t))t='';clearTimeout(srvIdle);srvIdle=setTimeout(srvKill,30*60*1000);srvFail=0;return{ok:true,text:fixTerms(t)}}
     catch{srvFail++;srvKill();return null}}
   ipcMain.handle('vz:run',async(_,a)=>{
     if(!ready())return{ok:false,error:'O reconhecimento de voz ainda não está instalado.'};
     if(run)return{ok:false,error:'Já estou transcrevendo.'};
     run=1;try{const r=await runSrv(a||{});if(r)return r}catch{}finally{run=0}
     return runCli(a||{})});
-  ipcMain.handle('vz:warm',()=>{if(ready())srvUp().catch(()=>{});return{ok:true}});
+  ipcMain.handle('vz:warm',()=>{if(ready())srvUp().then(s=>{if(s){clearTimeout(srvIdle);srvIdle=setTimeout(srvKill,30*60*1000)}}).catch(()=>{});return{ok:true}});
   /* uso por outros modulos (edicao de audio/video): roda o whisper com argumentos proprios */
   return{ready,exe,model,fixTerms,tmp:tmpBase,
     run(args,o){o=o||{};return new Promise(res=>{if(!ready())return res({ok:false,error:'O reconhecimento de voz ainda não está instalado.'});
