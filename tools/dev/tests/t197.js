@@ -3,7 +3,7 @@ const{app,BrowserWindow,session}=require('electron');const fs=require('fs'),path
 const UD='/tmp/e197-ud';fs.rmSync(UD,{recursive:true,force:true});fs.mkdirSync(UD,{recursive:true});app.setPath('userData',UD);const sl=t=>new Promise(r=>setTimeout(r,t));
 const FT='/tmp/ftproot2/domains/t197.exemplo.com/public_html';fs.rmSync(FT,{recursive:true,force:true});fs.mkdirSync(FT,{recursive:true});
 const d=path.join(UD,'mirrors','pa');fs.mkdirSync(d,{recursive:true});fs.cpSync('/home/claude/sharkweb/tools/dev/fixtures/fx197',d,{recursive:true});
-const OPS=[{op:'attr',path:[0,1,0],k:'src',v:'/uploads/pop.webp',t:1},{op:'attr',path:[1,0],k:'src',v:'/uploads/s1.webp',t:2},{op:'attr',path:[1,1],k:'src',v:'/uploads/s2.webp',t:3},{op:'attr',path:[0,1,0],k:'src',v:'/uploads/hero.webp',t:4}];
+const OPS=[{op:'attr',path:[0,1,0],k:'src',v:'/uploads/pop.webp',t:1},{op:'attr',path:[1,0],k:'src',v:'/uploads/s1.webp',t:2},{op:'attr',path:[1,1],k:'src',v:'/uploads/s2.webp',t:3},{op:'text',path:[3,0],html:'texto novo',t:3.5},{op:'mvto',path:[1,3],to:[1,2],pos:'after',t:3.6},{op:'attr',path:[0,1,0],k:'src',v:'/uploads/hero.webp',t:4}];
 fs.writeFileSync(UD+'/pages.json',JSON.stringify([{id:'pa',name:'A',mirror:true,files:1,ops:OPS,updated:1}]));
 require('/tmp/dk140/main.js');
 const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined?' '+x:''));
