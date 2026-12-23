@@ -720,7 +720,8 @@ function makeSpeed(E){
       /* trechos que nao podem ser tocados: scripts, noscript, comentarios e picture */
       const frozen=[];const hold=re=>{h=h.replace(re,m=>{frozen.push(m);return '\u0000'+(frozen.length-1)+'\u0001'})};
       hold(/<!--[\s\S]*?-->/g);hold(/<script\b[\s\S]*?<\/script>/gi);hold(/<noscript\b[\s\S]*?<\/noscript>/gi);
-      const pics=[];h.replace(/<picture\b[\s\S]*?<\/picture>/gi,(m,i)=>{pics.push([i,i+m.length]);return m});
+      /* v63.133: <picture> sem <source> (so com a <img>) e imagem comum: ganha as versoes leves */
+      const pics=[];h.replace(/<picture\b[\s\S]*?<\/picture>/gi,(m,i)=>{if(/<source\b/i.test(m))pics.push([i,i+m.length]);return m});
       let seen=0,first=null,anyV=false;
       h=h.replace(TAG_IMG,(tag,pos)=>{
         const t=parseTag(tag);if(!t)return tag;
@@ -779,9 +780,14 @@ function makeSpeed(E){
       /* iframes (menos o primeiro) so carregam quando chegam perto */
       let ifr=0;h=h.replace(/<iframe\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi,tag=>{ifr++;if(ifr==1)return tag;const t=parseTag(tag);if(!t||hasA(t,'loading'))return tag;setA(t,'loading','lazy');return ser(t)});
       /* css do Google Fonts nao trava mais a pagina */
-      const gf=[];
+      const gf=[],preSeen=new Set(),firstC=(()=>{const s0=first&&first.t&&getA(first.t,'src'),r0=s0&&resolve(p,s0);if(!r0)return null;if(conv[r0])return conv[r0];for(const k in conv)if(conv[k].big.path===r0)return conv[k];return null})();
       h=h.replace(/<link\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi,tag=>{
         const t=parseTag(tag);if(!t)return tag;const href=getA(t,'href')||'',rel=(getA(t,'rel')||'').toLowerCase();
+        /* v63.133: pre-carregamento de imagem: nunca duplicado e nunca da versao pesada quando existe a leve */
+        if(/(^|\s)preload(\s|$)/.test(rel)&&String(getA(t,'as')||'').toLowerCase()=='image'&&!hasA(t,'imagesrcset')){
+          const r=resolve(p,href.replace(/&amp;/g,'&'))||href;if(preSeen.has(r)){rep.pre=(rep.pre||0)+1;return ''}preSeen.add(r);
+          const c=conv[r];if(c){if(c===firstC&&pre){rep.pre=(rep.pre||0)+1;return ''}setA(t,'href',toRef(p,href,c.big.path));setA(t,'imagesrcset',c.vs.map(v=>toRef(p,href,v.path)+' '+v.w+'w').join(', '));setA(t,'imagesizes','100vw');return ser(t)}
+        }
         if(rel=='stylesheet'&&/^https:\/\/fonts\.googleapis\.com\//i.test(href)&&!hasA(t,'media')){
           let u=href;if(!/[?&]display=/.test(u))u+=(u.indexOf('?')>=0?'&':'?')+'display=swap';setA(t,'href',u);setA(t,'media','print');setA(t,'onload',"this.media='all'");
           gf.push('<noscript><link rel="stylesheet" href="'+u+'"></noscript>');return ser(t)+gf[gf.length-1]}
@@ -794,7 +800,7 @@ function makeSpeed(E){
       if(hosts.length&&!/rel=["']preconnect["']/i.test(h))head+=hosts.slice(0,4).map(x=>'<link rel="preconnect" href="'+x[0]+'"'+(x[1]?' crossorigin':'')+'>').join('');
       head+=bgPre+pre;
       /* v63.132: ajusta o tamanho certo de cada imagem e, depois que a pagina abre, ja deixa prontas as imagens das proximas telas (slides do carrossel) */
-      if(anyV)head+='<script>(function(){var d=document;function fx(){var L=d.querySelectorAll("img[data-slv]");for(var i=0;i<L.length;i++){var m=L[i];if(m.complete||m.__s)continue;var w=m.getBoundingClientRect().width||(m.parentElement?m.parentElement.getBoundingClientRect().width:0);if(w>8){m.__s=1;var r=window.devicePixelRatio||1;m.sizes=Math.ceil(w*Math.min(r,2)/r)+"px"}}}d.addEventListener("DOMContentLoaded",fx);function warm(){fx();var H=innerHeight*6,L=[].filter.call(d.querySelectorAll("img[loading=lazy]"),function(m){return!m.complete&&m.getBoundingClientRect().top<H}).slice(0,60),k=0;(function nx(){for(var j=0;j<3&&k<L.length;j++,k++)L[k].loading="eager";if(k<L.length)setTimeout(nx,150)})()}addEventListener("load",function(){setTimeout(warm,300)})})();<\/script>';
+      if(anyV)head+='<script>(function(){var d=document;function fx(){var L=d.querySelectorAll("img[data-slv]");for(var i=0;i<L.length;i++){var m=L[i];if(m.complete||m.__s)continue;var w=m.getBoundingClientRect().width||(m.parentElement?m.parentElement.getBoundingClientRect().width:0);if(w>8){m.__s=1;var r=window.devicePixelRatio||1;m.sizes=Math.ceil(w*Math.min(r,2)/r)+"px"}}}d.addEventListener("DOMContentLoaded",fx);function warm(){fx();var H=innerHeight*6,L=[].filter.call(d.querySelectorAll("img[loading=lazy]"),function(m){var b=m.getBoundingClientRect();return!m.complete&&b.width>8&&b.height>8&&b.top<H&&b.bottom>-H}).slice(0,60),k=0;(function nx(){for(var j=0;j<3&&k<L.length;j++,k++)L[k].loading="eager";if(k<L.length)setTimeout(nx,150)})()}addEventListener("load",function(){setTimeout(warm,300)})})();<\/script>';
       /* editor invisivel: sem edicoes nao precisa carregar o motor de edicao */
       let strip=false;
       for(const k in frozen){}
@@ -891,6 +897,38 @@ async function speedBake(G,w){
     G[p]=Buffer.from(h);
   }
 }
+/* v63.133: auditoria real antes de publicar: abre a pagina pronta escondida (sem internet, so com os arquivos dela) e acha imagem que o site pre-carrega mas nao aparece em lugar nenhum (resto da pagina original clonada). Essas sao cortadas: o visitante nunca baixa peso a toa */
+const AUD_MIME={html:'text/html; charset=utf-8',htm:'text/html; charset=utf-8',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',ico:'image/x-icon',woff2:'font/woff2',woff:'font/woff',ttf:'font/ttf',otf:'font/otf',mp4:'video/mp4',webm:'video/webm',txt:'text/plain'};
+const AUD_JS='(()=>{const A=document.createElement("a"),k=u=>{try{A.href=u;return A.host===location.host?decodeURIComponent(A.pathname):A.href.split("#")[0]}catch(e){return""}},U={},add=u=>{if(u&&!/^(data|blob):/i.test(u)){const x=k(u);if(x)U[x]=1}},set=s=>{if(s)String(s).split(",").forEach(p=>add(p.trim().split(/\\s+/)[0]))},css=v=>{if(v&&v.indexOf("url(")>=0)v.replace(/url\\(\\s*["\']?([^"\')]+)["\']?\\s*\\)/g,(m,u)=>add(u))};const all=document.querySelectorAll("*");for(let i=0;i<all.length&&i<8000;i++){const e=all[i],n=e.tagName;if(n=="IMG"){add(e.currentSrc);add(e.getAttribute("src"));set(e.getAttribute("srcset"));add(e.getAttribute("data-src"));set(e.getAttribute("data-srcset"))}else if(n=="SOURCE"){set(e.getAttribute("srcset"));add(e.getAttribute("src"))}else if(n=="VIDEO")add(e.getAttribute("poster"));else if(n.toLowerCase()=="image")add(e.getAttribute("href")||e.getAttribute("xlink:href"));else if(n=="LINK"&&/icon/i.test(e.rel))add(e.href);else if(n=="META")add(e.content);const st=e.getAttribute&&e.getAttribute("style");if(st)css(st);try{const c=getComputedStyle(e);css(c.backgroundImage);css(c.maskImage||c.webkitMaskImage);css(c.listStyleImage);css(c.borderImageSource);for(const ps of ["::before","::after"]){const q=getComputedStyle(e,ps);css(q.backgroundImage);css(q.content)}}catch(x){}}for(const sh of document.styleSheets){try{for(const r of sh.cssRules)css(r.cssText)}catch(x){}}try{JSON.stringify(window.__SL_OPS||[]).replace(/"(?:v|all|o)":"([^"]+)"/g,(m,u)=>{add(u)})}catch(x){}const C={};performance.getEntriesByType("resource").forEach(r=>{if(r.initiatorType=="link"&&/\\.(png|jpe?g|webp|avif|gif)(\\?|$)/i.test(r.name))C[k(r.name)]=1});document.querySelectorAll("link[rel~=preload][as=image]").forEach(l=>{if(!l.getAttribute("imagesrcset"))C[k(l.href)]=1});return JSON.stringify(Object.keys(C).filter(c=>c&&c[0]=="/"&&!U[c]))})()';
+async function speedAudit(G,slug){
+  const ses=session.fromPartition('au'+Date.now()+Math.random().toString(36).slice(2)),base='mirror://au';
+  ses.protocol.handle('mirror',req=>{try{const u=new URL(req.url);if(u.hostname!='au')return new Response('',{status:404});let p=decodeURIComponent(u.pathname);if(p.endsWith('/'))p+='index.html';let b=G[p];if(!b&&G[p+'/index.html'])b=G[p=p+'/index.html'];if(!b)return new Response('',{status:404});const ext=(/\.([a-z0-9]+)$/i.exec(p)||[])[1]||'';return new Response(Buffer.from(b),{status:200,headers:{'content-type':AUD_MIME[ext.toLowerCase()]||'application/octet-stream','access-control-allow-origin':'*'}})}catch(e){return new Response('',{status:500})}});
+  ses.setPermissionRequestHandler((_w,_p,cb)=>cb(false));ses.setPermissionCheckHandler(()=>false);
+  /* sem internet: nada sai do computador (pixel, analytics, checkout) */
+  ses.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!/^(mirror:|data:|blob:|about:)/i.test(d.url)}));
+  const w=new BrowserWindow({show:false,width:390,height:844,webPreferences:{session:ses,offscreen:true,backgroundThrottling:false}});
+  try{
+    w.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+    const stay=(e,u)=>{if(!String(u).toLowerCase().startsWith(base+'/'))e.preventDefault()};w.webContents.on('will-navigate',stay);w.webContents.on('will-redirect',stay);
+    const sp=String(slug||'').replace(/^\/+|\/+$/g,'');
+    let ok=1;await Promise.race([w.loadURL(base+'/'+(sp?sp+'/':'')).catch(()=>{ok=0}),sl(12000)]);if(!ok)return null;
+    await sl(2500);
+    const r=await Promise.race([w.webContents.executeJavaScript(AUD_JS),sl(8000).then(()=>null)]);
+    const L=r?JSON.parse(r):null;return Array.isArray(L)?L.filter(x=>typeof x=='string'&&!/\/_o\//.test(x)).slice(0,40):null;
+  }catch{return null}finally{try{w.destroy()}catch{}}
+}
+/* tira o pre-carregamento morto do HTML e impede o app (React, Vue...) de criar de novo ao abrir */
+function deadFix(G,dead,slug){
+  const D=new Set(dead),base=slug?'/'+String(slug).replace(/^\/+|\/+$/g,'')+'/':'/';let n=0;
+  const g='<script>(function(){var D='+JSON.stringify(dead).replace(/</g,'\\u003c')+',A=document.createElement("a");function f(n){try{if(n&&n.nodeName=="LINK"&&!n.getAttribute("imagesrcset")&&/(^|\\s)(preload|prefetch)(\\s|$)/i.test(n.getAttribute("rel")||"")){A.href=n.getAttribute("href")||"";if(A.host==location.host&&D.indexOf(decodeURIComponent(A.pathname))>=0)n.setAttribute("rel","sl-off")}}catch(e){}}var P=Node.prototype,a=P.appendChild,b=P.insertBefore;P.appendChild=function(n){f(n);return a.apply(this,arguments)};P.insertBefore=function(n){f(n);return b.apply(this,arguments)};["append","prepend"].forEach(function(k){var o=Element.prototype[k];if(o)Element.prototype[k]=function(){for(var i=0;i<arguments.length;i++)f(arguments[i]);return o.apply(this,arguments)}})})();<\/script>';
+  for(const p of Object.keys(G)){
+    if(!/\.html?$/i.test(p)||(base!='/'&&!p.startsWith(base)))continue;let h=Buffer.from(G[p]).toString('utf8');const h0=h;
+    h=h.replace(/<link\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi,t=>{if(!/rel\s*=\s*["']?[^"'>]*\bpre(load|fetch)\b/i.test(t)||/imagesrcset\s*=/i.test(t))return t;const m=/\bhref\s*=\s*["']([^"']+)["']/i.exec(t);if(!m)return t;let q;try{q=decodeURIComponent(new URL(m[1].replace(/&amp;/g,'&'),'https://x'+p).pathname)}catch{return t}if(D.has(q)){n++;return ''}return t});
+    const hd=/<head\b[^>]*>/i.exec(h);if(hd){let at=hd.index+hd[0].length;const he=h.search(/<\/head>/i),mc=/<meta\b[^>]*charset[^>]*>/i.exec(h);if(mc&&mc.index>=at&&(he<0||mc.index<he))at=mc.index+mc[0].length;h=h.slice(0,at)+g+h.slice(at)}
+    if(h!==h0)G[p]=Buffer.from(h);
+  }
+  return n;
+}
 async function speedRun(F,o){
   let w=null;const G=Object.assign({},F);
   try{
@@ -903,6 +941,7 @@ async function speedRun(F,o){
       cacheGet:async k=>{try{return new Uint8Array(fs.readFileSync(path.join(SPCACHE(),k.replace(/[^\w-]/g,'_')+'.webp')))}catch{return null}},
       cachePut:async(k,v)=>{try{fs.writeFileSync(path.join(SPCACHE(),k.replace(/[^\w-]/g,'_')+'.webp'),Buffer.from(v))}catch{}}};
     const rep=await makeSpeed(E).apply(G,o);
+    try{const dead=await speedAudit(G,o.slug);if(dead&&dead.length){const n=deadFix(G,dead,o.slug);rep.dead=dead.length;rep.notes.push('tirei '+dead.length+' imagem(ns) que o site baixava sem aparecer'+(n?'':' (só ao abrir)'))}}catch(e){}
     for(const p in G)F[p]=Buffer.isBuffer(G[p])?G[p]:Buffer.from(G[p]);
     return rep;
   }catch(e){return{imgs:0,from:0,to:0,files:0,notes:['falhou: '+String(e&&e.message||e).slice(0,120)],failed:1}}
