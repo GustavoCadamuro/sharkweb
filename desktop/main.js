@@ -623,7 +623,7 @@ function makeSpeed(E){
     const a=dirOf(fromFile).split('/').filter(Boolean),b=to.split('/').filter(Boolean),f=b.pop();let i=0;while(i<a.length&&i<b.length&&a[i]==b[i])i++;
     return '../'.repeat(a.length-i)+b.slice(i).concat([f]).join('/');
   }
-  const KEEP_EXT=/\.(jpe?g|png)$/i;
+  const KEEP_EXT=/\.(jpe?g|png|webp)$/i;
   /* ---------- a funcao principal ---------- */
   async function apply(F,o){
     o=o||{};const rep={imgs:0,from:0,to:0,files:0,notes:[]};
@@ -637,12 +637,15 @@ function makeSpeed(E){
     const used=new Set();
     const URLRE=/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
     const scan=(text,from,kind)=>{
-      if(kind=='js'){const re=/["'](\/[^"'\s?#\\]+\.(?:jpe?g|png))["']/gi;let m;while((m=re.exec(text))){const r=resolve(from,m[1]);if(r&&info[r])used.add(r)}return}
+      if(kind=='js'){const re=/["'](\/[^"'\s?#\\]+\.(?:jpe?g|png|webp))["']/gi;let m;while((m=re.exec(text))){const r=resolve(from,m[1]);if(r&&info[r])used.add(r)}return}
       let m;URLRE.lastIndex=0;while((m=URLRE.exec(text))){const r=resolve(from,m[2]);if(r&&info[r])used.add(r)}
       if(kind=='html'){const re=/\b(?:src|poster|data-src|data-lazy-src)\s*=\s*("([^"]*)"|'([^']*)')/gi;while((m=re.exec(text))){const r=resolve(from,m[2]!==undefined?m[2]:m[3]);if(r&&info[r])used.add(r)}
         const rs=/\bsrcset\s*=\s*("([^"]*)"|'([^']*)')/gi;while((m=rs.exec(text))){for(const part of String(m[2]!==undefined?m[2]:m[3]).split(',')){const r=resolve(from,part.trim().split(/\s+/)[0]);if(r&&info[r])used.add(r)}}}
     };
     for(const p in T)scan(T[p],p,isHtml(p)?'html':isCss(p)?'css':'js');
+    /* v63.132: imagens colocadas pelo editor (trocas de imagem) tambem entram na otimizacao */
+    const opsOf=t=>{try{const m=/window\.__SL_OPS=(\[[\s\S]*?\])<\/script>/.exec(t);return m?JSON.parse(m[1]):null}catch{return null}};
+    for(const p in T){if(!isHtml(p))continue;const L=opsOf(T[p]);if(L)for(const q of L){if(q&&q.op=='attr'&&q.k=='src'&&typeof q.v=='string'){const r=resolve(p,q.v);if(r&&info[r])used.add(r)}}}
     /* 2) gera as versoes leves */
     const conv={};
     /* PNG animado (APNG) nao pode virar WebP parado: fica o original */
@@ -650,8 +653,8 @@ function makeSpeed(E){
     const cands=[...used].filter(p=>KEEP_EXT.test(p)&&info[p]&&info[p].size>=6000&&!/\/_o\//.test(p)&&!isApng(F[p]));
     let cursor=0;
     const work=async p=>{
-      const u=F[p],d=info[p],mime=/\.png$/i.test(p)?'image/png':'image/jpeg',sh=hex8(await E.sha1(u));
-      const W=Math.min(d.w||BIGW,BIGW),ws=[];[480,960].forEach(x=>{if(x<W*0.85)ws.push(x)});ws.push(W);
+      const u=F[p],d=info[p],mime=/\.png$/i.test(p)?'image/png':/\.webp$/i.test(p)?'image/webp':'image/jpeg',sh=hex8(await E.sha1(u));
+      const W=Math.min(d.w||BIGW,BIGW),ws=[];[320,480,640,960,1280].forEach(x=>{if(x<W*0.85)ws.push(x)});ws.push(W);
       const stem=(p.split('/').pop().replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_-]+/g,'-').slice(0,40)||'img');
       const vs=[];
       for(const w of ws){
@@ -660,14 +663,18 @@ function makeSpeed(E){
         if(!out){const r=await E.enc(u,mime,w,q);if(!r)return;out=r.u8;ow=r.w;oh=r.h;if(E.cachePut)await E.cachePut(key,out)}
         vs.push({w:ow||w,h:oh,u8:out,name:stem+'.'+sh+'-'+w+'.webp'});
       }
-      const big=vs[vs.length-1];
-      if(!(big.u8.length<u.length*0.9))return; /* nao compensa: fica o original */
+      let big=vs[vs.length-1];
+      if(!(big.u8.length<u.length*0.9)){ /* a versao grande nao fica menor: o original faz o papel dela, e as menores ainda servem para telas pequenas */
+        if(!/\.webp$/i.test(p)||(d.w||0)<=W*1.01&&vs.length<2)return;
+        vs.pop();big={w:d.w||W,h:d.h,u8:u,orig:p};vs.push(big);
+        if(!vs.some(v=>v!==big&&v.u8.length<u.length*0.8))return;
+      }
       conv[p]={vs:vs.filter(v=>v===big||v.u8.length<big.u8.length*0.95),big,w0:d.w,h0:d.h};
     };
     const pool=async()=>{while(cursor<cands.length){const p=cands[cursor++];try{await work(p)}catch(e){rep.notes.push('imagem '+p+': '+String(e&&e.message||e).slice(0,80))}}};
     await Promise.all([pool(),pool()]);
     const outDir=(base||'')+'/_o/';
-    for(const p in conv){const c=conv[p];c.vs.forEach(v=>{v.path=outDir+v.name;F[v.path]=v.u8});c.big.path=outDir+c.big.name;F[c.big.path]=c.big.u8;rep.imgs++;rep.from+=F[p].length;rep.to+=c.big.u8.length}
+    for(const p in conv){const c=conv[p];c.vs.forEach(v=>{if(v.orig){v.path=v.orig;return}v.path=outDir+v.name;F[v.path]=v.u8});if(!c.big.orig){c.big.path=outDir+c.big.name;F[c.big.path]=c.big.u8}rep.imgs++;rep.from+=F[p].length;rep.to+=(c.vs[Math.min(2,c.vs.length-1)]||c.big).u8.length}
     if(rep.imgs){const hta=outDir+'.htaccess';F[hta]=te.encode('# Shark Lab: arquivos otimizados nunca mudam de conteudo, entao podem ficar em cache por 1 ano\n<IfModule mod_headers.c>\nHeader set Cache-Control "public, max-age=31536000, immutable"\n</IfModule>\n<IfModule mod_mime.c>\nAddType image/webp .webp\n</IfModule>\n')}
     const toRef=(from,orig,newAbs)=>orig[0]=='/'?newAbs:relPath(from,newAbs);
     /* 3) reescreve CSS e JS */
@@ -698,7 +705,7 @@ function makeSpeed(E){
     for(const p in T){
       if(!isCss(p)&&!isJs(p))continue;let t=T[p],n=t;
       if(isCss(p))n=cssProc(t,p,p);
-      else if(rep.imgs){n=t.replace(/(["'])(\/[^"'\s?#\\]+\.(?:jpe?g|png))\1/gi,(m,q,r)=>{const c=conv[norm(r)];return c?q+c.big.path+q:m})}
+      else if(rep.imgs){n=t.replace(/(["'])(\/[^"'\s?#\\]+\.(?:jpe?g|png|webp))\1/gi,(m,q,r)=>{const c=conv[norm(r)];return c?q+c.big.path+q:m})}
       if(n!==t){F[p]=te.encode(n);T[p]=n;rep.files++;changed.add(p)}
     }
     /* 4) reescreve as paginas HTML */
@@ -708,11 +715,13 @@ function makeSpeed(E){
       /* v63.35: trocas de imagem feitas no editor (Qualidade / Imagens pesadas) entram direto no HTML: o navegador nao baixa a versao pesada para depois trocar. So vale quando a troca cobre todas as imagens com aquele endereco */
       const bake={};try{const om=/window\.__SL_OPS=(\[[\s\S]*?\])<\/script>/.exec(h);if(om)for(const q of JSON.parse(om[1])){if(q&&q.op=='attr'&&q.k=='data-sl-o'){if(q.v){if(q.all)bake[q.v]=q.all;else delete bake[q.v]}else if(q.rv)delete bake[q.rv]}}}catch(e){}
       h=h.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi,(m,a,b,c2)=>a+cssProc(b,p,p+'#s'+(sb++))+c2);
+      /* v63.132: as trocas de imagem do editor tambem apontam para a versao leve */
+      h=h.replace(/(window\.__SL_OPS=)(\[[\s\S]*?\])(<\/script>)/,(m,a,j,z)=>{try{const L=JSON.parse(j);let ch=0;for(const q of L){if(q&&q.op=='attr'&&q.k=='src'&&typeof q.v=='string'){const r=resolve(p,q.v),c=r&&conv[r];if(c&&c.big.path!==r){q.v=toRef(p,q.v,c.big.path);ch=1}}}return ch?a+JSON.stringify(L).replace(/</g,'\\u003c')+z:m}catch{return m}});
       /* trechos que nao podem ser tocados: scripts, noscript, comentarios e picture */
       const frozen=[];const hold=re=>{h=h.replace(re,m=>{frozen.push(m);return '\u0000'+(frozen.length-1)+'\u0001'})};
       hold(/<!--[\s\S]*?-->/g);hold(/<script\b[\s\S]*?<\/script>/gi);hold(/<noscript\b[\s\S]*?<\/noscript>/gi);
       const pics=[];h.replace(/<picture\b[\s\S]*?<\/picture>/gi,(m,i)=>{pics.push([i,i+m.length]);return m});
-      let seen=0,first=null;
+      let seen=0,first=null,anyV=false;
       h=h.replace(TAG_IMG,(tag,pos)=>{
         const t=parseTag(tag);if(!t)return tag;
         let src=getA(t,'src');if(src==null)return tag;
@@ -720,8 +729,9 @@ function makeSpeed(E){
         if(!inPic&&bake[src]){const nb=bake[src];setA(t,'src',nb);t.a=t.a.filter(x=>!/^(srcset|sizes)$/i.test(x[0]));src=nb}
         const a=resolve(p,src),c=a&&conv[a],inf=a&&info[a];
         const isData=/^data:/i.test(src)||/\.svg(\?|#|$)/i.test(src);
+        let mine=false;
         if(c&&!inPic&&!hasA(t,'srcset')){
-          const w=parseInt(getA(t,'width'),10);
+          const w=parseInt(getA(t,'width'),10);mine=true;
           setA(t,'srcset',c.vs.map(v=>toRef(p,src,v.path)+' '+v.w+'w').join(', '));
           setA(t,'sizes',w>0&&w<1600?'(max-width: '+w+'px) 100vw, '+w+'px':'100vw');
           setA(t,'src',toRef(p,src,c.big.path));
@@ -741,6 +751,8 @@ function makeSpeed(E){
           }else if(!hasA(t,'loading'))setA(t,'loading','lazy');
           if(!hasA(t,'decoding'))setA(t,'decoding','async');
         }
+        /* v63.132: o navegador escolhe o tamanho pela largura real da imagem na tela */
+        if(mine){if(String(getA(t,'loading')||'').toLowerCase()=='lazy'&&!/^\s*auto/i.test(getA(t,'sizes')||''))setA(t,'sizes','auto, '+getA(t,'sizes'));setA(t,'data-slv','1');anyV=true}
         if(t===first)first={t,pos};
         return ser(t);
       });
@@ -781,6 +793,8 @@ function makeSpeed(E){
       let head='';
       if(hosts.length&&!/rel=["']preconnect["']/i.test(h))head+=hosts.slice(0,4).map(x=>'<link rel="preconnect" href="'+x[0]+'"'+(x[1]?' crossorigin':'')+'>').join('');
       head+=bgPre+pre;
+      /* v63.132: ajusta o tamanho certo de cada imagem e, depois que a pagina abre, ja deixa prontas as imagens das proximas telas (slides do carrossel) */
+      if(anyV)head+='<script>(function(){var d=document;function fx(){var L=d.querySelectorAll("img[data-slv]");for(var i=0;i<L.length;i++){var m=L[i];if(m.complete||m.__s)continue;var w=m.getBoundingClientRect().width||(m.parentElement?m.parentElement.getBoundingClientRect().width:0);if(w>8){m.__s=1;var r=window.devicePixelRatio||1;m.sizes=Math.ceil(w*Math.min(r,2)/r)+"px"}}}d.addEventListener("DOMContentLoaded",fx);function warm(){fx();var H=innerHeight*6,L=[].filter.call(d.querySelectorAll("img[loading=lazy]"),function(m){return!m.complete&&m.getBoundingClientRect().top<H}).slice(0,60),k=0;(function nx(){for(var j=0;j<3&&k<L.length;j++,k++)L[k].loading="eager";if(k<L.length)setTimeout(nx,150)})()}addEventListener("load",function(){setTimeout(warm,300)})})();<\/script>';
       /* editor invisivel: sem edicoes nao precisa carregar o motor de edicao */
       let strip=false;
       for(const k in frozen){}
@@ -857,11 +871,32 @@ async function speedCanvasEnc(b64,mime,maxW,q){
 
 
 const SPCACHE=()=>path.join(app.getPath('userData'),'speedcache');
+/* v63.132: imagem trocada no editor ja sai no codigo da pagina (o visitante nao baixa a imagem antiga para depois trocar) */
+function speedBakeFn(html,ps){var d=new DOMParser().parseFromString(html,'text/html'),all=[].filter.call(d.querySelectorAll('body img'),function(x){return!x.closest('noscript,template')});return{n:all.length,r:ps.map(function(p){var e=d.body;for(var i=0;e&&i<p.length;i++)e=e.children[p[i]];if(!e||e.tagName!='IMG'||e.closest('noscript,template'))return null;return{i:all.indexOf(e),o:e.getAttribute('src')||''}})}}
+async function speedBake(G,w){
+  for(const p of Object.keys(G)){
+    if(!/\.html?$/i.test(p))continue;let h=Buffer.from(G[p]).toString('utf8');const om=/window\.__SL_OPS=(\[[\s\S]*?\])<\/script>/.exec(h);if(!om)continue;let ops;try{ops=JSON.parse(om[1])}catch{continue}
+    const last=new Map();for(const q of ops){if(q&&q.op=='attr'&&q.k=='src'&&Array.isArray(q.path)&&typeof q.v=='string'&&q.v&&!/^(data|blob|javascript):/i.test(q.v))last.set(JSON.stringify(q.path),q.v)}
+    if(!last.size)continue;const ps=[...last.keys()].map(k=>JSON.parse(k));
+    const res=await w.webContents.executeJavaScript('window.__bk('+JSON.stringify(h)+','+JSON.stringify(ps)+')');if(!res||!res.r)continue;
+    const bs=h.search(/<body\b[^>]*>/i);if(bs<0)continue;
+    const mk=h.replace(/<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->|<noscript\b[\s\S]*?<\/noscript>|<template\b[\s\S]*?<\/template>|<style\b[\s\S]*?<\/style>/gi,m=>' '.repeat(m.length));
+    const pos=[],re=/<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;re.lastIndex=bs;let m;while((m=re.exec(mk)))pos.push([m.index,m[0].length]);
+    if(pos.length!==res.n)continue; /* nao bateu a contagem: nao mexe (o editor continua trocando na hora, como antes) */
+    const ed=[],old=new Set();ps.forEach((pp,k)=>{const x=res.r[k];if(!x||x.i<0||!pos[x.i])return;const v=last.get(JSON.stringify(pp));if(x.o===v)return;ed.push([pos[x.i][0],pos[x.i][1],v]);if(x.o)old.add(x.o)});
+    if(!ed.length)continue;ed.sort((a,b)=>b[0]-a[0]);
+    for(const [at,len,v] of ed){let t=h.slice(at,at+len);t=t.replace(/\s(?:srcset|sizes)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,'');const q=v.replace(/&/g,'&amp;').replace(/"/g,'&quot;');t=/\ssrc\s*=/i.test(t)?t.replace(/(\ssrc\s*=\s*)(?:"[^"]*"|'[^']*'|[^\s>]+)/i,'$1"'+q+'"'):t.replace(/^<img\b/i,'<img src="'+q+'"');h=h.slice(0,at)+t+h.slice(at+len)}
+    /* pre-carregamento da imagem antiga (trocada) sai */
+    h=h.replace(/<link\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi,t=>{if(!/rel\s*=\s*["']?preload/i.test(t)||!/as\s*=\s*["']?image/i.test(t))return t;const hr=/\bhref\s*=\s*["']([^"']+)["']/i.exec(t);return hr&&old.has(hr[1].replace(/&amp;/g,'&'))?'':t});
+    G[p]=Buffer.from(h);
+  }
+}
 async function speedRun(F,o){
   let w=null;const G=Object.assign({},F);
   try{
     w=new BrowserWindow({show:false,width:400,height:300,webPreferences:{backgroundThrottling:false,partition:'spd'+Date.now()}});
-    await w.loadURL('about:blank');await w.webContents.executeJavaScript('window.__f='+speedCanvasEnc.toString().replace(/^async function speedCanvasEnc/,'async function')+';1');
+    await w.loadURL('about:blank');await w.webContents.executeJavaScript('window.__f='+speedCanvasEnc.toString().replace(/^async function speedCanvasEnc/,'async function')+';window.__bk='+speedBakeFn.toString()+';1');
+    try{await speedBake(G,w)}catch(e){}
     try{fs.mkdirSync(SPCACHE(),{recursive:true})}catch{}
     const E={sha1:async u=>crypto.createHash('sha1').update(u).digest('hex'),
       enc:async(u,mime,wd,q)=>{const r=await w.webContents.executeJavaScript('window.__f('+JSON.stringify(Buffer.from(u).toString('base64'))+','+JSON.stringify(mime)+','+(+wd)+','+(+q)+')');if(!r||!r.b64)return null;return{u8:new Uint8Array(Buffer.from(r.b64,'base64')),w:r.w,h:r.h}},
