@@ -11,7 +11,21 @@ module.exports=function setup(ipcMain,H){
   ipcMain.handle('kr:cancel',(_,{rid})=>{const r=RUN.get(String(rid||''));if(r){r.canceled=1;try{if(r.p){if(process.platform=='win32')spawn('taskkill',['/pid',String(r.p.pid),'/T','/F'],{windowsHide:true});else r.p.kill('SIGTERM')}}catch{}}return{ok:true}});
   /* v63.137: escolha do modelo. 'best' = o mais forte que a assinatura liberar (Fable; se nao der, Opus); 'fast' = Sonnet (so juntar informacao).
      Se o modelo mais forte falhar logo no comeco (sem acesso, nome desconhecido, limite), a mesma pergunta e refeita no proximo da lista. */
-  const CHAIN={best:['fable','opus'],fast:['sonnet'],fable:['fable','opus'],opus:['opus'],sonnet:['sonnet'],haiku:['haiku']};let skipBest=0;
+  /* v63.138: null = o modelo que o Claude do PC ja usa normalmente (ultima reserva: se o Nexo funciona, o Kraken funciona) */
+  const CHAIN={best:['fable','opus',null],fast:['sonnet',null],fable:['fable','opus',null],opus:['opus',null],sonnet:['sonnet',null],haiku:['haiku',null]},SKIP=new Map();
+  /* v63.138: motivo REAL da recusa. Antes qualquer texto com "limit" ou "usage" virava "limite atingido" (ate "muitos pedidos ao mesmo tempo, nao e o seu limite") */
+  const why=(t,et)=>{t=String(t||'');et=String(et||'');
+    if(/authentication|not logged|\/login|invalid api key|oauth token|credentials/i.test(t)||/authentication/.test(et))return'auth';
+    if(/not your usage limit|temporarily|overloaded|too many requests|(?:error|status)\D{0,8}(429|500|502|503|504|529)\b|try again in a moment|internal server error|connection error|timed out|ECONN|ENOTFOUND|socket hang/i.test(t)||/overloaded|server_error/.test(et))return'busy';
+    if(/usage credits|extra usage|credit balance|selected model|unknown (model|option)|invalid model|model\b.{0,80}(not available|not found|unavailable|doesn't exist|not exist|not supported|don't have access|no access)/i.test(t))return'model';
+    if(/limit|quota/i.test(t)||et=='rate_limit')return'limit';
+    return'other'};
+  const hm=t=>{const d=new Date(t);return d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})+(d.toDateString()==new Date().toDateString()?'':' de '+d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))};
+  /* pergunta a propria Anthropic quanto da assinatura foi usado: so isso decide se o limite acabou de verdade */
+  async function usageNow(){const U=require('./usage.js');let n=0;try{n=await U.real(true)}catch{}const g=U.get(),pc=x=>x&&!x.stale?Math.round(x.u*100):null,five=pc(g.five_hour),week=pc(g.seven_day);
+    if(!n)return{known:0};const full=week>=100?'seven_day':five>=100?'five_hour':'';return{known:1,five,week,full:full?1:0,reset:full?(g[full].reset||0):0,which:full=='seven_day'?'da semana':'das 5 horas'}}
+  const limMsg=u=>'Limite do Claude '+u.which+' chegou a 100%'+(u.reset?'. Volta às '+hm(u.reset)+'.':'.');
+  ipcMain.handle('kr:usage',async()=>{const u=await usageNow();if(u.full)u.msg=limMsg(u);return u});
   const nice=m=>{m=String(m||'');return /fable/i.test(m)?'Fable':/opus/i.test(m)?'Opus':/sonnet/i.test(m)?'Sonnet':/haiku/i.test(m)?'Haiku':''};
   /* uma pergunta ao Claude do PC (assinatura do usuario). web=1 libera pesquisa na internet. Devolve o texto final e o modelo que respondeu. */
   ipcMain.handle('kr:ask',async(e,{rid,sys,msg,web,effort,model,mins,turns})=>{
@@ -20,9 +34,9 @@ module.exports=function setup(ipcMain,H){
     try{fs.mkdirSync(D(),{recursive:true})}catch{}
     const sysF=path.join(D(),'sys-'+rid.replace(/\W/g,'').slice(0,24)+'.txt');try{fs.writeFileSync(sysF,String(sys||''))}catch(er){return{ok:false,error:String(er.message||er)}}
     const wc=e.sender,lim=Math.max(2,Math.min(45,+mins||15))*60000,mt=String(Math.max(2,Math.min(90,+turns||(web?40:4))));
-    let chain=(CHAIN[String(model||'')]||[null]).slice();if(skipBest&&chain.length>1&&chain[0]=='fable')chain.shift();
+    let chain=(CHAIN[String(model||'')]||[null]).slice();chain=chain.filter(m=>!m||!(SKIP.get(m)>Date.now()));
     const slot={p:null,canceled:0};RUN.set(rid,slot);
-    const once=mdl=>new Promise(res=>{let p,buf='',out='',done=0,last='',used='',seen=0,errs='';const t0=Date.now();
+    const once=mdl=>new Promise(res=>{let p,buf='',out='',done=0,last='',used='',seen=0,errs='',raw='',et='';const t0=Date.now();
       const args=['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--tools',web?'WebSearch,WebFetch':'Read','--strict-mcp-config','--disable-slash-commands','--max-turns',mt,'--append-system-prompt-file',sysF];
       if(/^(low|medium|high|xhigh|max)$/.test(String(effort||'')))args.push('--effort',effort);
       if(mdl)args.push('--model',mdl);
@@ -32,16 +46,27 @@ module.exports=function setup(ipcMain,H){
       slot.p=p;
       p.stdout.on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!l)continue;let o;try{o=JSON.parse(l)}catch{continue}
         if(o.type=='system'&&o.model)used=String(o.model);
+        else if(o.type=='assistant'&&o.error){et=String(o.error);const x=o.message&&Array.isArray(o.message.content)&&o.message.content.find(c=>c&&c.text);if(x)raw=String(x.text)}
         else if(o.type=='assistant'&&o.message&&Array.isArray(o.message.content)){seen++;if(o.message.model&&!/synthetic/i.test(o.message.model))used=String(o.message.model);for(const c of o.message.content){if(c.type=='tool_use'){const q=c.input&&(c.input.query||c.input.url)||'';const t=c.name=='WebSearch'?'Pesquisando: '+String(q).slice(0,70):c.name=='WebFetch'?'Lendo página: '+String(q).replace(/^https?:\/\//,'').slice(0,60):'Pensando…';if(t!==last){last=t;send(wc,{rid,k:'p',txt:t})}}}}
         else if(o.type=='rate_limit_event'&&o.rate_limit_info){try{require('./usage.js').note(o.rate_limit_info)}catch{}}
-        else if(o.type=='result'){out=String(o.result||'');if(o.is_error)return end({ok:false,limit:/limit|usage|quota/i.test(out)?1:0,error:/limit|usage|quota/i.test(out)?'Limite de uso do Claude atingido. Tente mais tarde.':(out.slice(0,240)||'O Claude devolveu erro.')})}}});
+        else if(o.type=='result'){out=String(o.result||'');if(o.is_error||(!out&&/^error/.test(String(o.subtype||'')))){const t=out||raw||(/max_turns/.test(String(o.subtype||''))?'usou todas as pesquisas permitidas antes de responder':String(o.subtype||''));return end({ok:false,raw:t.slice(0,400),why:why(t,et)})}}}});
       p.stderr.on('data',d=>{if(errs.length<600)errs+=d});
       p.on('error',er=>end({ok:false,error:String(er.message||er)}));
-      p.on('close',()=>{if(slot.canceled)return end({ok:false,canceled:1});try{require('./usage.js').bump(1500)}catch{}end(out?{ok:true,text:out}:{ok:false,error:(errs.trim().slice(0,200)||'O Claude não respondeu.')})});
+      p.on('close',()=>{if(slot.canceled)return end({ok:false,canceled:1});try{require('./usage.js').bump(1500)}catch{}const t=errs.trim()||raw;end(out?{ok:true,text:out}:{ok:false,raw:t.slice(0,400),why:why(t,et)})});
       try{p.stdin.write(cc.sendIn(String(msg||'')));p.stdin.end()}catch(er){end({ok:false,error:String(er.message||er)})}});
-    let r=null;
-    try{for(let i=0;i<chain.length;i++){r=await once(chain[i]);if(r.ok||r.canceled||slot.canceled||r.timeout)break;
-        if(i+1<chain.length){/* falhou cedo, sem responder nada: esse modelo nao esta liberado aqui. Nao tenta de novo nele nesta sessao */if(chain[i]=='fable'&&!r.limit&&r.ms<90000&&!r.seen&&/model|modelo|not available|unavailable|access|permission|unknown option|invalid|not found|does not exist/i.test(String(r.error||'')))skipBest=1;send(wc,{rid,k:'p',txt:'O modelo '+nice(chain[i])+' não respondeu. Continuando com o '+nice(chain[i+1])+'…'});r.fell=1}}}
+    let r=null,u=null;const say=t=>send(wc,{rid,k:'p',txt:t}),K=process.env.SL_KR_WAIT?+process.env.SL_KR_WAIT:1000,WAIT=[6,15,35,70];
+    const nap=async ms=>{const t=Date.now()+ms;while(Date.now()<t&&!slot.canceled)await new Promise(r=>setTimeout(r,Math.min(400,ms)))};
+    try{for(let i=0;i<chain.length;i++){
+        for(let k=0;;k++){r=await once(chain[i]);if(r.ok||r.canceled||slot.canceled||r.timeout||r.why!='busy'||k>=WAIT.length)break;/* Claude ocupado: espera um pouco mais a cada vez e tenta de novo sozinho */say('Claude ocupado. Tento de novo em '+WAIT[k]+' s…');await nap(WAIT[k]*K*(1+Math.random()*.4));if(slot.canceled)break}
+        if(r.ok||r.canceled||slot.canceled||r.timeout||r.why=='auth')break;
+        if(r.why=='limit'||r.why=='model'){u=await usageNow();if(u.full)break;/* a conta tem saldo: so este modelo recusou */if(chain[i])SKIP.set(chain[i],Date.now()+18e5)}
+        if(r.why=='other'&&r.seen)break;
+        if(i+1<chain.length)say('O modelo '+(nice(chain[i])||'escolhido')+' não respondeu. Continuando com o '+(nice(chain[i+1])||'modelo padrão')+'…')}
+      if(r&&!r.ok&&!r.canceled&&!r.timeout&&!slot.canceled){if(!u)u=await usageNow();const said=r.raw?' O Claude respondeu: “'+r.raw.slice(0,220)+'”':'';
+        if(u.full){r.limit=1;r.reset=u.reset;r.error=limMsg(u)}
+        else if(r.why=='auth')r.error='O Claude do computador saiu da conta. Entre de novo nele e continue de onde parou.';
+        else if(r.why=='limit'&&!u.known&&/(hit|reached|out of)/i.test(r.raw)){r.limit=1;r.error='Limite do Claude: ele avisou que acabou, e não consegui conferir a porcentagem.'+said}
+        else r.error=(r.why=='busy'?'O Claude está sobrecarregado agora e não aceitou depois de várias tentativas.':'O Claude do computador recusou o pedido.')+(u.known?' O seu limite não acabou (5 horas: '+(u.five==null?'?':u.five)+'%, semana: '+(u.week==null?'?':u.week)+'%).':'')+said}}
     finally{RUN.delete(rid);try{fs.unlinkSync(sysF)}catch{}}
     if(slot.canceled)return{ok:false,canceled:1};
     if(r&&r.model)r.modelName=nice(r.model);return r||{ok:false,error:'O Claude não respondeu.'};

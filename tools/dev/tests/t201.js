@@ -1,6 +1,6 @@
 /* v63.137: KRAKEN novo - cacada inteira com a equipe de IAs (Claude de mentira), retomada de onde parou, modelo reserva, provas com link conferido, funil e prompt */
 const{app,BrowserWindow}=require('electron');const fs=require('fs');
-const S='/tmp/slw';process.env.SL_CLAUDE_BIN=S+'/cc/krmock.js';process.env.MOCK_LOG='/tmp/krmock201.log';process.env.KRMOCK_CTL='/tmp/krmock201.ctl';process.env.SL_ADL_URL='file://'+S+'/adl/fix.html';process.env.SL_KR_LINKS=JSON.stringify({'https://morto.exemplo/x':'bad'});
+const S='/tmp/slw';process.env.SL_CLAUDE_BIN=S+'/cc/krmock.js';process.env.MOCK_LOG='/tmp/krmock201.log';process.env.KRMOCK_CTL='/tmp/krmock201.ctl';process.env.SL_ADL_URL='file://'+S+'/adl/fix.html';process.env.SL_KR_WAIT='5';process.env.SL_KR_LINKS=JSON.stringify({'https://morto.exemplo/x':'bad'});
 try{fs.unlinkSync(process.env.MOCK_LOG)}catch{}const ctl=o=>fs.writeFileSync(process.env.KRMOCK_CTL,JSON.stringify(o));ctl({failFable:1,failAll:'TORNEIO'});
 const UD='/tmp/e201-ud';fs.rmSync(UD,{recursive:true,force:true});fs.mkdirSync(UD,{recursive:true});app.setPath('userData',UD);const sl=t=>new Promise(r=>setTimeout(r,t));
 fs.writeFileSync(UD+'/pages.json','[]');require('/home/claude/sharkweb/desktop/main.js');
@@ -10,12 +10,12 @@ app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50)
 w.webContents.on('console-message',(e,l,m)=>{if(l>=3&&!/Electron Security|sandbox/.test(m))console.log('CONSOLE',m.slice(0,300))});await sl(2200);const ev=c=>w.webContents.executeJavaScript(c);
 const wait=async(c,ms)=>{for(let i=0;i<ms/100;i++){if(await ev(c))return true;await sl(100)}return false};
 await ev("go('kra');0");await sl(600);
-ok('tela: comando com onde caçar, quantas ideias e o botão',await ev("!!document.querySelector('.krcmd .krgo')&&document.querySelectorAll('.krcmd .krseg').length==2&&/Caçar produtos/.test(document.querySelector('.krgo').textContent)"));
+ok('tela: comando com onde caçar, quantas ideias e o botão',await ev("!!document.querySelector('.krctl .krgo')&&document.querySelectorAll('.krctl .krseg').length==2&&/Caçar produtos/.test(document.querySelector('.krgo').textContent)"));
 ok('envio protegido continua (krHunt)',await ev("!!(window.krHunt&&window.krHunt.__vz)"));
 /* Biblioteca: todos os termos ja em memoria menos um (para o teste ser rapido) */
-await ev(`(()=>{for(const L of ['dem','mud','for','viz'])for(let n=1;n<=9;n++){if(L=='dem'&&n==1)continue;const t='termo '+L+' '+n;KR.d.adc[t]={t:Date.now(),s:{termo:t,link:'https://www.facebook.com/ads/library/?q='+encodeURIComponent(t),totalMeta:n%2?0:14,lidos:n%2?0:14,anunciantes:n%2?0:3,maisAntigoDias:n%2?0:41,top:[]}};if(n%2)KR.d.adc['amplo '+L+' '+n]={t:Date.now(),s:{termo:'amplo '+L+' '+n,link:'https://www.facebook.com/ads/library/?q=a',totalMeta:0,lidos:0,anunciantes:0,maisAntigoDias:0,top:[]}}}})();KR.n=5;KR.scope='any';krView();0`);
-ev("krHunt();0");ok('painel ao vivo aparece com as 6 etapas',await wait("document.querySelectorAll('.krstg>div').length==6",4000));
-ok('caçadores em 4 faixas ao mesmo tempo',await wait("document.querySelectorAll('.krlanes>div').length==4",4000));
+await ev(`(()=>{for(const L of ['dem','mud','for','viz'])for(let n=1;n<=9;n++){if(L=='dem'&&n==1)continue;const t='termo '+L+' '+n;KR.d.adc[t]={t:Date.now(),s:{termo:t,link:'https://www.facebook.com/ads/library/?q='+encodeURIComponent(t),totalMeta:n%2?0:14,lidos:n%2?0:14,anunciantes:n%2?0:3,maisAntigoDias:n%2?0:41,top:[]}};if(n%2)KR.d.adc['amplo '+L+' '+n]={t:Date.now(),s:{termo:'amplo '+L+' '+n,link:'https://www.facebook.com/ads/library/?q=a',totalMeta:0,lidos:0,anunciantes:0,maisAntigoDias:0,top:[]}}}})();KR.gap=30;KR.n=5;KR.scope='any';krView();0`);
+ev("krHunt();0");ok('equipe ao vivo aparece (10 IAs)',await wait("document.querySelectorAll('.krag').length==10",4000));
+ok('caçadores em 4 faixas ao mesmo tempo',await wait("document.querySelectorAll('.krag.on,.krag.ok').length>=5",4000));
 ok('caçada para no torneio (erro de teste) e guarda o ponto',await wait("!KR.busy&&KR.d.run&&!!KR.d.run.fin&&!KR.d.run.dos",60000),await ev("JSON.stringify({busy:!!KR.busy,run:KR.d.run&&Object.keys(KR.d.run),err:KR.d.run&&KR.d.run.err})"));
 const L1=log();ok('4 caçadores com pesquisa na internet, uma vez cada',['H-dem','H-mud','H-for','H-viz'].every(r=>L1.filter(x=>x.role==r&&!x.fail).length==1&&L1.find(x=>x.role==r&&!x.fail).web),L1.map(x=>x.role+':'+x.model+(x.fail?'!':'')).join(' '));
 ok('modelo mais forte falhou só na largada (os 4 caçadores juntos) e o resto foi direto no reserva',L1.filter(x=>x.model=='fable').length<=4&&L1.filter(x=>x.model=='fable').every(x=>/^H-/.test(x.role))&&L1.filter(x=>x.model=='opus').length>=6);
@@ -31,7 +31,8 @@ const pv=[].concat(...R.ids.map(x=>x.pv));
 ok('prova com link morto perde o link e vira estimativa; link vivo fica',!pv.some(p=>/morto/.test(p.u||''))&&pv.some(p=>p.est&&/gente pedindo/.test(p.t))&&pv.some(p=>/vivo\.exemplo/.test(p.u||'')&&!p.est)&&pv.some(p=>/Biblioteca de Anúncios/.test(p.t)&&/facebook\.com\/ads\/library/.test(p.u||'')));
 ok('histórico e motor registrados',R.hist&&R.hist.n==5&&R.hist.found==36&&R.hist.pass==8&&R.model=='Opus',JSON.stringify(R.hist)+' '+R.model);
 await ev("krView();0");await sl(300);
-ok('cartões e detalhe na tela (provas, nota explicada, painel, montar funil)',await ev("document.querySelectorAll('.krc').length==5&&!!document.querySelector('.krcrit')&&!!document.querySelector('.krpan')&&!!document.querySelector('.krpf')&&document.querySelectorAll('.krchips button').length==7&&!!document.querySelector('.krest')"));
+ok('vitrine de cartões',await ev("document.querySelectorAll('.krc').length==5&&!!document.querySelector('.krnota')"));await ev("krOpen(KR.sel);0");await sl(200);
+ok('ideia aberta: nota explicada, painel, abas',await ev("!!document.querySelector('.krcrit')&&!!document.querySelector('.krpan')&&document.querySelectorAll('.krtabs button').length==4"));await ev("krTab('prv');0");ok('aba Provas',await ev("!!document.querySelector('.krpf')&&!!document.querySelector('.krest')"));await ev("krTab('fun');0");ok('aba Funil com 7 páginas',await ev("document.querySelectorAll('.krchips button').length==7"));
 /* funil: upsell 1 com downsell, upsell 2 sem downsell */
 await ev("KR.st={ups:2,dn:[1,0,1]};krDetPaint();0");const id=await ev("KR.sel");ev(`krPromptGo('${id}');0`);
 ok('estrategista + crivo montam a escada',await wait("!KR.busy&&!!(krCur().funil&&krCur().funil.etapas.length==2)",30000));

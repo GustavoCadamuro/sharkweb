@@ -13,6 +13,9 @@ let inp='';process.stdin.on('data',d=>inp+=d);process.stdin.on('end',()=>{
  try{const j=JSON.parse(inp.trim().split('\n')[0]);if(j&&j.message)inp=String(j.message.content)}catch{}
  const out=o=>process.stdout.write(JSON.stringify(o)+'\n'),log=x=>fs.appendFileSync(LOG,JSON.stringify(Object.assign({role,model,web,effort:arg('--effort'),turns:arg('--max-turns')},x))+'\n');
  if(model=='fable'&&ctl.failFable){log({fail:'fable'});process.stderr.write('error: model not available on this plan\n');process.exit(1)}
+ /* recusas reais do Claude: {"say":{"fable":"texto"}} por modelo; {"busy":n} = n recusas por excesso */
+ if(ctl.busy>0){ctl.busy--;fs.writeFileSync(CTL,JSON.stringify(ctl));log({fail:'busy'});out({type:'assistant',error:'rate_limit',message:{model:'<synthetic>',content:[{type:'text',text:'x'}]}});out({type:'result',is_error:true,result:'API Error: Server is temporarily limiting requests (not your usage limit) · Rate limited'});process.exit(1)}
+ if(ctl.say&&ctl.say[model]){log({fail:'say'});out({type:'result',is_error:true,result:ctl.say[model]});process.exit(1)}
  if(ctl.failAll&&ctl.failAll==role){log({fail:'all'});out({type:'result',is_error:true,result:'erro de teste no papel '+role});process.exit(1)}
  if(ctl.failOnce&&ctl.failOnce==role){delete ctl.failOnce;fs.writeFileSync(CTL,JSON.stringify(ctl));log({fail:'once'});out({type:'result',is_error:true,result:'erro de teste no papel '+role});process.exit(1)}
  log({len:inp.length});

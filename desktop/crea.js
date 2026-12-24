@@ -126,7 +126,7 @@ module.exports=function setup(ipcMain,H){
     const fin=r.final,errTxt=String((fin&&fin.result)||'')+' '+String(r.err||'');
     if(!fin){if(/not logged|\/login|log in/i.test(errTxt))out.needLogin=1;else{out.ok=false;out.error=String(r.err||'').trim().split('\n').slice(-2).join(' ').slice(0,220)||'O Claude não respondeu.'}return out}
     try{USO.bump(1500)}catch{}
-    if(fin.is_error){if(/not logged|\/login|invalid api key|authentication|credentials/i.test(errTxt))out.needLogin=1;else if(r.lim||/limit|usage|quota|overload|rate/i.test(errTxt))out.limit=1;else{out.ok=false;out.error=String(fin.result||'Erro do Claude').slice(0,220)}out.text=(r.text||'').trim();return out}
+    if(fin.is_error){if(/not logged|\/login|invalid api key|authentication|credentials/i.test(errTxt))out.needLogin=1;else if(r.lim||/(hit|reached|exceeded)\b.{0,40}limit|limit (reached|exceeded)|usage limit|quota|out of .{0,20}usage/i.test(errTxt)&&!/not your usage limit|temporarily|overload/i.test(errTxt))out.limit=1;else{out.ok=false;out.error=String(fin.result||'Erro do Claude').slice(0,220)}out.text=(r.text||'').trim();return out}
     out.text=String(fin.result||r.text||'').trim();return out});
 
   /* ---------- ffmpeg (baixado uma vez, ~30 MB) ---------- */
