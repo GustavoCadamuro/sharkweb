@@ -75,6 +75,23 @@ module.exports=function setup(ipcMain,H){
     }catch(x){return{ok:false,error:String(x&&x.message||x)}}
     finally{cur=null;try{w.destroy()}catch{}}});
 
+  /* v63.143: conferencia rapida para o Kraken: ate 3 janelas ao mesmo tempo, le so a primeira tela e diz quantos anunciam e quantos parecem vender produto digital */
+  const DIG=/\b(pdf|e-?book|edit[aá]ve(l|is)|imprimi(r|vel)|impress[aã]o|modelos? pront|pront[oa]s? para (usar|imprimir|editar)|planilhas?|apostilas?|slides?|pack|pacote (com|de)|kit (com|digital)|templates?|download|baix(ar|e)|acesso (imediato|vital[ií]cio)|canva|powerpoint|word|excel|material digital|arquivos?)\b/i,DLK=/hotmart|kiwify|eduzz|monetizze|cakto|kirvano|ticto|perfectpay|braip|greenn|yampi|lastlink|pepper|hubla|pay\.|checkout|lovable|netlify|vercel|pages\.dev/i;
+  const FREE=[],WAITQ=[];let OPEN=0,idle=null;
+  const take=()=>new Promise(r=>{clearTimeout(idle);if(FREE.length)return r(FREE.pop());if(OPEN<3){OPEN++;return r(mkWin(false))}WAITQ.push(r)});
+  const give=w=>{if(w.isDestroyed()){OPEN--;const n=WAITQ.shift();if(n){OPEN++;n(mkWin(false))}return}const n=WAITQ.shift();if(n)return n(w);FREE.push(w);clearTimeout(idle);idle=setTimeout(()=>{while(FREE.length){OPEN--;try{FREE.pop().destroy()}catch{}}},6000)};
+  const PEEK=`(function(){var t=document.body?document.body.innerText:'';var m=/~?\\s*([\\d.,]+)\\s*(?:resultados?|results?)/i.exec(t);return JSON.stringify({n:m?parseInt(String(m[1]).replace(/\\D/g,''),10):-1,z:/Nenhum an[uú]ncio (?:corresponde|encontrado)|N[aã]o (?:h[aá]|encontramos|foram encontrados) (?:nenhum )?an[uú]ncios?|No ads match|didn.t find any ads/i.test(t)?1:0,c:(t.match(/(?:Identifica[çc][ãa]o da biblioteca|ID da biblioteca|Library ID)/gi)||[]).length,login:/Entrar no Facebook|Log in to Facebook|Fa[çc]a login/i.test(t)?1:0})})()`;
+  let blocked=0,bAt=0;
+  ipcMain.handle('adl:check',async(_,{q})=>{q=String(q||'').trim();if(!q)return{ok:false};if(blocked>=5&&Date.now()-bAt<6e5)return{ok:false,error:'bloqueado'};const w=await take();
+    try{const url=process.env.SL_ADC_URL?process.env.SL_ADC_URL+'?q='+encodeURIComponent(q):urlFor({q,country:'BR'});await Promise.race([w.loadURL(url).catch(()=>{}),sl(15000)]);
+      const t0=Date.now();let p=null,ck=0,st=0;while(Date.now()-t0<9000){p=JSON.parse(await ex(w,PEEK,4000)||'null');if(p&&(p.z||p.n==0))break;if(p&&p.c>=1){if(++st>=2&&(p.n>=0||st>=4))break}if(!ck&&Date.now()-t0>1200){ck=1;await ex(w,COOKIE,3000)}await sl(350)}
+      if(p&&(p.z||p.n==0)&&!p.c){blocked=0;return{ok:true,n:0,adv:0,dig:0,old:0,top:[]}}
+      let a=[];try{a=JSON.parse(await ex(w,EXTRACT,12000)||'[]')}catch{}if(!a.length){blocked++;bAt=Date.now();return{ok:false,error:p&&p.login?'login':'sem leitura'}}blocked=0;
+      const by=new Map(),dg=new Map(),nm=x=>x.pid||x.adv||x.id;for(const x of a){by.set(nm(x),x);if(DIG.test(x.copy||'')||DLK.test(x.link||'')){const o=dg.get(nm(x))||{n:x.adv||'anunciante',c:'',st:0,k:0};o.k+=x.versions||1;if(!o.c)o.c=String(x.copy||'').replace(/\s+/g,' ').slice(0,90);if(x.st&&(!o.st||x.st<o.st))o.st=x.st;dg.set(nm(x),o)}}
+      const T=[...dg.values()].sort((p,q)=>(p.st||9e15)-(q.st||9e15)),o1=T.find(z=>z.st);let dig=dg.size;/* a primeira tela mostra uma parte: se quase tudo ali ja e produto digital e ha centenas, conta como lotado */if(p&&p.n>200&&dig>=5&&dig>=by.size*.5)dig=Math.max(dig,12);
+      return{ok:true,n:Math.max(p&&p.n>0?p.n:0,a.length),adv:by.size,dig,old:o1?Math.max(0,Math.round((Date.now()-o1.st)/864e5)):0,top:T.slice(0,3).map(z=>({n:String(z.n).slice(0,60),c:z.c}))}
+    }catch(x){return{ok:false,error:String(x&&x.message||x)}}finally{try{if(!w.isDestroyed())await Promise.race([w.loadURL('about:blank').catch(()=>{}),sl(1500)])}catch{}give(w)}});
+
   /* total de anuncios ativos de UM anunciante (radar) */
   ipcMain.handle('adl:count',async(e,o)=>{o=o||{};if(!/^\d{5,25}$/.test(String(o.pid||''))&&!process.env.SL_ADL_URL)return{ok:false,error:'anunciante inválido'};
     const w=mkWin(false);try{await Promise.race([w.loadURL(urlFor({pid:o.pid,country:o.country,media:'all'})).catch(()=>{}),sl(30000)]);await sl(3500);await ex(w,COOKIE,4000);await sl(1500);
