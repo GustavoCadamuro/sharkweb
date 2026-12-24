@@ -3479,9 +3479,14 @@ function krHist(){const sc={any:'Qualquer nicho',mine:'Meu público',cus:'Nicho 
 function krStop(){KR.stop=1;for(const rid of KR.rids)try{api.krCancel({rid})}catch{}try{api.adCancel&&api.adCancel()}catch{}}
 function krDrop(){KR.d.run=null;krSave();krView()}
 function krSet(txt,pct,sub){KR.busy=Object.assign(KR.busy||{},{txt,pct,sub:sub||''});krBusyPaint()}
-function krErr(e,what){KR.busy=null;const m=String(e&&e.message||e);if(m!='cancelado')modal(e&&e.lim?'O limite do Claude acabou':'Kraken',`<p class=mut style="margin:0">${esc(m)}</p>`,[['Ok']]);else toast(what+' parada');if(view=='kra')krView()}
+function krErr(e,what){KR.busy=null;const m=String(e&&e.message||e);if(m=='cancelado')toast(what+' parada');else if(e&&e.login)krLogin(what);else modal(e&&e.lim?'O limite do Claude acabou':'Kraken',`<p class=mut style="margin:0">${esc(m)}</p>`,[...(e&&e.lim?[]:[['Copiar detalhes',krLogCopy]]),['Ok']]);if(view=='kra')krView()}
+async function krLogCopy(){let t='';try{t=await api.krLog()}catch{}try{await navigator.clipboard.writeText('Erros do Kraken:\n'+(t||'nenhum'));toast('Copiado. É só colar no chat.')}catch{toast('Não consegui copiar')}}
+/* perdeu o login: um botao abre a janela do proprio Claude, espera entrar e a cacada continua sozinha */
+function krLogin(what){document.querySelectorAll('.krlog').forEach(o=>o.remove());const o=document.createElement('div');o.className='ov krlog';o.innerHTML='<div class=md style="width:min(430px,92vw)"><h3>Entre de novo no Claude</h3><p class=mut id=krlt style="margin:0">O Claude do computador perdeu o login. Clique em Entrar, autorize no navegador e pronto: o Kraken '+(what=='Caçada'?'continua sozinho de onde parou.':'já pode ser usado de novo.')+'</p><div class=row><button class=b2 id=krln>Agora não</button><button class=b id=krly>Entrar</button></div></div>';document.body.append(o);
+ const y=o.querySelector('#krly'),t=o.querySelector('#krlt');o.querySelector('#krln').onclick=()=>{try{api.krLoginStop()}catch{}o.remove()};
+ y.onclick=async()=>{y.disabled=true;y.textContent='Esperando você entrar…';let r;try{r=await api.krLogin()}catch(e){r={ok:false,error:String(e.message||e)}}if(!o.isConnected)return;if(r&&r.ok){o.remove();toast('Claude conectado ✔');if(what=='Caçada'&&KR.d.run)krHunt(1);return}y.disabled=false;y.textContent='Entrar';t.textContent=(r&&r.error||'Não deu certo.')+' Clique em Entrar para tentar de novo.'}}
 async function krAsk(o,lane){if(KR.stop)return{ok:false,canceled:1};const rid='kr'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);KR.rids.add(rid);if(lane)KR.lane[rid]=lane;let r;try{r=await api.krAsk(Object.assign({rid},o))}catch(e){r={ok:false,error:String(e.message||e)}}KR.rids.delete(rid);delete KR.lane[rid];if(r&&r.ok&&r.modelName&&o.model=='best')KR.model=r.modelName;return r||{ok:false,error:'Falhou'}}
-const krFail=r=>{const e=new Error(r.canceled?'cancelado':r.error||'Falhou');if(r.limit)e.lim=1;return e};
+const krFail=r=>{const e=new Error(r.canceled?'cancelado':r.error||'Falhou');if(r.limit)e.lim=1;if(r.login){e.lim=1;e.login=1}return e};
 /* pergunta que tem que voltar em JSON: confere o formato e, se vier quebrado, pede de novo uma vez */
 async function krAskJ(o,lane,pick){for(let k=0;k<2;k++){const r=await krAsk(k?Object.assign({},o,{msg:o.msg+'\n\nATENÇÃO: sua resposta anterior não veio no JSON pedido, completo e válido. Responda de novo SÓ com o JSON, completo.'}):o,lane);if(!r.ok)throw krFail(r);const j=krJson(r.text),v=j&&pick(j);if(v&&(!Array.isArray(v)||v.length))return v}throw new Error('O Claude respondeu fora do formato. Clique em continuar de onde parou.')}
 /* varias tarefas ao mesmo tempo, no maximo n de cada vez */
@@ -3677,6 +3682,8 @@ async function krHunt(resume){if(KR.busy)return;await krLoad();let run=resume===
  run.err='';run.lim=0;KR.stop=0;if(api.krUsage){toast('Conferindo o seu limite do Claude…');let u=null;try{u=await api.krUsage()}catch{}if(KR.busy)return;if(u&&u.full){run.err=u.msg;run.lim=1;krSave();krErr(Object.assign(new Error(u.msg),{lim:1}),'Caçada');return}}const o=run.o,t0=Date.now(),B=KR.busy={hunt:1,stage:0,t0,txt:'Montando o mapa de mercados…',cnt:{},feed:[]};krView();
  const tick=setInterval(krBusyPaint,30000),live=()=>{if(KR.stop)throw krCancel()};
  try{
+  /* v63.140: teste rapido e sozinho antes de largar a equipe */
+  if(api.krPre){B.txt='Acordando o Claude…';krBusyPaint();const rid='kp'+Date.now().toString(36);KR.rids.add(rid);let r;try{r=await api.krPre({rid})}catch(e){r={ok:false,error:String(e.message||e)}}KR.rids.delete(rid);live();if(r&&!r.ok)throw krFail(r);if(r&&r.modelName)KR.model=r.modelName}
   /* 1) os 4 cacadores, ao mesmo tempo */
   if(!run.sel){B.stage=1;B.txt='Os 4 caçadores estão pesquisando a internet…';B.lanes={};KR_HUNT.forEach((h,k)=>B.lanes[h.nm]={txt:run.h[k]?run.h[k].length+' achados':'Começando…',st:run.h[k]?'ok':''});krBusyPaint();let lastErr='',limE=null;
    const hunt1=async(h,k)=>{if(run.h[k]||KR.stop)return;const ln=B.lanes[h.nm];ln.st='';
@@ -3731,7 +3738,7 @@ async function krHunt(resume){if(KR.busy)return;await krLoad();let run=resume===
   KR.d.hist.unshift({id:run.id,t:run.t,scope:o.scope,q:o.q,n:I.length,found:run.found,pass:run.fin.length,model:KR.model,mins});KR.d.hist=KR.d.hist.slice(0,60);KR.d.run=null;krSave();
   clearInterval(tick);KR.busy=null;KR.flt='all';KR.open=null;KR.fh=KR.d.hist.length>1||KR.d.ideas.length>I.length?run.id:null;KR.sel=I.slice().sort((a,b)=>b.nota-a.nota)[0].id;toast('🦑 Kraken: '+I.length+(I.length==1?' produto aprovado':' produtos aprovados')+' ✔');
   if(view=='kra')krView();else modal('🦑 Caçada concluída',`<p class=mut style="margin:0">${I.length} produto(s) passaram por todo o crivo do Kraken.</p>`,[['Depois'],['Ver agora',()=>go('kra'),'b']])
- }catch(e){clearInterval(tick);const m=String(e&&e.message||e);if(KR.d.run){KR.d.run.ms=(KR.d.run.ms||0)+Date.now()-t0;KR.d.run.err=m=='cancelado'?'':m;KR.d.run.lim=e&&e.lim?1:0;krSave()}krErr(e,'Caçada')}}
+ }catch(e){clearInterval(tick);const m=String(e&&e.message||e);if(KR.d.run){KR.d.run.ms=(KR.d.run.ms||0)+Date.now()-t0;KR.d.run.err=m=='cancelado'?'':m;KR.d.run.lim=e&&e.lim&&!e.login?1:0;krSave()}krErr(e,'Caçada')}}
 
 /* ---------------- Aprofundar: pesquisa mais funda so de uma ideia ---------------- */
 const krBrief=x=>({oferta:x.titulo,produto:x.produto,publico:x.publico,dor:x.dor,promessa:x.promessa,porque:x.porque,angulo:x.angulo,tipo:x.mode=='mina'?'mina de ouro (quase ninguém vende)':'escalando (poucos vendem)',escala:x.escala,precos:x.preco,modulos:x.modulos,nomes:x.nomes,cores:x.cores});

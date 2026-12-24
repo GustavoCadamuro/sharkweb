@@ -18,7 +18,7 @@ ev("krHunt();0");ok('equipe ao vivo aparece (10 IAs)',await wait("document.query
 ok('caçadores em 4 faixas ao mesmo tempo',await wait("document.querySelectorAll('.krag.on,.krag.ok').length>=5",4000));
 ok('caçada para no torneio (erro de teste) e guarda o ponto',await wait("!KR.busy&&KR.d.run&&!!KR.d.run.fin&&!KR.d.run.dos",60000),await ev("JSON.stringify({busy:!!KR.busy,run:KR.d.run&&Object.keys(KR.d.run),err:KR.d.run&&KR.d.run.err})"));
 const L1=log();ok('4 caçadores com pesquisa na internet, uma vez cada',['H-dem','H-mud','H-for','H-viz'].every(r=>L1.filter(x=>x.role==r&&!x.fail).length==1&&L1.find(x=>x.role==r&&!x.fail).web),L1.map(x=>x.role+':'+x.model+(x.fail?'!':'')).join(' '));
-ok('modelo mais forte falhou só na largada (os 4 caçadores juntos) e o resto foi direto no reserva',L1.filter(x=>x.model=='fable').length<=4&&L1.filter(x=>x.model=='fable').every(x=>/^H-/.test(x.role))&&L1.filter(x=>x.model=='opus').length>=6);
+ok('modelo mais forte falhou só no teste de acesso e a equipe inteira foi direto no reserva',L1.filter(x=>x.model=='fable').length==1&&L1.filter(x=>x.model=='fable').every(x=>x.role=='PING')&&L1.filter(x=>x.model=='opus').length>=6);
 ok('verificador no modelo leve',L1.filter(x=>x.role=='VERIFICADOR').every(x=>x.model=='sonnet'&&x.web)&&L1.some(x=>x.role=='VERIFICADOR'));
 ok('aviso de retomar aparece',await ev("document.querySelectorAll('.ov').forEach(o=>o.remove());krView().then(()=>!!document.querySelector('.krres'))"));
 ctl({failFable:1});const n1=log().length;ev("krHunt(1);0");

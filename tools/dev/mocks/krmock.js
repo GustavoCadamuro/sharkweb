@@ -8,17 +8,22 @@ const arg=k=>{const i=a.indexOf(k);return i<0?'':a[i+1]},LOG=process.env.MOCK_LO
 let sys='';try{sys=fs.readFileSync(arg('--append-system-prompt-file'),'utf8')}catch{}
 let ctl={};try{ctl=JSON.parse(fs.readFileSync(CTL,'utf8'))}catch{}
 const model=arg('--model')||'default',web=/WebSearch/.test(arg('--tools'));
-const role=/CRIVO DO FUNIL/.test(sys)?'CRIVO':/ESTRATEGISTA DE FUNIL/.test(sys)?'FUNIL':/Você é o NEXO/.test(sys)?'NEXO':/INVESTIGADOR/.test(sys)?'DEEP':/JUIZ DO TORNEIO/.test(sys)?'TORNEIO':/PAINEL DE COMPRADORES/.test(sys)?'COMPRADORES':/CRÍTICO IMPLACÁVEL/.test(sys)?'CRITICO':/VERIFICADOR DE CONCORRÊNCIA/.test(sys)?'VERIFICADOR':/DEMANDA REPRIMIDA/.test(sys)?'H-dem':/MUDANÇAS E CALENDÁRIO/.test(sys)?'H-mud':/VENDE LÁ FORA/.test(sys)?'H-for':/FORMATO VALIDADO/.test(sys)?'H-viz':'?';
+const role=/TESTE DE ACESSO/.test(sys)?'PING':/CRIVO DO FUNIL/.test(sys)?'CRIVO':/ESTRATEGISTA DE FUNIL/.test(sys)?'FUNIL':/Você é o NEXO/.test(sys)?'NEXO':/INVESTIGADOR/.test(sys)?'DEEP':/JUIZ DO TORNEIO/.test(sys)?'TORNEIO':/PAINEL DE COMPRADORES/.test(sys)?'COMPRADORES':/CRÍTICO IMPLACÁVEL/.test(sys)?'CRITICO':/VERIFICADOR DE CONCORRÊNCIA/.test(sys)?'VERIFICADOR':/DEMANDA REPRIMIDA/.test(sys)?'H-dem':/MUDANÇAS E CALENDÁRIO/.test(sys)?'H-mud':/VENDE LÁ FORA/.test(sys)?'H-for':/FORMATO VALIDADO/.test(sys)?'H-viz':'?';
 let inp='';process.stdin.on('data',d=>inp+=d);process.stdin.on('end',()=>{
  try{const j=JSON.parse(inp.trim().split('\n')[0]);if(j&&j.message)inp=String(j.message.content)}catch{}
  const out=o=>process.stdout.write(JSON.stringify(o)+'\n'),log=x=>fs.appendFileSync(LOG,JSON.stringify(Object.assign({role,model,web,effort:arg('--effort'),turns:arg('--max-turns')},x))+'\n');
+ const SIDE=process.env.KRMOCK_CTL+'.run',mark=d=>{let n=0;try{n=+fs.readFileSync(SIDE,'utf8')||0}catch{}n+=d;fs.writeFileSync(SIDE,String(n));return n};
+ if(ctl.race){const n=mark(1);log({par:n});setTimeout(()=>{mark(-1);if(ctl.renew){const f=process.env.CLAUDE_CONFIG_DIR+'/.credentials.json',j=JSON.parse(fs.readFileSync(f));j.claudeAiOauth.expiresAt=Date.now()+8*36e5;fs.writeFileSync(f,JSON.stringify(j))}out({type:'result',result:'{"a":1}'});process.exit(0)},300);return}
+ if(ctl.auth>0){ctl.auth--;fs.writeFileSync(CTL,JSON.stringify(ctl));log({fail:'auth'});out({type:'result',is_error:true,result:'OAuth token revoked · Please run /login'});process.exit(1)}
+ if(ctl.turns&&!arg('--resume')&&role!='PING'){log({fail:'turns'});out({type:'result',subtype:'error_max_turns',is_error:true,session_id:'11111111-1111-1111-1111-111111111111'});process.exit(1)}
  if(model=='fable'&&ctl.failFable){log({fail:'fable'});process.stderr.write('error: model not available on this plan\n');process.exit(1)}
  /* recusas reais do Claude: {"say":{"fable":"texto"}} por modelo; {"busy":n} = n recusas por excesso */
  if(ctl.busy>0){ctl.busy--;fs.writeFileSync(CTL,JSON.stringify(ctl));log({fail:'busy'});out({type:'assistant',error:'rate_limit',message:{model:'<synthetic>',content:[{type:'text',text:'x'}]}});out({type:'result',is_error:true,result:'API Error: Server is temporarily limiting requests (not your usage limit) · Rate limited'});process.exit(1)}
  if(ctl.say&&ctl.say[model]){log({fail:'say'});out({type:'result',is_error:true,result:ctl.say[model]});process.exit(1)}
  if(ctl.failAll&&ctl.failAll==role){log({fail:'all'});out({type:'result',is_error:true,result:'erro de teste no papel '+role});process.exit(1)}
  if(ctl.failOnce&&ctl.failOnce==role){delete ctl.failOnce;fs.writeFileSync(CTL,JSON.stringify(ctl));log({fail:'once'});out({type:'result',is_error:true,result:'erro de teste no papel '+role});process.exit(1)}
- log({len:inp.length});
+ if(role=='PING'){out({type:'system',subtype:'init',model:model=='fable'?'claude-fable-5-2':'claude-opus-5-5'});out({type:'result',result:'OK'});process.exit(0)}
+ log({len:inp.length,resume:arg('--resume')||undefined});
  out({type:'system',subtype:'init',model:model=='fable'?'claude-fable-5-2':model=='opus'?'claude-opus-5-5':model=='sonnet'?'claude-sonnet-5-5':'claude-x'});
  if(web)out({type:'assistant',message:{content:[{type:'tool_use',name:'WebSearch',input:{query:'busca de teste '+role}}]}});
  const J=tag=>{const i=inp.indexOf(tag);if(i<0)return[];const s=inp.slice(i+tag.length),a2=s.indexOf('['),o2=s.indexOf('{');try{const st=(a2>=0&&(o2<0||a2<o2))?a2:o2,ch=s[st],cl=ch=='['?']':'}';let d=0,q=0,e=0;for(let k=st;k<s.length;k++){const c=s[k];if(q){if(e)e=0;else if(c=='\\')e=1;else if(c=='"')q=0;continue}if(c=='"')q=1;else if(c==ch)d++;else if(c==cl){d--;if(!d)return JSON.parse(s.slice(st,k+1))}}}catch{}return[]};

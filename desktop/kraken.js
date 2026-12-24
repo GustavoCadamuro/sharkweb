@@ -1,7 +1,7 @@
 'use strict';
 /* v63.137: KRAKEN - cerebro de ofertas. Aqui fica so a parte do computador: falar com o Claude (varias perguntas ao mesmo tempo,
    modelo mais forte com reserva), conferir links e guardar as ideias. A equipe de IAs e a tela ficam no index.html. Nada roda sozinho. */
-const{spawn}=require('child_process');const fs=require('fs'),path=require('path');
+const{spawn}=require('child_process');const fs=require('fs'),path=require('path'),os=require('os');
 module.exports=function setup(ipcMain,H){
   const D=()=>path.join(H.userData(),'kraken'),F=()=>path.join(D(),'kraken.json');
   const RUN=new Map();
@@ -15,10 +15,11 @@ module.exports=function setup(ipcMain,H){
   const CHAIN={best:['fable','opus',null],fast:['sonnet',null],fable:['fable','opus',null],opus:['opus',null],sonnet:['sonnet',null],haiku:['haiku',null]},SKIP=new Map();
   /* v63.138: motivo REAL da recusa. Antes qualquer texto com "limit" ou "usage" virava "limite atingido" (ate "muitos pedidos ao mesmo tempo, nao e o seu limite") */
   const why=(t,et)=>{t=String(t||'');et=String(et||'');
-    if(/authentication|not logged|\/login|invalid api key|oauth token|credentials/i.test(t)||/authentication/.test(et))return'auth';
-    if(/not your usage limit|temporarily|overloaded|too many requests|(?:error|status)\D{0,8}(429|500|502|503|504|529)\b|try again in a moment|internal server error|connection error|timed out|ECONN|ENOTFOUND|socket hang/i.test(t)||/overloaded|server_error/.test(et))return'busy';
+    if(/authentication|failed to authenticate|not logged|invalid api key|oauth|\b401\b|credentials/i.test(t)||/authentication/.test(et))return'auth';
+    if(/not your usage limit|temporarily|overloaded|too many requests|(?:error|status)\D{0,8}(429|500|502|503|504|529)\b|try again in a moment|internal server error|connection error|timed out|ECONN|ENOTFOUND|EAI_AGAIN|socket hang|fetch failed|unable to connect|network error/i.test(t)||/overloaded|server_error/.test(et))return'busy';
     if(/usage credits|extra usage|credit balance|selected model|unknown (model|option)|invalid model|model\b.{0,80}(not available|not found|unavailable|doesn't exist|not exist|not supported|don't have access|no access)/i.test(t))return'model';
     if(/limit|quota/i.test(t)||et=='rate_limit')return'limit';
+    if(/\/login/i.test(t))return'auth';
     return'other'};
   const hm=t=>{const d=new Date(t);return d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})+(d.toDateString()==new Date().toDateString()?'':' de '+d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))};
   /* pergunta a propria Anthropic quanto da assinatura foi usado: so isso decide se o limite acabou de verdade */
@@ -27,8 +28,31 @@ module.exports=function setup(ipcMain,H){
   const limMsg=u=>'Limite do Claude '+u.which+' chegou a 100%'+(u.reset?'. Volta às '+hm(u.reset)+'.':'.');
   ipcMain.handle('kr:usage',async()=>{const u=await usageNow();if(u.full)u.msg=limMsg(u);return u});
   const nice=m=>{m=String(m||'');return /fable/i.test(m)?'Fable':/opus/i.test(m)?'Opus':/sonnet/i.test(m)?'Sonnet':/haiku/i.test(m)?'Haiku':''};
+  /* v63.140: o login do Claude se renova a cada poucas horas, e no Windows varios Claudes abertos ao mesmo tempo nessa hora derrubam o login uns dos outros.
+     Perto da renovacao entra UM por vez; o primeiro renova e os outros seguem juntos. Le so a data de validade. */
+  const CRF=()=>path.join(process.env.CLAUDE_CONFIG_DIR||path.join(os.homedir(),'.claude'),'.credentials.json');
+  const cred=()=>{try{const f=CRF(),j=JSON.parse(fs.readFileSync(f,'utf8')),o=j&&(j.claudeAiOauth||j.oauth||j);return{exp:+(o&&o.expiresAt)||0,m:fs.statSync(f).mtimeMs}}catch{return{exp:0,m:0}}};
+  let ACT=0,PSB=null;const near=()=>{if(process.env.CLAUDE_CODE_OAUTH_TOKEN)return false;const x=cred().exp;return!!x&&x-Date.now()<35*60000};
+  const zz=ms=>new Promise(r=>setTimeout(r,ms));
+  async function enter(slot,say){let told=0;while(!slot.canceled){if(!ACT||!near()){ACT++;/* PC nao dorme no meio da cacada */if(PSB==null)try{PSB=require('electron').powerSaveBlocker.start('prevent-app-suspension')}catch{}return true}if(!told++)say('Renovando o acesso do Claude: uma IA por vez…');await zz(500)}return false}
+  function leave(){ACT=Math.max(0,ACT-1);if(!ACT&&PSB!=null){try{require('electron').powerSaveBlocker.stop(PSB)}catch{}PSB=null}}
+  /* diario de erros do Kraken (sem senha nem chave): serve para saber o motivo real na hora */
+  const LF=()=>path.join(D(),'erros.txt'),clean=t=>String(t||'').replace(/(sk-ant-|Bearer\s+)[\w.\-]+/gi,'$1***').replace(/\s+/g,' ').slice(0,400);
+  const note=o=>{try{fs.mkdirSync(D(),{recursive:true});let t='';try{t=fs.readFileSync(LF(),'utf8')}catch{}const c=cred();t+=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' | '+(o.model||'padrão')+' | '+o.why+' | '+Math.round((o.ms||0)/1000)+'s | juntos '+ACT+' | acesso vence em '+(c.exp?Math.round((c.exp-Date.now())/60000)+' min':'?')+' | '+clean(o.raw)+'\n';fs.writeFileSync(LF(),t.split('\n').slice(-80).join('\n'))}catch{}};
+  ipcMain.handle('kr:log',()=>{try{return fs.readFileSync(LF(),'utf8').split('\n').slice(-25).join('\n')}catch{return''}});
+  /* abre a janela do proprio Claude para entrar na conta e espera ele entrar */
+  let LOGW=0;
+  ipcMain.handle('kr:login',async()=>{const cc=H.cc&&H.cc(),b=cc&&cc.findBin?await cc.findBin():null;if(!b)return{ok:false,needInstall:1,error:'O Claude do computador não foi encontrado.'};
+    const m0=cred().m,my=++LOGW;let closed=0;
+    if(!process.env.SL_KR_NOLOGIN)try{if(process.platform=='win32'){fs.mkdirSync(D(),{recursive:true});const f=path.join(D(),'entrar.bat');fs.writeFileSync(f,['@echo off','chcp 65001 >nul','title Entrar no Claude','echo.','echo O navegador vai abrir. Entre na sua conta do Claude e autorize.','echo.','call "'+b.bin+'" auth login','echo.','echo Pode fechar esta janela e voltar para o Shark Lab.','timeout /t 8 >nul','exit',''].join('\r\n'));
+        const p=spawn('cmd.exe',['/c','start','','/wait',f],{env:cc.cleanEnv(),windowsHide:true,stdio:'ignore'});p.on('error',()=>{closed=1});p.on('close',()=>{closed=1})}
+      else return{ok:false,error:'Abra um terminal e rode: claude auth login'}}catch(er){return{ok:false,error:String(er.message||er)}}
+    const t0=Date.now();let cl=0;while(Date.now()-t0<6*60000&&my==LOGW){await zz(process.env.SL_KR_NOLOGIN?50:1500);const c=cred();if(c.m&&c.m!=m0&&c.exp>Date.now()){SKIP.clear();return{ok:true}}if(closed&&++cl>3)break}
+    return{ok:false,error:my==LOGW?'Você ainda não entrou no Claude.':'',old:my!=LOGW}});
+  ipcMain.handle('kr:loginStop',()=>{LOGW++;return 1});
+  const qa=(sh,a)=>sh?a.map(x=>/[\s&()^]/.test(x)?'"'+x+'"':x):a;
   /* uma pergunta ao Claude do PC (assinatura do usuario). web=1 libera pesquisa na internet. Devolve o texto final e o modelo que respondeu. */
-  ipcMain.handle('kr:ask',async(e,{rid,sys,msg,web,effort,model,mins,turns})=>{
+  const ask=async(e,{rid,sys,msg,web,effort,model,mins,turns})=>{
     rid=String(rid||Date.now());if(RUN.has(rid))return{ok:false,error:'Já estou trabalhando nisso.'};
     const cc=H.cc&&H.cc();const b=cc&&cc.findBin?await cc.findBin():null;if(!b)return{ok:false,needInstall:1,error:'O Claude do computador não foi encontrado.'};
     try{fs.mkdirSync(D(),{recursive:true})}catch{}
@@ -36,41 +60,52 @@ module.exports=function setup(ipcMain,H){
     const wc=e.sender,lim=Math.max(2,Math.min(45,+mins||15))*60000,mt=String(Math.max(2,Math.min(90,+turns||(web?40:4))));
     let chain=(CHAIN[String(model||'')]||[null]).slice();chain=chain.filter(m=>!m||!(SKIP.get(m)>Date.now()));
     const slot={p:null,canceled:0};RUN.set(rid,slot);
-    const once=mdl=>new Promise(res=>{let p,buf='',out='',done=0,last='',used='',seen=0,errs='',raw='',et='';const t0=Date.now();
-      const args=['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--tools',web?'WebSearch,WebFetch':'Read','--strict-mcp-config','--disable-slash-commands','--max-turns',mt,'--append-system-prompt-file',sysF];
+    const once=(mdl,go)=>new Promise(res=>{let p,buf='',out='',done=0,last='',used='',seen=0,errs='',raw='',et='',sid='';const t0=Date.now();
+      const args=['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--tools',web&&!go?'WebSearch,WebFetch':'Read','--strict-mcp-config','--disable-slash-commands','--max-turns',go?'3':mt,'--append-system-prompt-file',sysF];
       if(/^(low|medium|high|xhigh|max)$/.test(String(effort||'')))args.push('--effort',effort);
-      if(mdl)args.push('--model',mdl);
-      const end=o=>{if(done)return;done=1;clearTimeout(tm);o.ms=Date.now()-t0;o.seen=seen;if(used)o.model=used;res(o)};
-      const tm=setTimeout(()=>{slot.timeout=1;try{p.kill()}catch{}end({ok:false,timeout:1,error:'Demorou demais. Tente de novo.'})},lim);
-      try{p=spawn(b.bin,args,{cwd:D(),env:cc.cleanEnv(),windowsHide:true,shell:cc.needShell(b.bin),stdio:['pipe','pipe','pipe']})}catch(er){return end({ok:false,error:String(er.message||er)})}
+      if(mdl)args.push('--model',mdl);if(go)args.push('--resume',go);
+      const end=o=>{if(done)return;done=1;clearTimeout(tm);if(sid)o.sid=sid;o.ms=Date.now()-t0;o.seen=seen;if(used)o.model=used;res(o)};
+      const tm=setTimeout(()=>{try{p.kill()}catch{}end({ok:false,timeout:1,why:'timeout',raw:'passou do tempo',error:'Demorou demais. Tente de novo.'})},go?6*60000:lim),sh=cc.needShell(b.bin);
+      try{p=spawn(sh?'"'+b.bin+'"':b.bin,qa(sh,args),{cwd:D(),env:cc.cleanEnv(),windowsHide:true,shell:sh,stdio:['pipe','pipe','pipe']})}catch(er){return end({ok:false,error:String(er.message||er)})}
       slot.p=p;
       p.stdout.on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!l)continue;let o;try{o=JSON.parse(l)}catch{continue}
+        if(o.session_id)sid=String(o.session_id);
         if(o.type=='system'&&o.model)used=String(o.model);
         else if(o.type=='assistant'&&o.error){et=String(o.error);const x=o.message&&Array.isArray(o.message.content)&&o.message.content.find(c=>c&&c.text);if(x)raw=String(x.text)}
         else if(o.type=='assistant'&&o.message&&Array.isArray(o.message.content)){seen++;if(o.message.model&&!/synthetic/i.test(o.message.model))used=String(o.message.model);for(const c of o.message.content){if(c.type=='tool_use'){const q=c.input&&(c.input.query||c.input.url)||'';const t=c.name=='WebSearch'?'Pesquisando: '+String(q).slice(0,70):c.name=='WebFetch'?'Lendo página: '+String(q).replace(/^https?:\/\//,'').slice(0,60):'Pensando…';if(t!==last){last=t;send(wc,{rid,k:'p',txt:t})}}}}
         else if(o.type=='rate_limit_event'&&o.rate_limit_info){try{require('./usage.js').note(o.rate_limit_info)}catch{}}
-        else if(o.type=='result'){out=String(o.result||'');if(o.is_error||(!out&&/^error/.test(String(o.subtype||'')))){const t=out||raw||(/max_turns/.test(String(o.subtype||''))?'usou todas as pesquisas permitidas antes de responder':String(o.subtype||''));return end({ok:false,raw:t.slice(0,400),why:why(t,et)})}}}});
+        else if(o.type=='result'){out=String(o.result||'');if(o.is_error||(!out&&/^error/.test(String(o.subtype||'')))){const t=out||raw||(/max_turns/.test(String(o.subtype||''))?'usou todas as pesquisas permitidas antes de responder':String(o.subtype||''));return end({ok:false,raw:t.slice(0,400),why:/max_turns/.test(String(o.subtype||''))?'turns':why(t,et)})}}}});
       p.stderr.on('data',d=>{if(errs.length<600)errs+=d});
       p.on('error',er=>end({ok:false,error:String(er.message||er)}));
       p.on('close',()=>{if(slot.canceled)return end({ok:false,canceled:1});try{require('./usage.js').bump(1500)}catch{}const t=errs.trim()||raw;end(out?{ok:true,text:out}:{ok:false,raw:t.slice(0,400),why:why(t,et)})});
-      try{p.stdin.write(cc.sendIn(String(msg||'')));p.stdin.end()}catch(er){end({ok:false,error:String(er.message||er)})}});
+      p.stdin.on('error',()=>{});try{p.stdin.write(cc.sendIn(go?'Pare de pesquisar. Com o que você já encontrou, responda AGORA só com o JSON pedido, completo e válido.':String(msg||'')));p.stdin.end()}catch(er){end({ok:false,error:String(er.message||er)})}});
     let r=null,u=null;const say=t=>send(wc,{rid,k:'p',txt:t}),K=process.env.SL_KR_WAIT?+process.env.SL_KR_WAIT:1000,WAIT=[6,15,35,70];
     const nap=async ms=>{const t=Date.now()+ms;while(Date.now()<t&&!slot.canceled)await new Promise(r=>setTimeout(r,Math.min(400,ms)))};
+    /* entra na fila do acesso, pergunta, e anota se falhou */
+    const run1=async(m,go)=>{if(!await enter(slot,say))return{ok:false,canceled:1};let q;try{q=await once(m,go)}finally{leave()}if(q&&!q.ok&&!q.canceled)note({model:m,why:q.why||'erro',raw:q.raw||q.error,ms:q.ms});return q};
     try{for(let i=0;i<chain.length;i++){
-        for(let k=0;;k++){r=await once(chain[i]);if(r.ok||r.canceled||slot.canceled||r.timeout||r.why!='busy'||k>=WAIT.length)break;/* Claude ocupado: espera um pouco mais a cada vez e tenta de novo sozinho */say('Claude ocupado. Tento de novo em '+WAIT[k]+' s…');await nap(WAIT[k]*K*(1+Math.random()*.4));if(slot.canceled)break}
-        if(r.ok||r.canceled||slot.canceled||r.timeout||r.why=='auth')break;
+        for(let k=0;;k++){r=await run1(chain[i]);if(r.ok||r.canceled||slot.canceled||r.timeout||r.why!='busy'||k>=WAIT.length)break;/* Claude ocupado: espera um pouco mais a cada vez e tenta de novo sozinho */say('Claude ocupado. Tento de novo em '+WAIT[k]+' s…');await nap(WAIT[k]*K*(1+Math.random()*.4));if(slot.canceled)break}
+        /* pesquisou tudo mas nao deu tempo de responder: nao joga fora, pede so a resposta */
+        if((r.timeout||r.why=='turns')&&r.sid&&!slot.canceled){say('Fechando a resposta…');const q=await run1(chain[i],r.sid);if(q.ok)r=q}
+        /* perdeu o acesso: quase sempre outro Claude acabou de renovar. Espera e tenta de novo com o acesso novo */
+        for(let k=0;k<2&&r.why=='auth'&&!slot.canceled;k++){say('Reconectando ao Claude…');await nap([5,15][k]*K);if(!slot.canceled)r=await run1(chain[i])}
+        if(r.ok||r.canceled||slot.canceled||r.timeout)break;
+        if(r.why=='auth'){u=await usageNow();if(u.known&&!u.full&&i+1<chain.length)continue;break}
         if(r.why=='limit'||r.why=='model'){u=await usageNow();if(u.full)break;/* a conta tem saldo: so este modelo recusou */if(chain[i])SKIP.set(chain[i],Date.now()+18e5)}
         if(r.why=='other'&&r.seen)break;
         if(i+1<chain.length)say('O modelo '+(nice(chain[i])||'escolhido')+' não respondeu. Continuando com o '+(nice(chain[i+1])||'modelo padrão')+'…')}
       if(r&&!r.ok&&!r.canceled&&!r.timeout&&!slot.canceled){if(!u)u=await usageNow();const said=r.raw?' O Claude respondeu: “'+r.raw.slice(0,220)+'”':'';
         if(u.full){r.limit=1;r.reset=u.reset;r.error=limMsg(u)}
-        else if(r.why=='auth')r.error='O Claude do computador saiu da conta. Entre de novo nele e continue de onde parou.';
+        else if(r.why=='auth'){r.login=1;r.error='O Claude do computador perdeu o login. É só entrar de novo que o Kraken continua.'}
         else if(r.why=='limit'&&!u.known&&/(hit|reached|out of)/i.test(r.raw)){r.limit=1;r.error='Limite do Claude: ele avisou que acabou, e não consegui conferir a porcentagem.'+said}
         else r.error=(r.why=='busy'?'O Claude está sobrecarregado agora e não aceitou depois de várias tentativas.':'O Claude do computador recusou o pedido.')+(u.known?' O seu limite não acabou (5 horas: '+(u.five==null?'?':u.five)+'%, semana: '+(u.week==null?'?':u.week)+'%).':'')+said}}
     finally{RUN.delete(rid);try{fs.unlinkSync(sysF)}catch{}}
     if(slot.canceled)return{ok:false,canceled:1};
     if(r&&r.model)r.modelName=nice(r.model);return r||{ok:false,error:'O Claude não respondeu.'};
-  });
+  };
+  ipcMain.handle('kr:ask',(e,o)=>ask(e,o||{}));
+  /* antes de largar a equipe: um teste minimo, sozinho. Renova o acesso, descobre qual modelo responde e ja avisa se faltar login */
+  ipcMain.handle('kr:pre',(e,{rid})=>ask(e,{rid,sys:'TESTE DE ACESSO. Responda somente: OK',msg:'OK?',model:'best',effort:'low',mins:3,turns:2}));
   /* v63.137: confere se os links das provas existem de verdade (nada de link inventado). ok = abriu; bad = nao existe; unk = o site nao deixou conferir */
   ipcMain.handle('kr:links',async(_,{urls})=>{const out={},L=[...new Set((Array.isArray(urls)?urls:[]).map(String).filter(u=>/^https:\/\//i.test(u)))].slice(0,120);
     let fake=null;try{if(process.env.SL_KR_LINKS)fake=JSON.parse(process.env.SL_KR_LINKS)}catch{}

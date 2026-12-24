@@ -1,6 +1,6 @@
 /* v63.138: Kraken so diz "limite" quando a assinatura esta mesmo em 100%; ocupado = tenta de novo; modelo recusado = usa outro */
 const{app,BrowserWindow}=require('electron');const fs=require('fs'),http=require('http');
-const S='/tmp/slw';process.env.SL_CLAUDE_BIN=S+'/cc/krmock.js';process.env.MOCK_LOG='/tmp/krmock202.log';process.env.KRMOCK_CTL='/tmp/krmock202.ctl';process.env.SL_KR_WAIT='5';
+const S='/tmp/slw';process.env.SL_CLAUDE_BIN=S+'/cc/krmock.js';process.env.MOCK_LOG='/tmp/krmock202.log';process.env.KRMOCK_CTL='/tmp/krmock202.ctl';process.env.SL_KR_WAIT='5';process.env.SL_ADL_URL='file://'+S+'/adl/fix.html';
 const CD='/tmp/cc202';fs.mkdirSync(CD,{recursive:true});fs.writeFileSync(CD+'/.credentials.json',JSON.stringify({claudeAiOauth:{accessToken:'t'}}));process.env.CLAUDE_CONFIG_DIR=CD;
 let U={five_hour:{utilization:34,resets_at:new Date(Date.now()+36e5).toISOString()},seven_day:{utilization:51,resets_at:new Date(Date.now()+864e5).toISOString()}};
 http.createServer((q,r)=>{r.setHeader('content-type','application/json');r.end(JSON.stringify(U))}).listen(8941,'127.0.0.1');process.env.SL_USAGE_URL='http://127.0.0.1:8941/';
@@ -14,5 +14,18 @@ ctl({say:{fable:'Fable 5.2 needs usage credits. Run /usage-credits to turn them 
 ctl({say:{fable:"You've hit your Fable limit",opus:"You've hit your Opus limit · resets 5pm"}});r=await ask();ok('limite só de um modelo: usa o modelo padrão',r.ok&&!r.limit&&log().some(x=>x.model=='default'),JSON.stringify(r).slice(0,120));
 await ev('0');ctl({say:{default:'Usage limit weird',opus:'Usage limit weird',fable:'Usage limit weird'}});r=await ask();ok('com saldo sobrando nunca diz que o limite acabou; mostra a resposta real e as porcentagens',!r.ok&&!r.limit&&/não acabou \(5 horas: 34%, semana: 51%\)/.test(r.error)&&/Usage limit weird/.test(r.error),r.error);
 U.five_hour.utilization=100;r=await ask();ok('100% de verdade: avisa e diz a hora que volta',!r.ok&&r.limit==1&&/chegou a 100%. Volta às \d\d:\d\d/.test(r.error),r.error);
+U.five_hour.utilization=34;
+ctl({auth:2});r=await ask();ok('login caiu porque outro Claude renovou: reconecta sozinho',r.ok&&log().filter(x=>x.fail=='auth').length==2,JSON.stringify(r).slice(0,90));
+ctl({turns:1});r=await ask();ok('gastou todas as pesquisas: pede só a resposta e aproveita o trabalho',r.ok&&log().some(x=>x.resume),JSON.stringify(r).slice(0,90));
+ctl({say:{fable:"You've hit your limit · run /login to switch accounts",opus:'x',default:'x'}});r=await ask();ok('texto com /login mas é outra recusa: não acusa falta de login à toa',!r.login,r.error);
+const CF=CD+'/.credentials.json',exp=m=>fs.writeFileSync(CF,JSON.stringify({claudeAiOauth:{accessToken:'t',expiresAt:Date.now()+m*6e4}})),four=async()=>{try{fs.unlinkSync(process.env.KRMOCK_CTL+'.run')}catch{}await Promise.all([1,2,3,4].map(ask));return log().filter(x=>x.par).map(x=>x.par)};
+exp(300);ctl({race:1});let P=await four();ok('acesso longe de vencer: as 4 IAs juntas',Math.max(...P)>1,P.join());
+exp(4);ctl({race:1,renew:1});P=await four();ok('acesso vencendo: a primeira entra sozinha e renova, depois as outras juntas',P[0]==1&&P.length==4,P.join());
+exp(4);ctl({race:1});P=await four();ok('enquanto não renova: nunca duas ao mesmo tempo',Math.max(...P)==1,P.join());
+/* login perdido de verdade: aviso com botao, entra, e a cacada segue sozinha */
+exp(300);const su=process.env.SL_USAGE_URL;process.env.SL_USAGE_URL='http://127.0.0.1:1/';process.env.SL_KR_NOLOGIN='1';ctl({auth:999});await ev("krAd=async t=>({termo:t,link:'',totalMeta:0,lidos:0,anunciantes:0,top:[]});KR.gap=20;KR.n=5;go('kra');0");await sl(400);await ev('krHunt();0');for(let i=0;i<100&&!await ev("!!document.querySelector('.krlog')");i++)await sl(100);
+ok('sem login: para antes de largar a equipe e mostra o botão Entrar',await ev("!!document.querySelector('#krly')&&!KR.busy&&!KR.d.run.lim")&&log().every(x=>x.role=='PING'),log().map(x=>x.role).join());
+await ev("document.querySelector('#krly').click();0");await sl(400);ctl({});await sl(1100);exp(480);process.env.SL_USAGE_URL=su;for(let i=0;i<400&&!await ev("KR.d.hist.length==1&&!KR.busy");i++)await sl(150);ok('entrou: a caçada continua sozinha e termina',await ev("KR.d.hist.length==1&&KR.d.ideas.length>0&&!KR.d.run"),await ev("JSON.stringify([KR.busy&&KR.busy.txt,KR.d.run&&KR.d.run.err])"));
+ok('diário de erros guardado, sem chave',/auth/.test(await ev('api.krLog()')));await ev("document.querySelectorAll('.ov').forEach(o=>o.remove());KR.d.run=null;0");U.five_hour.utilization=100;
 ctl({});await ev("go('kra');0");await sl(500);await ev("krHunt();0");await sl(1500);ok('caçada nem começa com 100% e nada é gasto; cartão de continuar aparece',await ev("!KR.busy&&!!document.querySelector('.krres.lim')&&!!document.querySelector('.ov')")&&!log().length);
 }catch(e){console.log('ERR '+e.stack)}app.exit(0)});
