@@ -15,6 +15,9 @@ head = head.replace('</head>', '<link rel="stylesheet" href="m.css"></head>', 1)
 head = head.replace('mirror://', '/m/')
 body_js = '<script src="lib/jszip.min.js"></script><script src="speed.js"></script><script src="clonefix.js"></script><script src="trkx.js"></script><script src="m-core.js"></script><script src="m-ui.js"></script><script src="boot.js"></script>'
 js = js.replace('neste computador','neste aparelho')
+# Kraken so funciona no computador (usa o Claude do PC): o celular nao carrega o codigo dele, so um aviso
+_ka = js.index('/* KRAKEN-PC:INI'); _kb = js.index('/* KRAKEN-PC:FIM */')
+js = js[:_ka] + "const KR={busy:null};async function krView(){const m=$('#main');if(m)m.innerHTML='<div class=pad><p class=mut>O Kraken funciona no computador (ele usa o Claude instalado no seu PC).</p></div>'}\n" + js[_kb:]
 def R(a, b):
     global js
     assert a in js, a[:60]
