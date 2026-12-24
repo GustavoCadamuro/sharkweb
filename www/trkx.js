@@ -160,5 +160,38 @@
     }
     return { tiktokRows, metaUtm, taboolaRows, googleRows, trkReport, metaRows, metaList, metaSet, metaCopy, metaReach, metaInfo, ordersMerge };
   }
+  /* v63.136: UMA regra so para ler os pedidos da Cakto, igual no computador, no celular e no Apex (antes o celular tinha uma copia antiga e mostrava lucro, reembolso, pendentes e ticket diferentes) */
+  const CK_PAIDLIKE = new Set(['paid', 'refund_requested', 'prechargeback', 'in_protest', 'med']);
+  /* faturamento = o que a Cakto paga ao produtor (liquido: comissao). Pix nao pago nao entra; reembolso pedido sai */
+  const ckGross = o => { const b = +o.baseAmount || 0; const a = b > 0 ? Math.max(0, b - (+o.discount || 0)) : (o.amount == null || o.amount === '' ? NaN : +o.amount); return a > 0 ? Math.round(a * 100) / 100 : 0 };
+  const ckFees = o => { const cm = Array.isArray(o.commissions) ? o.commissions.filter(c => c && String(c.type || 'producer') == 'producer' && c.commissionValue != null) : []; if (cm.length) { const v = cm.reduce((a, c) => a + (+c.commissionValue || 0), 0); return Math.max(0, Math.round((ckGross(o) - v) * 100) / 100) } return +o.fees || 0 };
+  const ckAmt = o => Math.max(0, Math.round((ckGross(o) - ckFees(o)) * 100) / 100);
+  const ckMap = o => { const s0 = String(o.status || '').toLowerCase(), paidAt = o.paidAt || null, like = CK_PAIDLIKE.has(s0) && (s0 == 'paid' || paidAt); return { id: o.id, ref: o.refId, st: s0 == 'refund_requested' ? 'refunded' : like ? 'paid' : s0, st0: s0, amount: ckAmt(o), fees: ckFees(o), created: o.createdAt, paid: paidAt, refunded: o.refundedAt || o.refundRequestedAt || (s0 == 'refund_requested' ? paidAt || o.createdAt : null), cb: o.chargedbackAt || null, pm: o.paymentMethod || '', type: o.type || '', offer: String(o.offer_type || '').toLowerCase(), parent: String(o.parent_order || o.parentOrder || (o.parent && (o.parent.refId || o.parent.id)) || ''), prod: (o.product && o.product.name) || '', camp: o.utm_campaign || '', src: o.utm_source || '', med: o.utm_medium || '', cont: o.utm_content || '', sck: o.sck || '', cc: o.countryCode || '', em: String((o.customer && (o.customer.email || o.customer.phone)) || o.customerEmail || o.email || '').toLowerCase().replace(/\s/g, ''), ph: String((o.customer && o.customer.phone) || '').replace(/\D/g, ''), doc: String((o.customer && o.customer.docNumber) || '').replace(/\D/g, '') } };
+  /* v63.136: pedidos da Cakto mais rapido: as paginas de cada busca vem ao mesmo tempo (antes uma por uma). Mesmas 4 buscas e mesmo resultado de antes.
+     get(url) faz a chamada (com as novas tentativas de cada aparelho); conc = quantas chamadas ao mesmo tempo no total */
+  async function ckOrdersWith(get, base, from, conc) {
+    const day = s => s ? new Date(s).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }) : '', add = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) };
+    const stop = add(from, -6), seen = new Map(); let run = 0; const q = [], N = Math.max(1, conc || 4);
+    const pool = f => new Promise((ok, no) => { const go = () => { run++; f().then(ok, no).finally(() => { run--; const n = q.shift(); if (n) n() }) }; if (run < N) go(); else q.push(go) });
+    const B = base + '/public_api/orders/?limit=100&ordering=', ST = '&status=paid,refund_requested,prechargeback,in_protest,MED', XT = '&offer_type=' + encodeURIComponent('orderbump,upsell,downsell'), GS = '&createdAt__gte=' + encodeURIComponent(stop + 'T00:00:00-03:00'), GP = '&paidAt__gte=' + encodeURIComponent(from + 'T00:00:00-03:00');
+    const all = async (u, maxPages) => {
+      const j = await pool(() => get(u)), out = (j && j.results) || [];
+      const nx = j && j.next, cnt = +(j && j.count), per = out.length;
+      if (!nx) return out;
+      let pu = null; try { pu = new URL(nx, base); if (pu.searchParams.get('page') != '2') pu = null } catch (e) { pu = null }
+      if (pu && cnt > 0 && per > 0) { /* paginas conhecidas: busca todas ao mesmo tempo */
+        const pages = Math.min(maxPages, Math.ceil(cnt / per)), L = [];
+        for (let p = 2; p <= pages; p++) { const x = new URL(pu.href); x.searchParams.set('page', String(p)); const s = x.href; L.push(pool(() => get(s)).then(r => (r && r.results) || [])) }
+        for (const r of await Promise.all(L)) out.push(...r); return out;
+      }
+      let url = nx, pg = 1; while (url && pg++ < maxPages) { const r = await pool(() => get(url)); out.push(...((r && r.results) || [])); url = r && r.next || null } return out;
+    };
+    const soft = p => p.catch(() => []);
+    /* 1: criados na janela (ordem crescente: pedido novo no meio da busca nao empurra os outros de pagina); 2: pagos na janela (pix/boleto tardio); 3 e 4: order bump, upsell e downsell (pedidos separados) */
+    const [a1, a2, a3, a4] = await Promise.all([all(B + 'createdAt' + GS, 400), soft(all(B + '-paidAt' + ST + GP, 60)), soft(all(B + 'createdAt' + XT + GS, 60)), soft(all(B + '-paidAt' + ST + XT + GP, 60))]);
+    for (const o of [...a1, ...a2, ...a3, ...a4]) if (o && o.id != null && !seen.has(o.id) && day(o.createdAt) >= stop || (o && o.id != null && !seen.has(o.id) && o.paidAt && day(o.paidAt) >= from)) seen.set(o.id, ckMap(o));
+    return [...seen.values()];
+  }
+  SLX.ckMap = ckMap; SLX.ckAmt = ckAmt; SLX.ckFees = ckFees; SLX.ckGross = ckGross; SLX.ckOrdersWith = ckOrdersWith;
   if (typeof module != 'undefined' && module.exports) module.exports = SLX; else g.SLX = SLX;
 })(typeof window != 'undefined' ? window : globalThis);

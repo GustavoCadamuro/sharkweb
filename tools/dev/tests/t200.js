@@ -1,0 +1,23 @@
+/* v63.136: celular e computador mostram EXATAMENTE os mesmos numeros no Dashboard (mesmos pedidos da Cakto) */
+const{app,BrowserWindow,session}=require('electron');const fs=require('fs'),http=require('http');
+const UD='/tmp/e200-ud';fs.rmSync(UD,{recursive:true,force:true});fs.mkdirSync(UD,{recursive:true});app.setPath('userData',UD);const sl=t=>new Promise(r=>setTimeout(r,t));
+const T=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),D=n=>{const x=new Date(T+'T12:00:00Z');x.setUTCDate(x.getUTCDate()-n);return x.toISOString().slice(0,10)};
+let s=3;const r=()=>(s=(s*9301+49297)%233280)/233280,L=[];
+for(let i=0;i<260;i++){const d=D(Math.floor(r()*9)),st=['paid','paid','paid','waiting_payment','refund_requested','refused'][Math.floor(r()*6)],b=[10,19.9,27][Math.floor(r()*3)],h=String(Math.floor(r()*23)).padStart(2,'0');
+L.push({id:'o'+i,refId:'R'+i,status:st,offer_type:r()<.25?'upsell':'main',baseAmount:String(b),discount:'0',amount:String(+(b*1.05).toFixed(2)),fees:'0.99',paymentMethod:r()<.5?'pix':'credit_card',createdAt:d+'T'+h+':10:00-03:00',paidAt:st=='waiting_payment'||st=='refused'?null:d+'T'+h+':12:00-03:00',refundRequestedAt:st=='refund_requested'?d+'T'+h+':40:00-03:00':null,product:{name:'Robotica'},customer:{email:'c'+(i%90)+'@x.com',phone:'11'+(i%90)},commissions:[{type:'producer',commissionValue:+(b*.9).toFixed(2)}],utm_campaign:'c1'})}
+const api=u=>{const q=u.searchParams;let R=L.slice();const g=(k,f)=>{const v=q.get(k);if(v)R=R.filter(o=>f(o,v))};g('createdAt__gte',(o,v)=>Date.parse(o.createdAt)>=Date.parse(v));g('paidAt__gte',(o,v)=>o.paidAt&&Date.parse(o.paidAt)>=Date.parse(v));g('status',(o,v)=>v.toLowerCase().split(',').includes(o.status));g('offer_type',(o,v)=>v.split(',').includes(o.offer_type));
+const ord=q.get('ordering')||'-createdAt',f=ord.replace('-',''),dr=ord[0]=='-'?-1:1;R.sort((a,b)=>dr*((Date.parse(a[f])||0)-(Date.parse(b[f])||0)));const lim=+q.get('limit')||100,pg=+q.get('page')||1;let next=null;if(pg*lim<R.length){const n=new URL(u.href);n.searchParams.set('page',String(pg+1));next=n.href}return{count:R.length,next,results:R.slice((pg-1)*lim,pg*lim)}};
+const reply=u=>u.pathname=='/public_api/token/'?{access_token:'T',expires_in:3600}:u.pathname=='/public_api/orders/'?api(u):null;
+http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1:8934'),j=reply(u);res.setHeader('content-type','application/json');if(!j){res.statusCode=404;res.end('{}');return}res.end(JSON.stringify(j))}).listen(8934,'127.0.0.1');
+process.env.SL_CAKTO_URL='http://127.0.0.1:8934';require('/home/claude/sharkweb/desktop/main.js');
+const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined?' '+x:''));
+app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50);w=BrowserWindow.getAllWindows().find(x=>x.webContents.getURL().startsWith('file:'))}await sl(1200);
+const ses=session.fromPartition('m200');ses.protocol.handle('https',req=>{const u=new URL(req.url);if(u.hostname=='api.cakto.com.br'){const j=reply(u);return new Response(JSON.stringify(j||{}),{status:j?200:404,headers:{'content-type':'application/json'}})}return new Response('',{status:404})});
+const m=new BrowserWindow({show:false,width:400,height:800,webPreferences:{session:ses}});const errs=[];m.webContents.on('console-message',(e,l,msg)=>{if(l>=3&&!/ServiceWorker/.test(msg))errs.push(msg.slice(0,200))});
+await m.loadFile('/home/claude/sharkweb/www/index.html');for(let i=0;i<80;i++){await sl(100);if(await m.webContents.executeJavaScript('!!(window.api&&window.api.mobile&&window.SLX&&window.SLX.ckMap)').catch(()=>false))break}
+const Q=`(async()=>{const r=await api.dash({ck:{id:'a',sec:'b'},mt:null,tt:null,tb:null,gg:null,trk:null,from:'${D(6)}',to:'${T}',lvl:'c'});const out={};for(const [k,a,b] of [['hoje','${T}','${T}'],['ontem','${D(1)}','${D(1)}'],['7d','${D(6)}','${T}']]){const x=dcalc({orders:r.orders,ads:[],trk:null,err:{}},a,b).K;out[k]=[x.rev,x.sales,x.profit,x.refN,x.refV,x.pendN,x.pendV,x.ticket,x.fees].map(v=>Math.round(v*100)/100)}return JSON.stringify({n:(r.orders||[]).length,err:r.err,out})})()`;
+const pc=JSON.parse(await w.webContents.executeJavaScript(Q)),mb=JSON.parse(await m.webContents.executeJavaScript(Q));
+ok('celular abriu sem erro',!errs.length,errs.join(' | '));
+ok('mesmos pedidos no celular e no computador',pc.n==mb.n&&pc.n>0,pc.n+' x '+mb.n+' '+JSON.stringify(mb.err));
+for(const k of ['hoje','ontem','7d'])ok(k+': lucro, faturamento, reembolso, pendentes, ticket e taxa iguais',JSON.stringify(pc.out[k])==JSON.stringify(mb.out[k]),'PC '+JSON.stringify(pc.out[k])+' CEL '+JSON.stringify(mb.out[k]));
+}catch(e){console.log('ERR '+e.stack)}app.exit(0)});

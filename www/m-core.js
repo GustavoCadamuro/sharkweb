@@ -340,25 +340,12 @@ Regras:
   const CK_PAIDLIKE = new Set(['paid', 'refund_requested', 'prechargeback', 'in_protest', 'med']);
   const sleepMs = ms => new Promise(r => setTimeout(r, ms));
   let ckRun = 0; const ckQ = [];
-  const ckAcq = () => new Promise(r => { const go = () => { if (ckRun < 2) { ckRun++; r() } else ckQ.push(go) }; go() }), ckRel = () => { ckRun--; const n = ckQ.shift(); if (n) setTimeout(n, 120) };
+  const ckAcq = () => new Promise(r => { const go = () => { if (ckRun < 4) { ckRun++; r() } else ckQ.push(go) }; go() }), ckRel = () => { ckRun--; const n = ckQ.shift(); if (n) setTimeout(n, 120) };
   async function ckGet(url, H) { url = String(url).replace(/^http:\/\//i, 'https://'); let err; for (let t = 0; t < 5; t++) { await ckAcq(); try { return await jf(url, { headers: H }) } catch (e) { err = e; if (!(e.status == 429 || e.status >= 500 || !e.status)) throw e; if (/<!doctype|<html|just a moment|cloudflare/i.test(String(e.message || ''))) e.message = 'A Cakto está limitando as consultas (muitos pedidos ao mesmo tempo). Espere um pouco e toque em Atualizar.' } finally { ckRel() } await sleepMs(e429(err) ? Math.min(20000, 2500 * (t + 1) * (t + 1)) : 700 * (t + 1)) } throw err }
   const e429 = e => e && e.status == 429;
-  const ckAmt = o => { let a = o.amount == null || o.amount === '' ? NaN : +o.amount; if (!(a > 0)) { const b = +o.baseAmount || 0; if (b > 0) a = Math.max(0, b - (+o.discount || 0)) } return a > 0 ? a : 0 };
-  const ckMap = o => { const s0 = String(o.status || '').toLowerCase(), paidAt = o.paidAt || null, like = CK_PAIDLIKE.has(s0) && (s0 == 'paid' || paidAt); return { id: o.id, ref: o.refId, st: like ? 'paid' : s0, st0: s0, amount: ckAmt(o), fees: +o.fees || 0, created: o.createdAt, paid: paidAt, refunded: o.refundedAt || null, cb: o.chargedbackAt || null, pm: o.paymentMethod || '', type: o.type || '', offer: String(o.offer_type || '').toLowerCase(), parent: String(o.parent_order || o.parentOrder || (o.parent && (o.parent.refId || o.parent.id)) || ''), prod: (o.product && o.product.name) || '', camp: o.utm_campaign || '', src: o.utm_source || '', med: o.utm_medium || '', cont: o.utm_content || '', sck: o.sck || '', cc: o.countryCode || '', em: String((o.customer && (o.customer.email || o.customer.phone)) || o.customerEmail || o.email || '').toLowerCase().replace(/\s/g, '') } };
-  async function ckOrders(id, sec, from) {
-    const tok = await ckToken(id, sec), H = { Authorization: 'Bearer ' + tok }, stop = addDay(from, -6), seen = new Map();
-    /* v63.110: as 4 buscas rodam ao mesmo tempo (antes era uma depois da outra) e juntam na mesma ordem de antes */
-    const walk = async (u, max, until) => { const out = []; let pg = 0, dn = false; while (u && !dn && pg++ < max) { const j = await ckGet(u, H); for (const o of j.results || []) { if (until && spDay(o.createdAt) < stop) { dn = true; break } if (o.id != null) out.push(o) } u = j.next || null } return out };
-    const ST = 'status=paid,refund_requested,prechargeback,in_protest,MED', XT = '&offer_type=' + encodeURIComponent('orderbump,upsell,downsell'), B = CKU + '/public_api/orders/?limit=100&ordering=';
-    const soft = p => p.catch(() => []);
-    const [a1, a2, a3, a4] = await Promise.all([
-      walk(B + '-createdAt', 400, true),
-      soft(walk(B + '-paidAt&' + ST + '&paidAt__gte=' + encodeURIComponent(from + 'T00:00:00-03:00'), 60, false)),
-      soft(walk(B + '-createdAt' + XT + '&createdAt__gte=' + encodeURIComponent(stop + 'T00:00:00-03:00'), 60, true)),
-      soft(walk(B + '-paidAt&' + ST + XT + '&paidAt__gte=' + encodeURIComponent(from + 'T00:00:00-03:00'), 60, false))]);
-    for (const o of [...a1, ...a2, ...a3, ...a4]) if (!seen.has(o.id)) seen.set(o.id, ckMap(o));
-    return [...seen.values()];
-  }
+  /* v63.136: a regra de ler os pedidos da Cakto e a MESMA do computador (trkx.js): antes o celular tinha uma copia antiga e mostrava lucro, reembolso, pendentes e ticket diferentes */
+  const ckMap = o => window.SLX.ckMap(o);
+  async function ckOrders(id, sec, from) { const tok = await ckToken(id, sec), H = { Authorization: 'Bearer ' + tok }; return window.SLX.ckOrdersWith(u => ckGet(u, H), CKU, from, 4) }
   async function mtRows(token, acct, from, to, ver) {
     const id = String(acct).replace(/\D/g, ''), q = new URLSearchParams({ level: 'campaign', fields: 'campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks,account_currency', time_range: JSON.stringify({ since: from, until: to }), time_increment: '1', limit: '500', access_token: token }); let url = FBU + '/' + (ver ? ver + '/' : '') + 'act_' + id + '/insights?' + q, pages = 0; const out = [];
     while (url && pages++ < 100) { const j = await jf(url); for (const r of j.data || []) out.push({ date: r.date_start, cid: r.campaign_id, name: r.campaign_name, spend: +r.spend || 0, imps: +r.impressions || 0, clicks: +(r.inline_link_clicks || r.clicks) || 0, cur: r.account_currency || '', acc: id }); url = (j.paging && j.paging.next) || null } return out;
