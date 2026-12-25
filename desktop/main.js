@@ -376,6 +376,8 @@ const SLX0=require('./trkx.js'),ckMap=SLX0.ckMap;
 async function ckOrders(id,sec,from){const tok=await ckToken(id,sec),H={Authorization:'Bearer '+tok};return SLX0.ckOrdersWith(u=>ckGet(u,H),CKU(),from,5)}
 async function mtRows(token,acct,from,to,ver){const id=String(acct).replace(/\D/g,''),q=new URLSearchParams({level:'campaign',fields:'campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks,account_currency',time_range:JSON.stringify({since:from,until:to}),time_increment:'1',limit:'500',access_token:token});let url=FBU()+'/'+(ver?ver+'/':'')+'act_'+id+'/insights?'+q,pages=0;const out=[];
 while(url&&pages++<100){const j=await jf(url);for(const r of j.data||[])out.push({date:r.date_start,cid:r.campaign_id,name:r.campaign_name,spend:+r.spend||0,imps:+r.impressions||0,clicks:+(r.inline_link_clicks||r.clicks)||0,cur:r.account_currency||'',acc:id});url=(j.paging&&j.paging.next)||null}return out}
+/* v63.146: aba Vendas (so leitura) */
+ipcMain.handle('vend',async(_,{ck,o})=>{try{const tok=await ckToken(String(ck.id||'').trim(),String(ck.sec||'').trim()),H={Authorization:'Bearer '+tok};return{ok:true,rows:await SLX0.ckSales(u=>ckGet(u,H),CKU(),o||{})}}catch(e){return{ok:false,error:ckMsg(e)}}});
 ipcMain.handle('dash',async(_,{ck,mt,tt,tb,gg,trk,from,to,lvl})=>{const R={ok:true,orders:null,ads:null,err:{}};R.rows=[];R.trk=null;
 /* v63.95: Cakto, Facebook, TikTok, Taboola, Google e rastreio buscam ao mesmo tempo (antes um esperava o outro terminar) */
 const sub=async(k,f)=>{try{return await f()}catch(e){R.err[k]=(e.status==401||e.status==403||e.status==400)?'Recusado ('+(e.message||e.status)+'). Confira os dados.':String(e.message||e);return null}};

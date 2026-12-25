@@ -192,6 +192,23 @@
     for (const o of [...a1, ...a2, ...a3, ...a4]) if (o && o.id != null && !seen.has(o.id) && day(o.createdAt) >= stop || (o && o.id != null && !seen.has(o.id) && o.paidAt && day(o.paidAt) >= from)) seen.set(o.id, ckMap(o));
     return [...seen.values()];
   }
+  /* v63.146: aba Vendas. Pedido enxuto, com o que serve para falar com a pessoa. So LEITURA: nada aqui muda a Cakto.
+     k: pix (gerou e nao pagou), exp (o Pix venceu), rec (cartao recusado), proc, pago, reemb */
+  const CKK = { paid: 'pago', prechargeback: 'pago', in_protest: 'pago', med: 'pago', in_settlement: 'pago', partially_paid: 'pago', waiting_payment: 'pix', processing: 'proc', authorized: 'proc', retrying: 'proc', scheduled: 'proc', canceled: 'exp', refused: 'rec', blocked: 'rec', acquirer_error: 'rec', refund_requested: 'reemb', refunded: 'reemb', chargedback: 'reemb' };
+  /* link para mandar no WhatsApp: curto, sem os codigos internos da compra (upsellToken, refId), so com a campanha para a venda recuperada contar nela */
+  const ckLink = o => { try { const u = new URL(o.checkoutUrl); if (!/^https?:$/.test(u.protocol)) return ''; const id = (String(o.utm_campaign || u.searchParams.get('utm_campaign') || '').match(/\d{10,}/g) || []).pop(), src = o.utm_source || u.searchParams.get('utm_source') || ''; return 'https://' + u.host + u.pathname + (id ? '?utm_source=' + encodeURIComponent(src || 'FB') + '&utm_campaign=' + id : '') } catch (e) { return '' } };
+  const ckSale = o => { const s0 = String(o.status || '').toLowerCase(), c = o.customer || {}; return { id: String(o.id), k: CKK[s0] || 'proc', s0, cr: o.createdAt || null, pd: o.paidAt || null, rq: o.refundRequestedAt || null, rf: o.refundedAt || null, cb: o.chargedbackAt || null, why: String((/^refund/.test(s0) ? o.refund_reason : o.reason) || '').slice(0, 300), v: ckGross(o), prod: (o.product && o.product.name) || '', off: String(o.offer_type || 'main').toLowerCase() || 'main', pm: String(o.paymentMethod || ''), nm: String(c.name || '').trim(), em: String(c.email || '').trim(), ph: String(c.phone || '').replace(/\D/g, ''), doc: String(c.docNumber || '').replace(/\D/g, ''), url: ckLink(o) } };
+  /* quick: so as novidades (poucas chamadas, para repetir a cada 30 s). Sem quick: tudo desde "from", mais os reembolsos dos ultimos 45 dias */
+  async function ckSales(get, base, o) {
+    const B = base + '/public_api/orders/?ordering=', PD = '&status=paid,prechargeback,in_protest,MED', RF = '&status=refund_requested,refunded,chargedback', D = (k, d) => '&' + k + '__gte=' + encodeURIComponent(d + 'T00:00:00-03:00');
+    const page = async u => { const j = await get(u); if (!j || !Array.isArray(j.results)) throw new Error('a Cakto respondeu sem a lista de pedidos'); return j };
+    const all = async u => { const j = await page(u), out = j.results.slice(); if (!j.next || !out.length) return out; const n = Math.min(60, Math.ceil((+j.count || 0) / out.length)); for (let p = 2; p <= n; p += 2) { const r = await Promise.all([p, p + 1].filter(x => x <= n).map(x => page(u + '&page=' + x))); for (const q of r) out.push(...q.results) } return out };
+    const L = o.quick ? [page(B + '-createdAt&limit=50').then(j => j.results), page(B + '-paidAt&limit=30' + PD).then(j => j.results)].concat(o.ref ? [page(B + '-createdAt&limit=50' + RF).then(j => j.results)] : [])
+      : [all(B + '-createdAt&limit=100' + D('createdAt', o.from)), all(B + '-paidAt&limit=100' + PD + D('paidAt', o.from)), all(B + '-createdAt&limit=100' + RF + D('createdAt', o.refFrom || o.from))];
+    const m = new Map(); for (const a of await Promise.all(L)) for (const x of a) if (x && x.id != null) m.set(String(x.id), ckSale(x));
+    return [...m.values()];
+  }
+  SLX.ckSales = ckSales; SLX.ckSale = ckSale;
   SLX.ckMap = ckMap; SLX.ckAmt = ckAmt; SLX.ckFees = ckFees; SLX.ckGross = ckGross; SLX.ckOrdersWith = ckOrdersWith;
   if (typeof module != 'undefined' && module.exports) module.exports = SLX; else g.SLX = SLX;
 })(typeof window != 'undefined' ? window : globalThis);

@@ -662,6 +662,8 @@ Regras:
         let text = ''; for (const b of j.content || []) if (b.type == 'text') text += b.text; return { ok: true, text: text.trim() };
       } catch (e) { return { ok: false, error: String(e.message || e) } }
     },
+    /* v63.146: aba Vendas (so leitura) */
+    vend: async ({ ck, o }) => { try { const tok = await ckToken(String(ck.id || '').trim(), String(ck.sec || '').trim()), H = { Authorization: 'Bearer ' + tok }; return { ok: true, rows: await window.SLX.ckSales(u => ckGet(u, H), CKU, o || {}) } } catch (e) { if (e && e.status == 401) ckTok = null; return { ok: false, error: e && (e.status == 401 || e.status == 403) ? 'A Cakto recusou a leitura dos pedidos. Confira a chave em Configurações.' : String((e && e.message) || e) } } },
     dash: async ({ ck, mt, tt, tb, gg, trk, from, to, lvl }) => {
       const R = { ok: true, orders: null, ads: null, err: {} };
       const pCk = (async () => { if (ck && ck.id && ck.sec) { try { R.orders = await ckOrders(ck.id.trim(), ck.sec.trim(), from) } catch (e) { R.err.ck = e.status == 401 || e.status == 400 ? 'A Cakto recusou as credenciais (' + (e.message || e.status) + '). Confira o client_id e o client_secret.' : String(e.message || e) } } })();
