@@ -312,7 +312,7 @@ body.kb-fr #donebtn{display:block}
 }
 
 /* ===== v63: celular deitado (paisagem): menu vira uma coluna na esquerda, ferramentas do editor viram uma coluna na direita e os painéis abrem ao lado da página ===== */
-@media (orientation:landscape) and (max-height:520px){
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px){
   :root{--top:48px;--nav:0px;--rail:74px;--spw:min(44vw,372px)}
   body{flex-direction:row;padding-left:var(--sal);padding-right:var(--sar)}
   #side{width:var(--rail);height:auto;flex-direction:column;justify-content:center;gap:4px;padding:6px 6px;border-top:0;border-right:1px solid #1a1c26}
@@ -373,7 +373,7 @@ body.kb-fr #donebtn{display:block}
 .adv-r{min-height:40px;display:inline-flex;align-items:center}
 .adv-f{padding:10px 14px calc(10px + var(--sab));gap:10px}
 .adv-f .b,.adv-f .b2{flex:1;min-width:0;min-height:50px}
-@media (orientation:landscape) and (max-height:520px){
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px){
   .adv-h{padding-top:6px}
   .adv-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);overflow:hidden}
   .adv-pv{position:static;height:auto}
@@ -384,3 +384,7 @@ body.kb-fr #donebtn{display:block}
 #gr .card .rtg{left:5px;top:5px;font-size:10px;padding:2px 7px}
 
 .pgsw{display:none!important}.tb-st{position:relative}.tb-st #tbtx{overflow:hidden;text-overflow:ellipsis;min-width:0}.tb-st .swb{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex:none;height:22px;min-height:0;padding:0 7px 0 8px;border-radius:11px;background:#171a29;border:1px solid #2a2e45;color:#dfe2f5;font-size:11.5px;position:relative}.tb-st .swb::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}.tb-st .swb::after{content:"";position:absolute;inset:-12px -6px}.tb-st .swb b{font-weight:700}
+
+/* v63.148: baixar página com cancelar; aviso quando a página não abre */
+#dlp button{min-height:0;width:32px;height:32px}
+.ldf{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:0 26px;max-width:340px}.ldf b{font-size:17px;color:#f1f2f8}.ldf span{font-size:14px;line-height:1.45;color:#9fa3b8}.ldf .b{margin-top:8px;min-height:46px;padding:0 22px}

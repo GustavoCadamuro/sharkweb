@@ -17,7 +17,7 @@
 
   /* ---------- armazenamento (IndexedDB) ---------- */
   let db = null;
-  const open = () => new Promise((res, rej) => { const r = indexedDB.open('sharklab', 1); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); if (!d.objectStoreNames.contains('files')) d.createObjectStore('files') }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
+  const open = () => new Promise((res, rej) => { const r = indexedDB.open('sharklab', 1); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); if (!d.objectStoreNames.contains('files')) d.createObjectStore('files') }; r.onsuccess = () => { const d = r.result; d.onclose = () => { open().then(x => { db = x }, () => { }) }; res(d) }; r.onerror = () => rej(r.error) });
   const rq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
   const st = (n, m) => db.transaction(n, m || 'readonly').objectStore(n);
   const done = t => new Promise((res, rej) => { t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error) });

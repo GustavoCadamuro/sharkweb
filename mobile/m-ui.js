@@ -22,7 +22,7 @@
     get dev() { try { return dev } catch (e) { return 'm' } },
     set dev(v) { try { dev = v } catch (e) { } }
   };
-  const LANDQ = window.matchMedia ? window.matchMedia('(orientation:landscape) and (max-height:520px)') : { matches: false };
+  const LANDQ = window.matchMedia ? window.matchMedia('(orientation:landscape) and (max-height:520px) and (min-width:560px)') : { matches: false };
   const LAND = () => !!LANDQ.matches;
   const call = (n, ...a) => { try { const f = window[n]; return typeof f == 'function' ? f(...a) : undefined } catch (e) { console.error(n, e) } };
   const tellFr = m => { try { if (typeof tell == 'function') tell(m) } catch (e) { } };
@@ -62,6 +62,8 @@
     parent: P('<path d="M9 13.5L4 8.5l5-5"/><path d="M20 20v-7a4 4 0 00-4-4H4"/>'),
     drop: P('<path d="M12 3.2s6.3 6.2 6.3 10.6a6.3 6.3 0 01-12.6 0C5.7 9.4 12 3.2 12 3.2z"/>'),
     paste: P('<rect x="8" y="3" width="8" height="4.2" rx="1.6"/><path d="M16 5h2a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h2"/>'),
+    link: P('<path d="M10 13.5a4.2 4.2 0 0 0 6 .4l3-3a4.2 4.2 0 0 0-6-6l-1.4 1.4"/><path d="M14 10.5a4.2 4.2 0 0 0-6-.4l-3 3a4.2 4.2 0 0 0 6 6l1.4-1.4"/>'),
+    check: P('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
     dup: P('<rect x="9" y="9" width="11.5" height="11.5" rx="2.6"/><path d="M5 15.2V6.6A2.6 2.6 0 017.6 4H16"/>'),
     trash: P('<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12.2A2 2 0 009 21h6a2 2 0 002-1.8L18 7"/><path d="M9 7V4.6c0-.3.2-.6.6-.6h4.8c.4 0 .6.3.6.6V7"/>')
   };
@@ -231,7 +233,7 @@
     if (cur) cur.remove();
     const d = mk('div'); d.id = 'dock'; d.dataset.m = want;
     const btn = (k, ic, lb) => { const b = mk('button', 'dk dk-' + k, ic + '<span>' + lb + '</span>'); b.type = 'button'; b.dataset.k = k; b.onclick = () => dockClick(k); return b };
-    if (want == 'e') d.append(btn('add', IC.plus, 'Adicionar'), btn('item', IC.item, 'Item'), btn('ai', IC.ai, 'Claude'), btn('view', IC.eye, 'Visualizar'), btn('more', IC.more, 'Mais'));
+    if (want == 'e') d.append(btn('add', IC.plus, 'Adicionar'), btn('item', IC.item, 'Item'), btn('ai', IC.ai, 'Claude'), btn('link', IC.link, 'Copiar link'), btn('more', IC.more, 'Mais'));
     else d.append(btn('edit', IC.edit, 'Voltar a editar'), btn('pub', IC.upload, 'Publicação'));
     ed.append(d);
     if (!ed.__m) { ed.__m = 1; ed.addEventListener('click', e => { if (e.target.closest && e.target.closest('.pal .tile')) setTimeout(palClose, 120) }) }
@@ -267,10 +269,18 @@
       if (A.tab == 'ai' && S != 'none') { closeSheet(); return }
       A.tab = 'ai'; call('side'); setS('open'); return;
     }
-    if (k == 'view') { call('setPrev', 1); return }
+    if (k == 'link') { linkCopy(); return }
     if (k == 'edit') { A.tab = 'el'; call('setPrev', 0); return }
     if (k == 'pub') { if (A.tab == 'pub' && S != 'none') { setS('none'); dockSync(); return } A.tab = 'pub'; call('side'); setS('open'); return }
     if (k == 'more') { moreOpen(); return }
+  }
+
+  /* ---------- copiar o link da página que está no ar ---------- */
+  function linkCopy() {
+    const c = A.cur, u = c && c.pub && c.url ? String(c.url) : '';
+    if (!u) { call('toast', 'Publique a página primeiro para ela ter um link'); return }
+    const b = $('#dock .dk-link'), lb = (i, t) => { if (b && b.isConnected) b.innerHTML = i + '<span>' + t + '</span>' };
+    Promise.resolve().then(() => window.copyText(u)).then(() => { lb(IC.check, 'Copiado'); setTimeout(() => lb(IC.link, 'Copiar link'), 1600); call('toast', 'Link copiado: ' + u.replace(/^https?:\/\//, '').replace(/\/$/, '')) }, () => call('modal', 'Link da página', '<input readonly style="width:100%" value="' + u.replace(/[&"<]/g, x => '&#' + x.charCodeAt(0) + ';') + '" onclick="this.select()">', [['Fechar']]));
   }
 
   /* ---------- menu "Mais" ---------- */
@@ -278,6 +288,7 @@
     if ($('.mvov')) return;
     const pr = A.prev, fc = A.fctx, rows = [];
     if (!pr) {
+      rows.push(['view', IC.eye, 'Visualizar', 'Veja a página como o visitante vê']);
       if (!fc) rows.push(['rv', IC.review, 'Ver minhas modificações', 'Confira tudo o que mudou desde a última publicação']);
       rows.push(['hist', IC.history, 'Histórico de alterações', 'Volte para uma versão anterior da página']);
       rows.push(['orig', IC.compare, A.orig ? 'Sair da comparação' : 'Comparar com a original', 'Veja a página como era antes das suas edições', A.orig]);
@@ -297,7 +308,7 @@
       if (!b) { if (e.target === o) o.remove(); return }
       const a = b.dataset.a; o.remove();
       setTimeout(() => {
-        if (a == 'rv') call('rvOpen'); else if (a == 'hist') call('histToggle'); else if (a == 'orig') call('origTog'); else if (a == 'sm') call('togSm'); else if (a == 'rs') call('togRs');
+        if (a == 'view') call('setPrev', 1); else if (a == 'rv') call('rvOpen'); else if (a == 'hist') call('histToggle'); else if (a == 'orig') call('origTog'); else if (a == 'sm') call('togSm'); else if (a == 'rs') call('togRs');
         else if (a == 'imgs') call('imgsOpen'); else if (a == 'prot') call('protOpen'); else if (a == 'ad') call('adOpen'); else if (a == 'pub') { A.tab = 'pub'; call('side'); setS('open') } else if (a == 'fn') { A.tab = 'fn'; call('side'); setS('open') } else if (a == 'exit') call('sair');
       }, 30);
     });
