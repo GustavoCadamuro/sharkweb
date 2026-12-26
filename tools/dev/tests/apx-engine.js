@@ -115,16 +115,17 @@ o=await A.cycle(W.io(),cfg({ask:1000}),o.mem,NOW+40*6e4);T('18d mudou na mao e d
 W=world([{id:C1,st:'ACTIVE',db:30,t:{spend:20,clicks:20},y:{spend:30,clicks:30}}],[],TD,YD);mem=A.mem0();mem.pausedBy[C1]={at:NOW-30*H,p7:10};mem.lastSet[C1]={db:30,at:NOW-30*H};
 o=await A.cycle(W.io(),cfg(),mem,NOW);T('18e voce reativou o que o Apex desativou: respeita (nao desativa de novo)',W.sets.length==0&&o.mem.hist.some(h=>h.type=='manual'&&/reativou/.test(h.why)));
 
-// ---- 23h30: tudo volta ao original ----
+// ---- meia-noite: tudo volta ao inicial ----
 W=world([{id:C1,db:120,t:{spend:20,clicks:20,pur:1}}],[],TD,YD);mem=A.mem0();mem.orig[C1]={base:15,day:TD};mem.lastSet[C1]={db:120,at:NOWL-5*H};
-o=await A.cycle(W.io(),cfg(),mem,NOWL);
-T('19 23h40: volta ao orcamento original (15)',W.sets.length==1&&W.sets[0][1].daily==15&&o.mem.hist.some(h=>h.type=='reset'&&h.status=='ok')&&!o.mem.orig[C1]);
+o=await A.cycle(W.io(),cfg(),mem,NOWL);T('19z 23h40 ainda nao volta (agora e a meia-noite)',W.sets.length==0);
+W.td='2026-11-27';W.yd=TD;o=await A.cycle(W.io(),cfg(),o.mem,NEXT);
+T('19 00h05: volta ao orcamento inicial (15)',W.sets.length==1&&W.sets[0][1].daily==15&&o.mem.hist.some(h=>h.type=='reset'&&h.status=='ok')&&!o.mem.orig[C1]);
 W=world([{id:C1,db:120}],[],TD,YD);mem=A.mem0();mem.orig[C1]={base:15,day:TD};mem.lastSet[C1]={db:120,at:NOW};
 o=await A.cycle(W.io(),cfg(),mem,NOW);T('19b as 15h nao volta nada',W.sets.length==0&&o.mem.orig[C1]);
 W=world([{id:C1,db:120}],[],'2026-11-27','2026-11-26');mem=A.mem0();mem.orig[C1]={base:15,day:TD};mem.lastSet[C1]={db:120,at:NOW};
 o=await A.cycle(W.io(),cfg(),mem,NEXT);T('19c se a nuvem atrasou, volta no primeiro ciclo do dia seguinte',W.sets.length==1&&W.sets[0][1].daily==15);
-W=world([{id:C1,db:120}],[],TD,YD);mem=A.mem0();mem.orig[C1]={base:15,day:TD};mem.lastSet[C1]={db:120,at:NOW};
-o=await A.cycle(W.io(),cfg({locked:{[C1]:{}}}),mem,NOWL);T('19d (campanha com cadeado tambem volta: so o orcamento)',W.sets.length==1);
+W=world([{id:C1,db:120}],[],'2026-11-27',TD);mem=A.mem0();mem.orig[C1]={base:15,day:TD};mem.lastSet[C1]={db:120,at:NOW};
+o=await A.cycle(W.io(),cfg({locked:{[C1]:{}}}),mem,NEXT);T('19d (campanha com cadeado tambem volta: so o orcamento)',W.sets.length==1);
 
 // ---- agir de verdade: aumenta, guarda original, confere ----
 W=world([{id:C1,db:15,t:{spend:20,clicks:20,ic:3,pur:1}}],sale(C1,1,1),TD,YD);
@@ -168,7 +169,7 @@ T('25b avisa o que faria',W.msgs.some(m=>/Só observando/.test(m)&&/aumentaria/.
 W.orders=[...W.orders,ordAt(50,C1,24.9,NOW+10*6e4)];W.camps[0].t.pur=2;o=await A.cycle(W.io(),cfg({observe:true}),o.mem,NOW+20*6e4);
 T('25c observando segue "como se tivesse feito": 30->60',W.sets.length==0&&o.mem.hist[0].from==30&&o.mem.hist[0].to==60);
 T('25d mapa mostra o que faria em cada campanha',o.mem.map[C1]&&o.mem.map[C1].sim==60&&o.mem.map[C1].k=='scale'&&o.mem.map[C1].to==60);
-o=await A.cycle(W.io(),cfg({observe:true}),o.mem,NOWL);T('25e 23h40 observando: volta ao original de mentira e limpa',W.sets.length==0&&!o.mem.sim[C1]&&o.mem.hist[0].type=='reset'&&o.mem.hist[0].status=='obs');
+W.td='2026-11-27';W.yd=TD;W.camps[0].t={};o=await A.cycle(W.io(),cfg({observe:true}),o.mem,NEXT);T('25e 00h05 observando: volta ao inicial de mentira e limpa',W.sets.length==0&&!o.mem.sim[C1]&&o.mem.hist[0].type=='reset'&&o.mem.hist[0].status=='obs');
 // sem dizer nada tambem so observa
 W=world([{id:'1111111111',t:{spend:16,clicks:20},y:{spend:20,clicks:25}}],[],TD,YD);o=await A.cycle(W.io(),{on:true},null,NOW);T('25f ligado sem escolher modo: so observa',W.sets.length==0&&o.mem.hist[0].status=='obs'&&o.mem.hist[0].type=='pause');
 // observando e voce muda na mao: tira da simulacao
@@ -198,7 +199,7 @@ A.evaluate(mm,A.build(raw([]),cfg(),NOW),cfg(),NOW);T('30 aprende: sobe limite d
 
 // ---- /info ----
 const inf=A.info(cfg({observe:true}),{on:true,cloud:true}).join('\n');
-T('31 /info lista as regras com os numeros reais',/OBSERVANDO/.test(inf)&&/60/.test(inf)&&/200/.test(inf)&&/23h30/.test(inf)&&/5 minutos/.test(inf)&&/SEM UTM/.test(inf)&&/diminuo 20%/.test(inf));
+T('31 /info lista as regras com os numeros reais',/OBSERVANDO/.test(inf)&&/60/.test(inf)&&/200/.test(inf)&&/meia-noite \(00:00\)/.test(inf)&&/23:00 às 6:00/.test(inf)&&/5 minutos/.test(inf)&&/SEM UTM/.test(inf)&&/diminuo 20%/.test(inf));
 T('31b /info muda com o teto',/R\$\s?300/.test(A.info(cfg({ask:300}),{on:true}).join('\n')));
 T('31c /info desligada diz que esta desligada',/DESLIGADA/.test(A.info(cfg(),{on:false})[0]));
 {const cf=A.conf({});const mk=(db,cpc)=>({db,T:{clicks:40,cpc,ic:0,spend:30,main:1,cpa:15},prod:'x'});const B={prods:{}};
@@ -226,6 +227,57 @@ T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<
  mb=A.mem0();mb.lastScale[C1]={at:NOW-3*H,db:60,from:30,fbp:2};mb.lastSet[C1]={db:60,at:NOW-3*H};
  ob=await A.cycle(Wb.io(),cfg({ask:1000}),mb,NOW);
  T('38 gerenciador mostra so 1 venda nova: sobe uma vez (nao por 2)',Wb.sets.length==1);
+}
+{ // ---- v63.147: orcamento inicial a meia-noite ----
+ const D27='2026-11-27',at=(h,m,d)=>Date.parse((d||TD)+'T'+String(h).padStart(2,'0')+':'+String(m||0).padStart(2,'0')+':00-03:00'),no={sleep:async()=>{}};
+ const start=async(db,x)=>{const W=world([Object.assign({id:C1,db,t:{spend:5,clicks:9,ic:1}},x||{})],[],TD,YD);const o=await A.cycle(W.io(no),cfg({ask:1000}),A.mem0(),at(9));return{W,m:o.mem}};
+ const go=async(q,t,x,c)=>{if(A.spDay(t)==D27&&q.W.td==TD){q.W.td=D27;q.W.yd=TD;q.W.camps.forEach(c=>{c.y=c.t;c.t={spend:1,clicks:2}})}q.W.sets=[];q.W.msgs=[];const o=await A.cycle(q.W.io(Object.assign({},no,x||{})),cfg(Object.assign({ask:1000},c||{})),q.m,t);q.m=o.mem;q.r=o.res;return q};
+ const db=q=>q.W.camps[0].db,B0=q=>q.m.base[C1].v;
+ // o caso real: 155 -> 180 feito pelo Apex com a memoria perdida, depois 180 -> 205
+ let q=await start(15);q.W.camps[0].db=155;q.m.lastSet[C1]={db:155,at:at(17,31)};q.m.base[C1].cur=155;q.m.base[C1].at=at(17,31);q.m.orig[C1]={base:15,day:TD};
+ q.W.camps[0].db=180;q.W.orders=[ordAt(1,C1,24.9,at(18,20))];q.W.camps[0].t={spend:60,clicks:60,ic:5,pur:5};await go(q,at(19));
+ T('50 155->180 depois de venda: entende que foi o Apex',q.m.hist.some(h=>/foi o próprio Apex/.test(h.why))&&!q.m.man[C1]&&B0(q)==15);
+ await go(q,at(23,31));T('50b 23h31 nao mexe',q.W.sets.length==0);
+ await go(q,at(0,2,D27));T('50c 00h02 volta para 15 (o caso do Cv 19)',db(q)==15&&q.r.reset==1&&q.W.msgs.some(m=>/Meia-noite: voltei 1 campanha ao/.test(m)));
+ await go(q,at(0,7,D27));T('50d nao repete',q.W.sets.length==0&&!q.W.msgs.length&&!q.m.man[C1]);
+ // voce aumentou de dia
+ q=await start(15);q.W.camps[0].db=100;await go(q,at(15));T('51 voce aumentou de dia: respeita e avisa que volta',q.W.sets.length==0&&q.m.hist.some(h=>h.type=='manual'&&/À meia-noite ela volta/.test(h.why)));
+ await go(q,at(0,1,D27));T('51b meia-noite volta mesmo sendo voce que mudou',db(q)==15);
+ // 22h59 volta, 23h10 fica
+ q=await start(15);q.W.camps[0].db=70;await go(q,at(22,59));await go(q,at(0,1,D27));T('52 mudou 22h59: volta',db(q)==15);
+ q=await start(15);await go(q,at(23,5));q.W.camps[0].db=70;await go(q,at(23,10));await go(q,at(0,1,D27));T('52b mudou 23h10: fica e vira o inicial',db(q)==70&&B0(q)==70&&q.W.sets.length==0);
+ // depois da meia-noite, e no dia seguinte volta para esse valor
+ q=await start(15);await go(q,at(0,1,D27));q.W.camps[0].db=35;await go(q,at(1,5,D27));T('53 mudou 01h04: fica',db(q)==35&&B0(q)==35);
+ q.W.camps[0].db=90;await go(q,at(14,0,D27));q.W.td='2026-11-28';await go(q,at(0,1,'2026-11-28'));T('53b no outro dia volta para o novo inicial (35)',db(q)==35);
+ // Facebook diz quem mudou e quando
+ q=await start(15);q.W.camps[0].db=30;q.W.orders=[ordAt(1,C1,24.9,at(23,20))];await go(q,at(23,40),{who:async()=>[{id:C1,t:at(23,30),own:false,from:15,to:30}]});T('54 dobrou a noite depois de venda, mas o Facebook diz que foi voce: fica',B0(q)==30);
+ q=await start(15);q.W.camps[0].db=30;q.W.orders=[ordAt(1,C1,24.9,at(22,50))];await go(q,at(0,20,D27),{who:async()=>[{id:C1,t:at(22,55),own:true,from:15,to:30}]});T('54b o Facebook diz que foi o Apex: volta',db(q)==15);
+ q=await start(15);q.W.camps[0].db=80;await go(q,at(0,32,D27),{who:async()=>[{id:C1,t:at(20),own:false,from:15,to:80}]});T('54c computador desligado: mudou as 20h, visto 00h32: volta',db(q)==15);
+ q=await start(15);q.W.camps[0].db=80;await go(q,at(8,0,D27),{who:async()=>[{id:C1,t:at(0,40,D27),own:false,from:15,to:80}]});T('54d mudou 00h40, visto so as 8h: fica',db(q)==80&&B0(q)==80);
+ q=await start(15);q.W.camps[0].db=80;await go(q,at(0,3,D27),{who:async()=>{throw new Error('x')}});T('54e historico do Facebook fora do ar: na duvida protege o dinheiro',db(q)==15);
+ // mudou dentro do Shark Lab
+ q=await start(15);A.applyEvent(q.m,{k:'bud',cid:C1,v:30,at:at(23,30)},at(23,31));q.W.camps[0].db=30;q.W.orders=[ordAt(1,C1,24.9,at(23,20))];await go(q,at(23,32),{who:async()=>[{id:C1,t:at(23,30),own:true,from:15,to:30}]});T('55 voce mudou pelo Shark Lab a noite: respeita',B0(q)==30);
+ // abaixo do inicial nunca sobe
+ q=await start(50);q.W.camps[0].db=20;await go(q,at(15));await go(q,at(0,1,D27));T('56 abaixo do inicial: nao sobe',db(q)==20&&q.W.sets.length==0);
+ // Facebook nao aceitou
+ q=await start(15);q.W.camps[0].db=100;await go(q,at(15));let n=0;await go(q,at(0,1,D27),{set:async()=>{n++;throw new Error('fora do ar')}});
+ T('57 Facebook recusou: tenta 2 vezes, avisa e nao da como feito',n==2&&q.W.msgs.some(m=>/ainda está em/.test(m))&&q.m.base[C1].day==TD&&q.m.hist.some(h=>h.type=='reset'&&h.status=='fail'));
+ await go(q,at(0,6,D27),{set:async()=>{throw new Error('fora do ar')}});T('57b nao repete o aviso',!q.W.msgs.some(m=>/ainda está em/.test(m)));
+ await go(q,at(0,11,D27));T('57c na proxima checagem volta',db(q)==15&&q.m.man[C1].at<at(16));
+ q=await start(15);q.W.camps[0].db=100;await go(q,at(15));let k=0;await go(q,at(0,1,D27),{check:async()=>{k++;return{st:'ACTIVE',db:k==1?100:q.W.camps[0].db}}});T('57d disse que mudou mas nao mudou: refaz na hora',q.r.reset==1&&q.W.sets.length==2);
+ q=await start(15);q.W.camps[0].db=100;await go(q,at(15));await go(q,at(0,1,D27),{check:async()=>{throw new Error('x')}});T('57e nao deu para conferir: nao da como feito',q.m.base[C1].day==TD);
+ await go(q,at(0,6,D27));T('57f depois aparece certo: fecha sem dizer que foi voce',q.W.sets.length==0&&q.m.base[C1].day==D27&&q.m.man[C1].at<at(16)&&B0(q)==15);
+ q=await start(15);q.W.camps[0].db=100;await go(q,at(15));await go(q,at(0,1,D27));q.W.camps[0].db=100;await go(q,at(0,6,D27),{who:async()=>[]});T('57g valor antigo reapareceu: volta de novo',db(q)==15);
+ // cadeado, sem conferir depois da volta
+ q=await start(15);q.W.camps[0].db=100;await go(q,at(15),{},{locked:{[C1]:{}}});await go(q,at(0,1,D27),{},{locked:{[C1]:{}}});T('58 com cadeado, o que voce mudou fica',db(q)==100);
+ // venda depois da meia-noite dobra a partir do inicial, nao do valor antigo
+ q=await start(15);q.W.camps[0].db=100;await go(q,at(15));q.W.td=D27;q.W.yd=TD;q.W.camps[0].t={spend:3,clicks:5,ic:1,pur:1};q.W.orders=[ordAt(9,C1,24.9,at(0,1,D27))];await go(q,at(0,4,D27));T('59 vendeu logo apos a meia-noite: 15->30, nunca a partir de 100',q.W.sets.every(s=>s[1].daily<=30)&&db(q)==30);
+ // aumento antigo em observacao nao ressuscita o orcamento de ontem
+ q=await start(15);q.W.camps[0].db=135;await go(q,at(22));q.m.watch=[{cid:C1,at:at(23),from:90,to:135,name:'x',sp0:0}];await go(q,at(0,1,D27));q.W.camps[0].t={spend:60,clicks:60,ic:3};await go(q,at(5,0,D27));T('60 vigia de aumento antigo nao volta para 90',!q.W.sets.some(s=>s[1].daily==90));
+ // atualizacao no meio do dia: acha o inicial pelo historico
+ q={W:world([{id:C1,db:205,t:{spend:5,clicks:9,ic:1}}],[],TD,YD),m:A.mem0()};q.m.hist=[{id:'b',at:at(18),type:'scale',cid:C1,status:'ok',from:180,to:205},{id:'a',at:at(10),type:'scale',cid:C1,status:'ok',from:15,to:30}];q.m.orig[C1]={base:180,day:TD};await go(q,at(19));T('61 primeira vez: inicial pelo historico do dia',B0(q)==15);
+ for(const v of [15,30,60,80,90,100,120,135,155,180,205]){const c=A.conf({ask:1000});for(const cpc of [.8,1.6,2.5]){const B=A.build(raw([{id:C1,db:v,t:{spend:cpc*20,clicks:20,ic:2,pur:2}}],[]),c,NOW),s=A.stepUp(B.camps[C1],c,B,15);if(!A.ownStep(v,s.to,c,1))T('62 passo '+v+'->'+s.to,false)}}
+ T('62 todo aumento do Apex e reconhecido como dele',true);
 }
 { // ---- v63.98: 21h30 e "foi o proprio Apex" ----
  const N22=Date.parse('2026-11-27T01:00:00Z');   // 22h00 de SP, ainda dia 26

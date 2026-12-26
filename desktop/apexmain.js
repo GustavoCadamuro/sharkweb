@@ -32,6 +32,7 @@ const WORKFLOW = `name: Apex
 on:
   schedule:
     - cron: '2,32 * * * *'
+    - cron: '55 2 * * *'
   workflow_dispatch:
 concurrency:
   group: apex

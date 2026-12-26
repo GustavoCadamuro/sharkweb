@@ -47,6 +47,7 @@ function make(env, opt) {
   const copy = id => X.metaCopy(tok, ver, String(id), 'c');
   const check = async id => { const j = await jf(FB + '/' + ver + '/' + encodeURIComponent(id) + '?' + new URLSearchParams({ fields: 'status,effective_status,daily_budget', access_token: tok })); return { st: j.status, eff: j.effective_status, db: j.daily_budget ? (+j.daily_budget) / 100 : 0 } };
   async function utm() { const out = {}; for (const a of accts) Object.assign(out, await X.metaUtm(tok, a, ver)); return out }
-  return { raw, set, copy, check, utm, X };
+  async function who(since) { const out = []; for (const a of accts) out.push(...await X.metaWho(tok, a, ver, since)); return out }
+  return { raw, set, copy, check, utm, who, X };
 }
 module.exports = { make, jf, spDay, addDay };

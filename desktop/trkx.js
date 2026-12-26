@@ -106,6 +106,19 @@
       await Promise.all([run(), run(), run(), run()]);
       return out;
     }
+    /* quem mudou o orcamento de cada campanha e a que horas (historico da conta). own = saiu deste mesmo app/token */
+    async function metaWho(tok, acct, ver, since) {
+      const id = String(acct).replace(/\D/g, ''), G = FB + '/' + (ver ? ver + '/' : ''), T = 'access_token=' + encodeURIComponent(tok), out = [];
+      const [me, app] = await Promise.all(['me', 'app'].map(k => jf(G + k + '?fields=id&' + T).then(j => String((j && j.id) || '')).catch(() => '')));
+      let url = G + 'act_' + id + '/activities?' + new URLSearchParams({ fields: 'actor_id,application_id,event_time,event_type,object_id,extra_data', since: String(Math.floor(since / 1000)), limit: '200', access_token: tok }), pages = 0;
+      const val = (x, k) => { x = x && x[k]; if (x && typeof x == 'object') x = x[k]; return num(x) / 100 };
+      while (url && pages++ < 5) {
+        const j = await jf(url);
+        for (const r of j.data || []) { if (!/budget/i.test(r.event_type || '')) continue; let x = {}; try { x = JSON.parse(r.extra_data || '{}') || {} } catch (e) { } const t = Date.parse(r.event_time) || (+r.event_time || 0) * 1000; if (!t || t < since) continue; out.push({ id: String(r.object_id || ''), t, own: !!((app && String(r.application_id || '') == app) || (me && String(r.actor_id || '') == me)), from: val(x, 'old_value'), to: val(x, 'new_value') }) }
+        url = (j.paging && j.paging.next) || null;
+      }
+      return out;
+    }
     /* anuncios ativos e o campo "Parametros de URL" (url_tags) de cada um, para conferir a UTM */
     async function metaUtm(tok, acct, ver) {
       const id = String(acct).replace(/\D/g, ''), out = {};
@@ -158,7 +171,7 @@
       if (sk) for (const o of out) { if (!hasU(o) && o.sck && sk[o.sck]) { const v = sk[o.sck]; o.camp = v[0]; o.src = v[1]; o.med = v[2]; o.cont = v[3] } }
       return ordersInherit(out);
     }
-    return { tiktokRows, metaUtm, taboolaRows, googleRows, trkReport, metaRows, metaList, metaSet, metaCopy, metaReach, metaInfo, ordersMerge };
+    return { tiktokRows, metaWho, metaUtm, taboolaRows, googleRows, trkReport, metaRows, metaList, metaSet, metaCopy, metaReach, metaInfo, ordersMerge };
   }
   /* v63.136: UMA regra so para ler os pedidos da Cakto, igual no computador, no celular e no Apex (antes o celular tinha uma copia antiga e mostrava lucro, reembolso, pendentes e ticket diferentes) */
   const CK_PAIDLIKE = new Set(['paid', 'refund_requested', 'prechargeback', 'in_protest', 'med']);
