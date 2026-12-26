@@ -43,7 +43,7 @@
     if (!/<meta[^>]+name=["']google["'][^>]*notranslate/i.test(html) && !/<meta[^>]+notranslate[^>]*name=["']google["']/i.test(html)) html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + '<meta name="google" content="notranslate">') : '<meta name="google" content="notranslate">' + html;
     html = html.replace(/<html\b([^>]*)>/i, (m, a) => /\btranslate\s*=/i.test(a) ? m : '<html' + a + ' translate="no">');
     const oj = ops || await opsOf(id);
-    const x = `<script>window.__SL_OPS=${asciiJs(oj.replace(/</g, '\\u003c'))}<\/script><script>${await rt('patch.js')}<\/script>` + (/data-sl-x/.test(oj) ? `<script>${await rt('patch-x.js')}<\/script>` : '');
+    const x = `<script>${SPG}${TOKG}<\/script><script>window.__SL_OPS=${asciiJs(oj.replace(/</g, '\\u003c'))}<\/script><script>${await rt('patch.js')}<\/script>` + (/data-sl-x/.test(oj) ? `<script>${await rt('patch-x.js')}<\/script>` : '');
     return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + x) : x + html;
   }
   /* v63: título/descrição/imagem/ícone do painel "Título e compartilhamento" substituem os da página original (só no que foi preenchido) */
@@ -80,7 +80,7 @@
       let h = td.decode(F['/index.html'] || new Uint8Array()); delete F['/index.html']; delete F['/_redirects']; delete F['/.htaccess'];
       const isSpa = isSpaHtml(h);
       if (slug) {
-        if (isSpa) { spa = true; h = h.replace(/<head[^>]*>/i, m => m + '<script>(function(){try{var p=location.pathname.replace(/\\/+$/,"");if(p){var q=location.search;history.replaceState(history.state,"","/?sl=' + slug + '"+(q?"&"+q.slice(1):"")+location.hash)}}catch(e){}})()<\/script>') }
+        if (isSpa) { spa = true; h = h.replace(/<head[^>]*>/i, m => m + '<script>(function(){try{var p=location.pathname.replace(/\\/+$/,"");if(p){var q=location.search;window.__SL_SP=window.__SL_SP||1;history.replaceState(history.state,"","/"+(q.length>1?q+"&":"?")+"sl=' + slug + '"+location.hash)}}catch(e){}})()<\/script>') }
         out['/' + slug + '/index.html'] = te.encode(h);
       } else out['/index.html'] = te.encode(h);
       for (const p in F) {
@@ -89,7 +89,7 @@
         if (slug && !isSpa) { const q = '/' + slug + p; if (!out[q]) out[q] = b }
       }
     }
-    if (spa && out['/index.html']) out['/index.html'] = te.encode(td.decode(out['/index.html']).replace(/<head[^>]*>/i, m => m + '<script>(function(){try{var m=/[?&]sl=([\\w-]+)/.exec(location.search);if(m){var r=location.search.replace(/([?&])sl=[\\w-]+&?/,"$1").replace(/[?&]$/,"");location.replace("/"+m[1]+"/"+r+location.hash)}}catch(e){}})()<\/script>'));
+    if (spa && out['/index.html']) out['/index.html'] = te.encode(td.decode(out['/index.html']).replace(/<head[^>]*>/i, m => m + '<script>(function(){try{var m=/[?&]sl=(\\w[\\w-]*(?:\\/[\\w-]+)*)(?:&|$)/.exec(location.search);if(m){var r=location.search.replace(/([?&])sl=[^&]*&?/,"$1").replace(/[?&]$/,"");location.replace("/"+m[1]+"/"+r+location.hash)}}catch(e){}})()<\/script>'));
     if (!out['/index.html']) { const f = steps.find(x => x.slug) || {}; out['/index.html'] = te.encode('<!doctype html><meta charset=utf-8><meta http-equiv=refresh content="0;url=/' + (f.slug || '') + '/">') }
     if (!out['/_redirects']) out['/_redirects'] = te.encode('/*  /index.html  200\n');
     return out;
@@ -100,16 +100,13 @@
   async function hostFiles(mirror, inject, ops, steps) {
     const F = steps ? await funnelFiles(steps) : await siteFiles(mirror, inject, ops); delete F['/_redirects'];
     if (!F['/.htaccess']) F['/.htaccess'] = te.encode(HTA + HTC); else if (!/Cache-Control/i.test(td.decode(F['/.htaccess']))) F['/.htaccess'] = cat(F['/.htaccess'], te.encode(HTC));
+    if (td.decode(F['/.htaccess']).indexOf('volta para a pagina certa') < 0) F['/.htaccess'] = cat(te.encode(HTS), F['/.htaccess']);
     return F;
   }
   async function pathFiles(mirror, inject, ops, slug, nr) {
     const out = await funnelFiles([{ pid: mirror, slug, name: slug, inject, ops }]); delete out['/index.html']; delete out['/_redirects']; delete out['/.htaccess'];
     const k = '/' + slug + '/index.html';
-    if (out[k]) {
-      let h0 = td.decode(out[k]); const _a = 'history.replaceState(history.state,"","/?sl=' + slug + '"+(q?"&"+q.slice(1):"")+location.hash)', _b = 'history.replaceState(history.state,"","/"+q+location.hash)';
-      if (h0.indexOf(_a) >= 0) { h0 = h0.replace(_a, () => _b); out[k] = te.encode(h0) }
-      if (!nr && h0.indexOf(_b) >= 0) out[k] = te.encode(h0.replace(/<head[^>]*>/i, m => m + '<script>' + prettyJs(slug) + '<\/script>'));
-    }
+    if (out[k] && !nr) { const h0 = td.decode(out[k]); if (h0.indexOf('"sl=' + slug + '"+location.hash)') >= 0) out[k] = te.encode(h0.replace(/<head[^>]*>/i, m => m + '<script>' + prettyJs(slug) + '<\/script>')) }
     out['/' + slug + '/.htaccess'] = te.encode(HTC.replace(/^\n/, ''));
     return out;
   }

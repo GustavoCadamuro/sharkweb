@@ -43,3 +43,12 @@ shutil.copy(D + '/trkx.js', W + '/trkx.js')
 shutil.copy(D + '/apex.js', W + '/apex.js')
 shutil.copy(D + '/viper.js', W + '/viper.js')
 print('www gerado:', len(out), 'bytes html,', len(js), 'bytes js')
+
+# v63.149: o que vai dentro da pagina publicada (endereco /pagina/, guardiao do 1 clique, regra do servidor) vem SEMPRE do main.js, para o celular nunca publicar com versao velha
+import re as _re
+_m = open(D + '/main.js', encoding='utf8').read()
+_pj = _m[_m.index('function prettyJs('):]; _pj = _pj[:_pj.index('\n}\n') + 3]
+_c = '\n'.join(_re.search(r'^const ' + n + r'=.*$', _m, _re.M).group(0) for n in ('SPG', 'TOKG', 'HTS'))
+_f = W + '/speed.js'; _s = open(_f, encoding='utf8').read()
+_i = _s.index('function prettyJs('); _j = _s.index('\n}\n', _i) + 3
+open(_f, 'w', encoding='utf8').write(_s[:_i] + _pj + _c + '\n' + _s[_j:])
