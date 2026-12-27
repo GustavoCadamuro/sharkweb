@@ -245,10 +245,10 @@ T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<
  await go(q,at(0,1,D27));T('51b meia-noite volta mesmo sendo voce que mudou',db(q)==15);
  // 22h59 volta, 23h10 fica
  q=await start(15);q.W.camps[0].db=70;await go(q,at(22,59));await go(q,at(0,1,D27));T('52 mudou 22h59: volta',db(q)==15);
- q=await start(15);await go(q,at(23,5));q.W.camps[0].db=70;await go(q,at(23,10));await go(q,at(0,1,D27));T('52b mudou 23h10: fica e vira o inicial',db(q)==70&&B0(q)==70&&q.W.sets.length==0);
+ q=await start(15);await go(q,at(23,5));q.W.camps[0].db=70;await go(q,at(23,10));await go(q,at(0,1,D27));T('52b mudou 23h10: fica nesta meia-noite',db(q)==70&&B0(q)==70&&q.W.sets.length==0);
  // depois da meia-noite, e no dia seguinte volta para esse valor
  q=await start(15);await go(q,at(0,1,D27));q.W.camps[0].db=35;await go(q,at(1,5,D27));T('53 mudou 01h04: fica',db(q)==35&&B0(q)==35);
- q.W.camps[0].db=90;await go(q,at(14,0,D27));q.W.td='2026-11-28';await go(q,at(0,1,'2026-11-28'));T('53b no outro dia volta para o novo inicial (35)',db(q)==35);
+ q.W.camps[0].db=90;await go(q,at(14,0,D27));q.W.td='2026-11-28';await go(q,at(0,1,'2026-11-28'));T('53b no outro dia volta para 15, nao para o que voce pos de madrugada',db(q)==15);
  // Facebook diz quem mudou e quando
  q=await start(15);q.W.camps[0].db=30;q.W.orders=[ordAt(1,C1,24.9,at(23,20))];await go(q,at(23,40),{who:async()=>[{id:C1,t:at(23,30),own:false,from:15,to:30}]});T('54 dobrou a noite depois de venda, mas o Facebook diz que foi voce: fica',B0(q)==30);
  q=await start(15);q.W.camps[0].db=30;q.W.orders=[ordAt(1,C1,24.9,at(22,50))];await go(q,at(0,20,D27),{who:async()=>[{id:C1,t:at(22,55),own:true,from:15,to:30}]});T('54b o Facebook diz que foi o Apex: volta',db(q)==15);
@@ -258,7 +258,7 @@ T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<
  // mudou dentro do Shark Lab
  q=await start(15);A.applyEvent(q.m,{k:'bud',cid:C1,v:30,at:at(23,30)},at(23,31));q.W.camps[0].db=30;q.W.orders=[ordAt(1,C1,24.9,at(23,20))];await go(q,at(23,32),{who:async()=>[{id:C1,t:at(23,30),own:true,from:15,to:30}]});T('55 voce mudou pelo Shark Lab a noite: respeita',B0(q)==30);
  // abaixo do inicial nunca sobe
- q=await start(50);q.W.camps[0].db=20;await go(q,at(15));await go(q,at(0,1,D27));T('56 abaixo do inicial: nao sobe',db(q)==20&&q.W.sets.length==0);
+ q=await start(50);q.W.camps[0].db=10;await go(q,at(15));await go(q,at(0,1,D27));T('56 abaixo do inicial: nao sobe',db(q)==10&&q.W.sets.length==0);
  // Facebook nao aceitou
  q=await start(15);q.W.camps[0].db=100;await go(q,at(15));let n=0;await go(q,at(0,1,D27),{set:async()=>{n++;throw new Error('fora do ar')}});
  T('57 Facebook recusou: tenta 2 vezes, avisa e nao da como feito',n==2&&q.W.msgs.some(m=>/ainda está em/.test(m))&&q.m.base[C1].day==TD&&q.m.hist.some(h=>h.type=='reset'&&h.status=='fail'));
@@ -276,6 +276,16 @@ T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<
  q=await start(15);q.W.camps[0].db=135;await go(q,at(22));q.m.watch=[{cid:C1,at:at(23),from:90,to:135,name:'x',sp0:0}];await go(q,at(0,1,D27));q.W.camps[0].t={spend:60,clicks:60,ic:3};await go(q,at(5,0,D27));T('60 vigia de aumento antigo nao volta para 90',!q.W.sets.some(s=>s[1].daily==90));
  // atualizacao no meio do dia: acha o inicial pelo historico
  q={W:world([{id:C1,db:205,t:{spend:5,clicks:9,ic:1}}],[],TD,YD),m:A.mem0()};q.m.hist=[{id:'b',at:at(18),type:'scale',cid:C1,status:'ok',from:180,to:205},{id:'a',at:at(10),type:'scale',cid:C1,status:'ok',from:15,to:30}];q.m.orig[C1]={base:180,day:TD};await go(q,at(19));T('61 primeira vez: inicial pelo historico do dia',B0(q)==15);
+ // ---- v63.151: inicial fixo (caso real do Cv 19, 26 e 27/12) ----
+ const D28='2026-11-28',D29='2026-11-29',nx=(q,d,y)=>{q.W.td=d;q.W.yd=y;q.W.camps.forEach(c=>{c.y=c.t;c.t={spend:1,clicks:2}});q.W.orders=[]};
+ q=await start(15);q.W.camps[0].db=180;await go(q,at(22));q.W.camps[0].db=35;await go(q,at(1,30,D27),{who:async()=>[{id:C1,t:at(1,4,D27),own:false,from:180,to:35}]});T('63 180, voce baixou para 35 a 01h04: fica 35 nesse dia',db(q)==35&&q.W.sets.length==0&&q.m.hist.some(h=>/até a próxima meia-noite/.test(h.why)));
+ q.W.camps[0].db=160;q.m.lastSet[C1]={db:160,at:at(22,1,D27)};q.m.base[C1].cur=160;await go(q,at(22,30,D27));nx(q,D28,D27);await go(q,at(0,1,D28));T('63b na meia-noite seguinte volta para 15 (antes voltava para 35)',db(q)==15&&B0(q)==15);
+ q.W.camps[0].db=20;await go(q,at(3,0,D28),{who:async()=>[{id:C1,t:at(2,47,D28),own:false,from:35,to:20}]});T('63c voce pos 20 as 02h47: fica',db(q)==20&&q.W.sets.length==0);
+ nx(q,D29,D28);await go(q,at(0,1,D29));T('63d e volta para 15 na meia-noite',db(q)==15);
+ q=await start(15);q.W.camps[0].db=160;q.m.base[C1]={v:35,cur:160,at:at(23,45),day:TD};await go(q,at(0,1,D27));T('63e memoria antiga com 35 guardado: ignora e volta para 15',db(q)==15);
+ q=await start(15);await go(q,at(23,5));q.W.camps[0].db=70;await go(q,at(23,10));await go(q,at(0,1,D27));q.W.camps[0].db=140;q.m.lastSet[C1]={db:140,at:at(14,0,D27)};q.m.base[C1].cur=140;await go(q,at(15,0,D27));nx(q,D28,D27);await go(q,at(0,1,D28));T('63f mudou 23h10: vale o dia seguinte inteiro e depois volta para 15',db(q)==15);
+ q=await start(15);q.W.camps[0].db=90;await go(q,at(15),{},{init:30});await go(q,at(0,1,D27),{},{init:30});T('64 inicial trocado nos ajustes para 30: volta para 30',db(q)==30);
+ T('64b sem ajuste nenhum o inicial e 15',A.conf({}).init==15&&A.conf({init:0}).init==15&&/R\$\s?15/.test(A.info(cfg(),{on:true}).filter(x=>/meia-noite \(00:00\)/.test(x))[0]));
  for(const v of [15,30,60,80,90,100,120,135,155,180,205]){const c=A.conf({ask:1000});for(const cpc of [.8,1.6,2.5]){const B=A.build(raw([{id:C1,db:v,t:{spend:cpc*20,clicks:20,ic:2,pur:2}}],[]),c,NOW),s=A.stepUp(B.camps[C1],c,B,15);if(!A.ownStep(v,s.to,c,1))T('62 passo '+v+'->'+s.to,false)}}
  T('62 todo aumento do Apex e reconhecido como dele',true);
 }

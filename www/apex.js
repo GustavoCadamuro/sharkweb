@@ -1,6 +1,7 @@
 /* Apex: gestor de trafego do Shark Lab. Motor unico (celular, computador e nuvem).
    Nao conhece tela nem rede: recebe dados, decide, confere e manda executar por io.
-   v63.147: a meia-noite tudo volta ao orcamento inicial (mem.base), mesmo o que o dono mudou de dia; das 23h as 6h o que ele muda vira o inicial.
+   v63.147: a meia-noite tudo volta ao orcamento inicial (mem.base), mesmo o que o dono mudou de dia.
+   v63.151: o inicial e FIXO (cfg.init, R$ 15 para todas). O que ele muda das 23h as 6h vale so ate a proxima meia-noite (base.kv/kd) e nunca vira o inicial.
    v63.88: escada de aumento, teto, mudanca manual, diminuir, SEM UTM e modo "so observar". */
 (function (root, factory) { if (typeof module == 'object' && module.exports) module.exports = factory(); else root.APX = factory(); })(typeof self != 'undefined' ? self : this, function () {
   const TZ = 'America/Sao_Paulo', H = 3600e3;
@@ -9,6 +10,7 @@
     cpaMax: 15, lim: {}, cpcMax: 10, cpcLow: 1.5, icMany: 3,
     ask: 200,                       /* teto do Apex: acima disso so com a sua autorizacao */
     cpcGreat: 1, cpcVery: 1.5, cpcOk: 2, icRate: .5,
+    init: 15,                       /* orcamento inicial de todas as campanhas: para onde voltam a meia-noite */
     small: 60, mid: 120, high: 100, minBud: 10, refMax: 0.2,
     winH: 3, winMin: 45, cut: .2, askH: 2, graceH: 3,
     reset: { h: 23, m: 30 }, night: { h: 21, m: 30 },   /* reset: daqui ate a meia-noite nada aumenta (a volta ao inicial e as 00:00) */
@@ -37,7 +39,7 @@
     o.reset = DEF.reset; o.night = DEF.night;
     o.observe = c.observe === false ? false : true;   /* sem dizer nada, so observa */
     const pos = (k, d) => { o[k] = num(o[k]) > 0 ? num(o[k]) : d };
-    pos('cpaMax', DEF.cpaMax); pos('cpcMax', DEF.cpcMax); pos('cpcGreat', DEF.cpcGreat); pos('cpcVery', DEF.cpcVery); if (o.cpcVery < o.cpcGreat) o.cpcVery = o.cpcGreat; pos('cpcOk', DEF.cpcOk); pos('small', DEF.small); pos('mid', DEF.mid); pos('high', DEF.high); pos('winMin', DEF.winMin); pos('icRate', DEF.icRate);
+    pos('init', DEF.init); pos('cpaMax', DEF.cpaMax); pos('cpcMax', DEF.cpcMax); pos('cpcGreat', DEF.cpcGreat); pos('cpcVery', DEF.cpcVery); if (o.cpcVery < o.cpcGreat) o.cpcVery = o.cpcGreat; pos('cpcOk', DEF.cpcOk); pos('small', DEF.small); pos('mid', DEF.mid); pos('high', DEF.high); pos('winMin', DEF.winMin); pos('icRate', DEF.icRate);
     o.ask = num(o.ask) >= 0 ? num(o.ask) : DEF.ask;
     if (o.mid < o.small) o.mid = o.small;
     return o;
@@ -125,19 +127,13 @@
 
   /* ---------- orcamento inicial de cada campanha ----------
      mem.base[id] = { v: inicial, cur: ultimo valor visto, at: quando vi, day: ultimo dia em que a volta ja foi feita, was/rst: valor antes da ultima volta }
-     O dono muda de dia: volta a meia-noite. Muda das 23h as 6h: fica como ele deixou e vira o inicial. */
+     O inicial (v) e sempre cfg.init. O dono muda de dia: volta a meia-noite. Muda das 23h as 6h: fica como ele deixou (kv) ate o fim do dia kd; na meia-noite seguinte volta ao inicial. */
+  const keepNight = (b, v, t) => { b.kv = v; b.kd = minSP(t) >= 23 * 60 ? addDay(spDay(t), 1) : spDay(t); b.v = v };
+  const target = (b, today, cfg) => b.kv > 0 && b.kd >= today ? b.kv : cfg.init;
   const inNight = t => { const m = minSP(t); return m >= 23 * 60 || m < 6 * 60 };
   /* todos os tamanhos de aumento que o Apex da a partir de um valor (tem que acompanhar o stepUp) */
   function steps(db, cfg) { const o = []; if (db < cfg.small) o.push(db * 2); else if (db < cfg.high) o.push(Math.min(db * 2, cfg.mid), Math.round(db * 1.5), r5(db * 1.3)); else for (const f of [1.2, 1.15, 1.08]) { const t = r5(db * f); o.push(t <= db ? db + 5 : t) } return db < cfg.ask ? o.map(t => Math.min(t, cfg.ask)) : o }
   function ownStep(a, b, cfg, n) { let l = [a]; for (let i = 0; i < Math.min(n, 6) && l.length; i++) { l = [...new Set([].concat(...l.map(x => steps(x, cfg))))].filter(x => x <= b + 1); if (l.some(x => Math.abs(x - b) <= 1)) return true } return false }
-  /* primeira vez: acha o inicial pelo historico de hoje; sem historico, o original guardado ou o valor atual */
-  function firstBase(mem, c, today) {
-    const l = mem.hist.filter(h => h && String(h.cid) == c.cid && h.status == 'ok' && num(h.from) > 0 && num(h.to) > 0 && (h.type == 'scale' || h.type == 'down' || h.type == 'manual') && spDay(h.at) == today).sort((a, b) => a.at - b.at), o = mem.orig[c.cid];
-    let v = l.length ? num(l[0].from) : o && num(o.base) > 0 ? num(o.base) : c.realDb;
-    for (const h of l) if (h.type == 'manual' && (inNight(h.at) || num(h.to) < v)) v = num(h.to);
-    return c.realDb > 0 && c.realDb < v ? c.realDb : v;
-  }
-
   /* ---------- prejuizo das ultimas horas (fotos tiradas a cada checagem) ---------- */
   function winOf(mem, c, now, cfg) {
     const arr = (mem.snap && mem.snap[c.cid]) || [], today = spDay(now); let b = null;
@@ -345,7 +341,7 @@
     else if (ev.k == 'approve') { const p = mem.pend.find(x => x.id == ev.pid); if (p) { p.ok = true; const v = Math.round(+ev.val); if (v > 0 && v <= 5000 && p.a && p.a.type == 'scale' && v > num(p.a.from)) p.a.to = v } }
     else if (ev.k == 'deny') { const p = mem.pend.find(x => x.id == ev.pid); if (p) p.no = true }
     else if (ev.k == 'undo') { const h = mem.hist.find(x => x.id == ev.did); if (h) { h.status = 'undone'; h.out = { r: 'meh', t: 'Desfeito por você.' } } }
-    else if (ev.k == 'bud' && ev.cid && num(ev.v) > 0) { const id = String(ev.cid), at = ev.at || now || Date.now(), v = num(ev.v), b = mem.base[id]; mem.him[id] = { v, at }; if (b && Math.abs(b.cur - v) <= .5 && inNight(at)) { b.v = v; if (spDay(at) > b.day) b.day = spDay(at) } }   /* o dono mudou o orcamento dentro do Shark Lab */
+    else if (ev.k == 'bud' && ev.cid && num(ev.v) > 0) { const id = String(ev.cid), at = ev.at || now || Date.now(), v = num(ev.v), b = mem.base[id]; mem.him[id] = { v, at }; if (b && Math.abs(b.cur - v) <= .5 && inNight(at)) { keepNight(b, v, at); if (spDay(at) > b.day) b.day = spDay(at) } }   /* o dono mudou o orcamento dentro do Shark Lab */
     else if (ev.k == 'off') mem.off = true; else if (ev.k == 'on') mem.off = false;
     else if (ev.k == 'hist' && ev.h) { mem.hist.unshift(ev.h); if (mem.hist.length > 400) mem.hist.length = 400 }
   }
@@ -365,8 +361,8 @@
     L.push('De ' + n0(c.high) + ' para cima eu subo em passos menores (mais 15%, 20% se o CPC for maravilhoso, ou 8% se o CPC for caro), olhando também o custo por venda (até ' + b(c.cpaMax) + ').');
     L.push('Meu teto de orçamento é ' + n0(c.ask) + '. Quando a campanha chega nele, eu marco "Teto do Apex" e peço a sua autorização para passar.');
     L.push('O teto que você muda vale todos os dias, até você mudar de novo. O que você libera acima do teto vale só até a meia-noite.');
-    L.push('À meia-noite (00:00) todas as campanhas voltam ao orçamento inicial, mesmo se foi você que aumentou durante o dia. Depois eu confiro uma por uma no Facebook; se alguma não voltar, tento de novo e te aviso.');
-    L.push('Se você mudar o orçamento das 23:00 às 6:00, eu deixo do seu jeito, e esse valor vira o novo orçamento inicial da campanha.');
+    L.push('À meia-noite (00:00) todas as campanhas voltam ao orçamento inicial, que é ' + n0(c.init) + ' para todas, mesmo se foi você que aumentou durante o dia. Depois eu confiro uma por uma no Facebook; se alguma não voltar, tento de novo e te aviso.');
+    L.push('Se você mudar o orçamento das 23:00 às 6:00, eu deixo do seu jeito até a próxima meia-noite. Aí ela volta para ' + n0(c.init) + '. O inicial só muda se você trocar nos Ajustes ou me pedir aqui.');
     L.push('À meia-noite eu só diminuo, nunca aumento: se a campanha está abaixo do inicial, fica como está. Das 23h30 à meia-noite eu não aumento nada.');
     L.push('Se você baixar o orçamento na mão depois das 21h30, eu deixo como está até o fim da noite: entendo que nesse horário vende pouco.');
     L.push('Se o orçamento subiu igual a um aumento meu depois de uma venda, entendo que fui eu e não conto como mudança sua.');
@@ -463,8 +459,9 @@
     for (const c of Object.values(B.camps)) {
       if (c.meta && c.realDb > 0) {
         const id = c.cid, v = c.realDb, b = mem.base[id], ls = mem.lastSet[id];
-        if (!b) mem.base[id] = { v: firstBase(mem, c, today), cur: v, at: now, day: mem.orig[id] && mem.orig[id].day < today ? mem.orig[id].day : today };
+        if (!b) mem.base[id] = { v: cfg.init, cur: v, at: now, day: mem.orig[id] && mem.orig[id].day < today ? mem.orig[id].day : today };
         else {
+          b.v = target(b, today, cfg);
           if (Math.abs(b.cur - v) > .5) {
             const e = c.who = whoOf(id, v, num(b.at)), nS = Math.max((c.ord || []).filter(o => o.main && o.t > (ls ? ls.at : b.at)).length, c.T ? num(c.T.fbp) - (mem.lastScale[id] && mem.lastScale[id].day == today ? num(mem.lastScale[id].fbp) : 0) : 0);
             const old = Math.abs(v - num(b.was)) <= .5 && now - num(b.rst) < 40 * 60000 && !(e && e.t > b.rst);
@@ -476,7 +473,7 @@
             else if (!mine) {
               /* sem saber a hora certa: na duvida nao vira o inicial (protege o dinheiro) */
               const nr = now - b.at < 40 * 60000 || (inNight(b.at) && inNight(now) && now - b.at < 7 * H), t = e ? e.t : nr || spDay(b.at) == today ? now : b.at, nt = e ? inNight(e.t) : nr && inNight(now);
-              if (nt || v < b.v) { b.v = v; c.kept = nt }
+              if (nt) { keepNight(b, v, t); b.v = target(b, today, cfg); c.kept = 1 }
               if (t >= dayStart(today)) b.day = today;
             }
             if (old) mem.lastSet[id] = { db: v, at: ls ? ls.at : now };
@@ -501,10 +498,10 @@
           } else if (nightCut) {
             /* baixou depois das 21h30: ele sabe que nesse horario vende pouco. Deixo como esta ate o fim da noite e nao mexo. A volta da meia-noite continua valendo. */
             mem.man[id] = { at: now, k: 'night', from: ls.db, to: c.realDb, until: dayStart(addDay(spDay(now), 1)) }; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1, fbp: c.T ? c.T.fbp : 0 };
-            logAct(mem, { type: 'manual', cid: id, name: c.name, why: 'Você baixou o orçamento de ' + brl(ls.db) + ' para ' + brl(c.realDb) + ' depois das 21h30. Entendo que nesse horário vende pouco e não mexo mais nessa campanha até o fim da noite.' + (c.kept ? ' Como foi entre 23:00 e 6:00, esse valor vira o orçamento inicial da campanha.' : ''), from: ls.db, to: c.realDb, nums: {} }, 'ok');
+            logAct(mem, { type: 'manual', cid: id, name: c.name, why: 'Você baixou o orçamento de ' + brl(ls.db) + ' para ' + brl(c.realDb) + ' depois das 21h30. Entendo que nesse horário vende pouco e não mexo mais nessa campanha até o fim da noite.' + (c.kept ? ' Fica assim até a próxima meia-noite; aí volta para o inicial (' + brl(cfg.init) + ').' : ''), from: ls.db, to: c.realDb, nums: {} }, 'ok');
           } else {
             mem.man[id] = { at: now, k: 'budget', from: ls.db, to: c.realDb }; delete mem.orig[id]; delete mem.sim[id]; mem.lastScale[id] = { at: now, db: c.realDb, from: ls.db, man: 1, n: c.T ? c.T.fbp : 0, fbp: c.T ? c.T.fbp : 0, day: spDay(now) };
-            logAct(mem, { type: 'manual', cid: id, name: c.name, why: 'Você mudou o orçamento de ' + brl(ls.db) + ' para ' + brl(c.realDb) + '. Respeito e espero ' + cfg.graceH + ' horas antes de julgar.' + (c.kept ? ' Como foi entre 23:00 e 6:00, esse valor vira o orçamento inicial da campanha.' : mem.base[id] && c.realDb > mem.base[id].v + .5 ? ' À meia-noite ela volta para o inicial (' + brl(mem.base[id].v) + ').' : ''), from: ls.db, to: c.realDb, nums: {} }, 'ok');
+            logAct(mem, { type: 'manual', cid: id, name: c.name, why: 'Você mudou o orçamento de ' + brl(ls.db) + ' para ' + brl(c.realDb) + '. Respeito e espero ' + cfg.graceH + ' horas antes de julgar.' + (c.kept ? ' Como foi entre 23:00 e 6:00, fica assim até a próxima meia-noite; aí volta para o inicial (' + brl(cfg.init) + ').' : mem.base[id] && c.realDb > mem.base[id].v + .5 ? ' À meia-noite ela volta para o inicial (' + brl(mem.base[id].v) + ').' : ''), from: ls.db, to: c.realDb, nums: {} }, 'ok');
           }
         }
         mem.lastSet[id] = { db: c.realDb, at: ls && Math.abs(ls.db - c.realDb) <= .5 ? ls.at : now };

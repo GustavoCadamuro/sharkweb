@@ -5,6 +5,7 @@
 #   bash tools/dev/test.sh apex       -> motor do Apex + nuvem + interface do Apex
 D="$(cd "$(dirname "$0")" && pwd)"; R="$(cd "$D/../.." && pwd)"; W=/tmp/slw
 [ -d $W/spd ] && [ -x $W/et/node_modules/.bin/electron ] || bash $D/setup.sh
+cp $D/tests/apx-engine.js $W/apx/t1.js 2>/dev/null || true
 bash $D/sync.sh; (cd $R && python3 tools/port.py >/dev/null)
 (pgrep -f ftpsrv87 >/dev/null) || (nohup python3 /tmp/ftpsrv87.py >/tmp/ftp.out 2>&1 &)
 sleep 1; : > $W/last.log; ok=0; bad=0
