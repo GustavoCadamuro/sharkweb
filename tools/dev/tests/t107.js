@@ -5,7 +5,7 @@ const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined?' '+x:''));
 app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50);w=BrowserWindow.getAllWindows().find(x=>x.webContents.getURL().startsWith('file:'))}
 w.setSize(1500,1300);w.webContents.on('console-message',(e,l,m)=>{if(l>=3)console.log('CONSOLE',m)});w.show();await sl(1500);const ev=c=>w.webContents.executeJavaScript(c);
 const rows=()=>ev("document.querySelectorAll('.ct tbody tr').length");
-ok('menu: Dashboard, Campanhas, Páginas, Produtos, Vendas, Criativos (v63.146)',await ev("(()=>{const n=[...document.querySelectorAll('#side .nav')].map(x=>x.dataset.v);return n[0]=='dash'&&n[1]=='camp'&&n[2]=='list'&&n[3]=='prod'&&n[4]=='vnd'&&n[5]=='cri'})()"));
+ok('menu: Dashboard, Campanhas, Raio-x, Páginas, Produtos, Vendas, Criativos (v63.154)',await ev("(()=>{const n=[...document.querySelectorAll('#side .nav')].map(x=>x.dataset.v);return n[0]=='dash'&&n[1]=='camp'&&n[2]=='rx'&&n[3]=='list'&&n[4]=='prod'&&n[5]=='vnd'&&n[6]=='cri'})()"));
 ok('Campanhas logo abaixo',await ev("document.querySelectorAll('#side .nav')[1].dataset.v=='camp'"));
 // ---- padrão ao entrar
 await ev("dd.per='30';dd.prod='x';cst='all';cf='bleed';go('camp')");await sl(300);

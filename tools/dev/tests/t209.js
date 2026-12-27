@@ -37,11 +37,11 @@ x=await g('/');ok('no ar: sem página inicial escolhida, o domínio fica como es
 /* ---- 2) Guarda: tudo certo, fora as copias ---- */
 await ev("cfg.ht="+H+";cfg.doms=[{h:'"+WEB+"',dir:'"+DIR+"'}];cfg.aud=150;cfg.home={'"+WEB+"':''};cfg.mt={tok:'t',acct:'123',ver:''};Object.assign(pages.find(p=>p.id=='pa'),{pub:true,domain:'"+WEB+"',path:'robotica',dest:'ht',pubOps:[],pubAt:Date.now()});Object.assign(pages.find(p=>p.id=='pb'),{pub:true,domain:'"+WEB+"',path:'slides',dest:'ht',pubOps:[],pubAt:Date.now()});sc();1");
 ADS.push(WEB+'/robotica?utm_source=FB',WEB+'/slides/');
-const run=async()=>{await ev("grdRun(1);1");for(let i=0;i<240;i++){await sl(250);if(!(await ev("GRD.busy")))break}return JSON.parse(await ev("JSON.stringify({p:GRD.probs.map(p=>({k:p.k,sev:p.sev,t:p.t,d:p.d,a:p.fix&&p.fix.a})),n:GRD.n,err:GRD.err,side:(document.querySelector('#grd .grw')||{}).title||''})"))};
+const run=async()=>{await ev("grdRun(1);1");for(let i=0;i<240;i++){await sl(250);if(!(await ev("GRD.busy")))break}return JSON.parse(await ev("JSON.stringify({p:GRD.probs.map(p=>({k:p.k,sev:p.sev,t:p.t,d:p.d,a:p.fix&&p.fix.a})),n:GRD.n,err:GRD.err,side:(document.querySelector('#side .nav[data-v=cfg] .ndot')?document.querySelector('#side .nav[data-v=cfg]').title:'')||''})"))};
 const has=(R,k)=>R.p.find(p=>p.k.indexOf(k)>=0),clk=async t=>ev("(()=>{const b=[...document.querySelectorAll('#grdm button')].find(b=>b.textContent.trim()=="+JSON.stringify(t)+");if(b)b.click();return !!b})()"),idle=async n=>{for(let i=0;i<(n||240);i++){await sl(250);if(!(await ev("GRD.busy||[...document.querySelectorAll('#grdm button')].some(b=>b.textContent=='Um instante…')")))return true}return false};
 let R=await run();
 ok('Guarda: páginas e anúncios certos = só o aviso das cópias',R.p.length==1&&R.p[0].k=='dup'&&R.p[0].sev=='warn'&&R.n.pages==2&&R.n.ads==2&&!R.err,JSON.stringify(R));
-ok('aviso amarelo no menu, sem alarme vermelho',/1 aviso/.test(R.side)&&await ev("!!document.querySelector('#grd .grw.wn')"),R.side);
+ok('aviso amarelo só como pontinho em Configurações (fora do menu)',/1 aviso/.test(R.side)&&await ev("!!document.querySelector('#side .nav[data-v=cfg] .ndot.wn')&&!document.querySelector('#grd').innerHTML"),R.side);
 /* ---- 3) juntar as copias ---- */
 await ev("grdOpen();1");await sl(300);ok('painel mostra o aviso com o botão de juntar',await ev("/cópias? repetidas?/.test(document.querySelector('#grdm').innerText)&&[...document.querySelectorAll('#grdm button')].some(b=>b.textContent=='Juntar agora')"),await ev("document.querySelector('#grdm').innerText"));
 await clk('Juntar agora');await idle();await sl(600);
@@ -59,16 +59,16 @@ for(let i=0;i<80&&await ev("GRD.busy");i++)await sl(250);R=JSON.parse(await ev("
 /* ---- 5) pasta da pagina some (caso Aurora): erro vermelho e conserto ---- */
 fs.rmSync(FT+'/robotica',{recursive:true,force:true});R=await run();
 ok('página sumiu e aparece o site antigo: ERRO, com o nome do que aparece e os anúncios',!!has(R,'pg:pa:nopub')&&has(R,'pg:pa:nopub').sev=='err'&&/Aurora IA/.test(has(R,'pg:pa:nopub').d)&&/1 anúncio rodando/.test(has(R,'pg:pa:nopub').d),JSON.stringify(R.p));
-ok('alarme vermelho no menu',/1 problema/.test(R.side)&&await ev("!!document.querySelector('#grd .grw:not(.wn)')"),R.side);
+ok('alarme vermelho só como pontinho em Configurações',/1 problema/.test(R.side)&&await ev("!!document.querySelector('#side .nav[data-v=cfg] .ndot:not(.wn)')&&!document.querySelector('#grd').innerHTML"),R.side);
 await clk('Publicar de novo');for(let i=0;i<160&&!fs.existsSync(FT+'/robotica/index.html');i++)await sl(250);chmod();await idle();for(let i=0;i<80&&await ev("GRD.busy");i++)await sl(250);await sl(400);
-x=await g('/robotica/');R=JSON.parse(await ev("JSON.stringify({p:GRD.probs.map(p=>p.k),side:(document.querySelector('#grd .grw')||{}).title||''})"));
+x=await g('/robotica/');R=JSON.parse(await ev("JSON.stringify({p:GRD.probs.map(p=>p.k),side:(document.querySelector('#side .nav[data-v=cfg] .ndot')?document.querySelector('#side .nav[data-v=cfg]').title:'')||''})"));
 ok('botão Publicar de novo recoloca a página no ar e o alarme some',x.st==200&&!!x.m&&R.p.length==0&&!R.side.trim(),JSON.stringify(x)+JSON.stringify(R));
 /* ---- 6) anuncio apontando para o dominio sem a pagina (caso do Cv 21) e para endereco digitado errado ---- */
 ADS.length=0;ADS.push(WEB+'/?utm_source=FB&utm_campaign=Cv21',WEB+'/robotica/',WEB+'/robotca/');R=await run();
 {const q=R.p.find(p=>p.k=='ad:lost:127.0.0.1:'+AP);ok('anúncio só com o domínio: ERRO dizendo qual anúncio e o que abre',!!q&&/Cv 20/.test(q.d)&&/Aurora IA/.test(q.d)&&/só o domínio/.test(q.d)&&q.sev=='err',JSON.stringify(R.p))}
 ok('anúncio com o nome da página errado: ERRO',R.p.some(p=>/ad:lost:.*robotca/.test(p.k)),JSON.stringify(R.p.map(p=>p.k)));
 /* ---- 7) ignorar ---- */
-await ev("grdMute(GRD.probs.find(p=>/robotca/.test(p.k)).k);1");await sl(200);ok('Ignorar tira o aviso da lista e do contador',/1 problema/.test(await ev("(document.querySelector('#grd .grw')||{}).title||''"))&&await ev("/Mostrar 1 ignorado/.test(document.querySelector('#grdm').innerText)"));
+await ev("grdMute(GRD.probs.find(p=>/robotca/.test(p.k)).k);1");await sl(200);ok('Ignorar tira o aviso da lista e do contador',/1 problema/.test(await ev("(document.querySelector('#side .nav[data-v=cfg] .ndot')?document.querySelector('#side .nav[data-v=cfg]').title:'')||''"))&&await ev("/Mostrar 1 ignorado/.test(document.querySelector('#grdm').innerText)"));
 ADS.length=0;ADS.push(WEB+'/robotica/');
 /* ---- 8) pagina antiga que ficou no servidor ---- */
 fs.mkdirSync(FT+'/velha',{recursive:true});fs.writeFileSync(FT+'/velha/index.html','<title>Upsell antigo</title>x<!--sl-pub:zz-->');fs.writeFileSync(FT+'/velha/_sl_pub.json',JSON.stringify({token:'zz',name:'Upsell Aurora',at:5}));chmod();R=await run();

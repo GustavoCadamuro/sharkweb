@@ -27,6 +27,8 @@
   const rnd = (v, n) => { const p = Math.pow(10, n || 2); return Math.round(v * p) / p };
   const r5 = v => Math.round(v / 5) * 5;
   let clock = () => Date.now();
+  /* v63.154: Apex aprendendo. Modulo separado (apexlearn.js) que so aprende e explica; nunca decide. Se faltar ou falhar, tudo segue igual. */
+  let LRN; const lrnMod = () => { if (LRN !== undefined) return LRN; try { LRN = (typeof APXL != 'undefined' && APXL) || (typeof require == 'function' ? require('./apexlearn.js') : null) } catch (e) { LRN = null } return LRN };
   const uid = () => clock().toString(36) + Math.random().toString(36).slice(2, 7);
 
   /* ---------- configuracao ---------- */
@@ -379,6 +381,7 @@
     L.push('Se parecer que mais de 40% das campanhas devem ser desativadas de uma vez, não desativo nenhuma e te aviso.');
     L.push('Produto com mais de ' + Math.round(c.refMax * 100) + '% de reembolso: não aumento o orçamento.');
     const lim = Object.keys(c.lim || {}); if (lim.length) L.push('Limites de gasto sem vender por produto: ' + lim.map(p => p + ' ' + b(c.lim[p])).join('; ') + '.');
+    L.push('Eu aprendo sozinho de qual produto é cada campanha (pelas vendas, pela página do anúncio, pelo nome e pelo texto), os horários em que cada uma vende e quanto cada uma já aguentou. Isso serve para explicar e sugerir: não muda nenhuma regra acima. Na dúvida do produto, eu pergunto (Campanhas > Cérebro).');
     return L;
   }
 
@@ -441,7 +444,10 @@
     }
     const B = build(raw, cfg, now);
     /* quais campanhas estao sem UTM (so atualiza se a leitura deu certo) */
-    if (io.utm) { try { const m = await io.utm(); if (m && typeof m == 'object') { const nu = utmFrom(m, now); const on = new Set(Object.keys(nu)); for (const cid in mem.utm) if (!on.has(cid) && B.camps[cid] && B.camps[cid].on) delete mem.utm[cid]; Object.assign(mem.utm, nu) } } catch (e) { } }
+    let adsM = null;
+    if (io.utm) { try { const m = await io.utm(); if (m && typeof m == 'object') { adsM = m; const nu = utmFrom(m, now); const on = new Set(Object.keys(nu)); for (const cid in mem.utm) if (!on.has(cid) && B.camps[cid] && B.camps[cid].on) delete mem.utm[cid]; Object.assign(mem.utm, nu) } } catch (e) { } }
+    /* aprende (produto de cada campanha, horarios, quanto aguenta). So conhecimento: a unica coisa que entra nas regras e o produto de campanha ainda sem venda, quando e certo */
+    try { const L = lrnMod(); if (L) { const o = L.learn(mem, B, cfg, now, { ads: adsM, orders: raw.orders }); for (const n of (o && o.notes) || []) addLesson(mem, n.t, 'auto', n.k); L.applyProd(mem, B) } } catch (e) { }
     evaluate(mem, B, cfg, now); hoursLessons(B, mem);
     if (!cfg.on) { mem.last = { at: now, ok: true, off: true, n: Object.values(B.camps).filter(c => c.on).length }; return { mem, res, B } }
     const obs = cfg.observe, today = B.today;
@@ -541,7 +547,7 @@
     }
     if (!go.length) { finish(done); return { mem, res, B } }
     /* ler de novo logo antes de agir */
-    let B2 = B; try { const r2 = await io.raw(); if (r2 && r2.ads && r2.orders && !(r2.err && (r2.err.mt || r2.err.ck))) { B2 = build(r2, cfg, clock()); overlay(B2) } else throw new Error('releitura falhou') } catch (e) { await say('⚠️ ' + cfg.name + ' não conseguiu reler os dados antes de agir. Não mexi em nada.'); mem.last = { at: now, ok: false, err: 'releitura' }; return { mem, res, B } }
+    let B2 = B; try { const r2 = await io.raw(); if (r2 && r2.ads && r2.orders && !(r2.err && (r2.err.mt || r2.err.ck))) { B2 = build(r2, cfg, clock()); try { const L = lrnMod(); if (L) L.applyProd(mem, B2) } catch (e) { } overlay(B2) } else throw new Error('releitura falhou') } catch (e) { await say('⚠️ ' + cfg.name + ' não conseguiu reler os dados antes de agir. Não mexi em nada.'); mem.last = { at: now, ok: false, err: 'releitura' }; return { mem, res, B } }
     let nScale = 0; const obsLines = [];
     for (const a of go) {
       if (a.type == 'scale' && ++nScale > 8) continue;

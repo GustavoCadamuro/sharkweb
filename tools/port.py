@@ -41,6 +41,8 @@ for f in ['patch.js', 'patch-x.js', 'agent.js', 'diag.js', 'acorn.js', 'h2i.js']
 shutil.copy(D + '/icon.png', W + '/icon.png')
 shutil.copy(D + '/trkx.js', W + '/trkx.js')
 shutil.copy(D + '/apex.js', W + '/apex.js')
+shutil.copy(D + '/apexlearn.js', W + '/apexlearn.js')
+shutil.copy(D + '/rx.js', W + '/rx.js')
 shutil.copy(D + '/viper.js', W + '/viper.js')
 print('www gerado:', len(out), 'bytes html,', len(js), 'bytes js')
 

@@ -65,7 +65,7 @@ jobs:
           git add apex/memory.json
           git diff --cached --quiet || { git commit -q -m "memoria"; for i in 1 2 3 4; do git pull --rebase -X theirs -q && git push -q && break; git rebase --abort 2>/dev/null; sleep 3; done; }
 `;
-const FILES = ['guard.js', 'apex.js', 'apexio.js', 'trkx.js', 'apexcloud.js']; /* guard.js primeiro e apexcloud.js por ultimo: a nuvem nunca roda um programa pela metade */
+const FILES = ['guard.js', 'apexlearn.js', 'apex.js', 'apexio.js', 'trkx.js', 'apexcloud.js']; /* guard.js primeiro e apexcloud.js por ultimo: a nuvem nunca roda um programa pela metade */
 
 module.exports = function (ipcMain, H) {
   const GH = () => process.env.SL_GH_URL || 'https://api.github.com', TGU = () => process.env.SL_TG_URL || 'https://api.telegram.org';

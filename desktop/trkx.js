@@ -128,7 +128,8 @@
         const j = await jf(url);
         for (const r of j.data || []) { const cr = r.creative || {}, os = cr.object_story_spec || {}, links = []; try { const ld = os.link_data || {}; if (ld.link) links.push(ld.link); if (ld.call_to_action && ld.call_to_action.value && ld.call_to_action.value.link) links.push(ld.call_to_action.value.link); const vd = os.video_data || {}; if (vd.call_to_action && vd.call_to_action.value && vd.call_to_action.value.link) links.push(vd.call_to_action.value.link); for (const x of ((cr.asset_feed_spec || {}).link_urls || [])) if (x && x.website_url) links.push(x.website_url) } catch (e) { }
           const lq = links.map(l => { const i = String(l).indexOf('?'); return i < 0 ? '' : String(l).slice(i + 1).split('#')[0] }).filter(Boolean).join('&');
-          out[r.id] = { c: r.campaign_id || '', n: r.name || '', u: [cr.url_tags || '', lq].filter(Boolean).join('&'), l: [...new Set(links.map(String).filter(x => /^https?:\/\//i.test(x)))].slice(0, 6) } }
+          let tx = ''; try { const ld = os.link_data || {}, vd = os.video_data || {}, af = cr.asset_feed_spec || {}; tx = [vd.title, vd.message, vd.link_description, ld.name, ld.message, ld.description].concat((af.titles || []).map(x => x && x.text), (af.bodies || []).map(x => x && x.text)).filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 400) } catch (e) { }
+          out[r.id] = { c: r.campaign_id || '', n: r.name || '', u: [cr.url_tags || '', lq].filter(Boolean).join('&'), l: [...new Set(links.map(String).filter(x => /^https?:\/\//i.test(x)))].slice(0, 6), b: tx } }
         url = (j.paging && j.paging.next) || null;
       }
       return out;
@@ -171,7 +172,49 @@
       if (sk) for (const o of out) { if (!hasU(o) && o.sck && sk[o.sck]) { const v = sk[o.sck]; o.camp = v[0]; o.src = v[1]; o.med = v[2]; o.cont = v[3] } }
       return ordersInherit(out);
     }
-    return { tiktokRows, metaWho, metaUtm, taboolaRows, googleRows, trkReport, metaRows, metaList, metaSet, metaCopy, metaReach, metaInfo, ordersMerge };
+    /* ---------- v63.154: Raio-x dos Criativos. Numeros de cada anuncio no periodo (com os de video), o criativo (texto, miniatura, pagina) e o video.
+       SO LEITURA. Se a Meta recusar a curva segundo a segundo, busca de novo sem ela (as marcas de 25/50/75/95/100% sempre vem). ---------- */
+    async function metaCrea(tok, acct, from, to, ver) {
+      const id = String(acct).replace(/\D/g, ''), G = FB + '/' + (ver ? ver + '/' : ''), auth = e => e && (e.status == 401 || /token|OAuth|session|expired|\b190\b/i.test(e.message || ''));
+      const F = 'ad_id,ad_name,adset_id,campaign_id,campaign_name,spend,impressions,reach,frequency,inline_link_clicks,actions,action_values,video_play_actions,video_p25_watched_actions,video_p50_watched_actions,video_p75_watched_actions,video_p95_watched_actions,video_p100_watched_actions,video_thruplay_watched_actions,video_avg_time_watched_actions,account_currency';
+      const ins = async curve => { const q = new URLSearchParams({ level: 'ad', fields: F + (curve ? ',video_play_curve_actions' : ''), time_range: JSON.stringify({ since: from, until: to }), limit: '200', access_token: tok }); let url = G + 'act_' + id + '/insights?' + q, pages = 0; const o = []; while (url && pages++ < 30) { const j = await jf(url); o.push(...(j.data || [])); url = (j.paging && j.paging.next) || null } return o };
+      let raw, curve = true; try { raw = await ins(true) } catch (e) { if (auth(e)) throw e; curve = false; raw = await ins(false) }
+      const one = a => Array.isArray(a) && a[0] ? num((a.find(x => x && x.action_type == 'video_view') || a[0]).value) : 0;
+      const rows = raw.map(r => { const c = r.video_play_curve_actions, cv = Array.isArray(c) && c[0] && Array.isArray(c[0].value) ? c[0].value.map(num) : null;
+        return { id: String(r.ad_id), name: r.ad_name || '', sid: r.adset_id || '', cid: String(r.campaign_id || ''), cname: r.campaign_name || '', acc: id, cur: r.account_currency || '', spend: num(r.spend), imps: num(r.impressions), reach: num(r.reach), freq: num(r.frequency), clicks: num(r.inline_link_clicks),
+          pur: act(r.actions, ['omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase']), pv: act(r.action_values, ['omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase']), ic: act(r.actions, ['omni_initiated_checkout', 'initiate_checkout', 'offsite_conversion.fb_pixel_initiate_checkout']), lpv: act(r.actions, ['landing_page_view', 'omni_landing_page_view']), v3: act(r.actions, ['video_view']),
+          plays: one(r.video_play_actions), p25: one(r.video_p25_watched_actions), p50: one(r.video_p50_watched_actions), p75: one(r.video_p75_watched_actions), p95: one(r.video_p95_watched_actions), p100: one(r.video_p100_watched_actions), thru: one(r.video_thruplay_watched_actions), avg: one(r.video_avg_time_watched_actions), curve: cv && cv.length >= 6 && cv[0] > 0 ? cv : null } });
+      const many = async (ids, fields, extra) => { const o = {}; for (let i = 0; i < ids.length; i += 40) { const j = await jf(G + '?' + new URLSearchParams(Object.assign({ ids: ids.slice(i, i + 40).join(','), fields, access_token: tok }, extra || {}))); Object.assign(o, j || {}) } return o };
+      /* o anuncio e o criativo dele */
+      let ads = {}; try { ads = await many(rows.map(r => r.id), 'id,name,status,effective_status,created_time,preview_shareable_link,creative{id,title,body,object_type,video_id,thumbnail_url,image_url,object_story_spec,asset_feed_spec}') } catch (e) { if (auth(e)) throw e }
+      const crs = [], vids = [];
+      for (const r of rows) { const a = ads[r.id] || {}, cr = a.creative || {}, os = cr.object_story_spec || {}, vd = os.video_data || {}, ld = os.link_data || {}, af = cr.asset_feed_spec || {};
+        let link = ''; try { link = (vd.call_to_action && vd.call_to_action.value && vd.call_to_action.value.link) || ld.link || (ld.call_to_action && ld.call_to_action.value && ld.call_to_action.value.link) || ((af.link_urls || [])[0] || {}).website_url || '' } catch (e) { }
+        const vid = String(cr.video_id || vd.video_id || ((af.videos || [])[0] || {}).video_id || '');
+        r.st = a.status || ''; r.eff = a.effective_status || ''; r.ct = a.created_time || ''; r.prev = a.preview_shareable_link || '';
+        r.cr = { id: String(cr.id || ''), title: String(cr.title || vd.title || ld.name || ((af.titles || [])[0] || {}).text || '').slice(0, 300), body: String(cr.body || vd.message || ld.message || ((af.bodies || [])[0] || {}).text || '').slice(0, 1500), type: cr.object_type || (vid ? 'VIDEO' : ''), vid, th: cr.thumbnail_url || vd.image_url || '', img: cr.image_url || ld.picture || '', link: /^https?:\/\//i.test(link) ? link : '' };
+        if (r.cr.id) crs.push(r.cr.id); if (vid) vids.push(vid) }
+      /* miniatura maior (a que vem junto e minuscula) */
+      try { const T = await many([...new Set(crs)], 'thumbnail_url', { thumbnail_width: '360', thumbnail_height: '640' }); for (const r of rows) { const t = r.cr && T[r.cr.id]; if (t && t.thumbnail_url) r.cr.th = t.thumbnail_url } } catch (e) { }
+      /* o video: tamanho, capa e, quando a Meta libera, o arquivo para tocar dentro do Shark Lab */
+      const uv = [...new Set(vids)]; let V = {};
+      if (uv.length) { try { V = await many(uv, 'id,length,picture,source,permalink_url') } catch (e) { try { V = await many(uv, 'id,length,picture,permalink_url') } catch (e2) { V = {} } } }
+      for (const r of rows) { const v = r.cr && r.cr.vid && V[r.cr.vid]; r.vd = v ? { len: num(v.length), pic: v.picture || '', src: /^https:\/\//i.test(v.source || '') ? v.source : '', perm: v.permalink_url || '' } : null }
+      return { rows, curve };
+    }
+    /* contas de anuncio que este token enxerga (para escolher quais entram no Raio-x) */
+    async function metaAccts(tok, ver) {
+      const out = []; let url = FB + '/' + (ver ? ver + '/' : '') + 'me/adaccounts?' + new URLSearchParams({ fields: 'account_id,name,account_status,currency', limit: '200', access_token: tok }), pages = 0;
+      while (url && pages++ < 10) { const j = await jf(url); for (const a of j.data || []) out.push({ id: String(a.account_id || '').replace(/\D/g, ''), name: a.name || '', on: a.account_status == 1, cur: a.currency || '' }); url = (j.paging && j.paging.next) || null }
+      return out;
+    }
+    /* previa do anuncio (a propria Meta monta): usada para ver o video quando o arquivo nao e liberado */
+    async function metaPrev(tok, ver, adId) {
+      if (!/^\d{5,25}$/.test(String(adId))) return '';
+      for (const f of ['INSTAGRAM_REELS', 'MOBILE_FEED_STANDARD']) { try { const j = await jf(FB + '/' + (ver ? ver + '/' : '') + adId + '/previews?' + new URLSearchParams({ ad_format: f, access_token: tok })); const m = /src="([^"]+)"/.exec(String(((j.data || [])[0] || {}).body || '')); if (m) { const u = m[1].replace(/&amp;/g, '&'); if (/^https:\/\/([a-z0-9-]+\.)*facebook\.com\//i.test(u)) return u } } catch (e) { } }
+      return '';
+    }
+    return { tiktokRows, metaWho, metaUtm, taboolaRows, googleRows, trkReport, metaRows, metaList, metaSet, metaCopy, metaReach, metaInfo, metaCrea, metaAccts, metaPrev, ordersMerge };
   }
   /* v63.136: UMA regra so para ler os pedidos da Cakto, igual no computador, no celular e no Apex (antes o celular tinha uma copia antiga e mostrava lucro, reembolso, pendentes e ticket diferentes) */
   const CK_PAIDLIKE = new Set(['paid', 'refund_requested', 'prechargeback', 'in_protest', 'med']);

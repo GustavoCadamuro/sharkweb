@@ -141,6 +141,8 @@ async function morning(cfg, mem, B, now) {
   let text = base;
   const ai = claude('Escreva em português do Brasil, em até 5 linhas curtas e simples, o resumo da manhã para o dono das campanhas. Dados de ontem: ' + JSON.stringify({ lucro: profit, faturamento: rev, gasto: spend, vendas: main, acoes: acts.slice(0, 8).map(h => ({ tipo: h.type, campanha: h.name, motivo: h.why, resultado: h.out && h.out.t })), licoes: mem.les.slice(0, 6).map(l => l.t) }) + '\nDepois, se aprendeu algo útil e novo, devolva até 2 lições curtas. Responda só JSON: {"resumo":"...","licoes":["..."]}', 'Você é o ' + cfg.name + ', gestor de tráfego pago. Sem enrolação.', 120000);
   const j = jparse(ai); if (j && j.resumo) { text = '☀️ ' + String(j.resumo).slice(0, 900); (Array.isArray(j.licoes) ? j.licoes : []).slice(0, 2).forEach(t => { if (t && String(t).length > 8) APX.addLesson(mem, String(t).slice(0, 240), 'auto', '') }) }
+  /* v63.154: o que o Apex aprendeu (no maximo 3 linhas; so conselho e duvidas, nunca acao) */
+  try { const LL = require('./apexlearn.js').morning(mem); if (LL.length) text += '\n\n' + LL.join('\n') } catch (e) { }
   await tgSend(text);
 }
 
