@@ -105,8 +105,29 @@ async function main() {
     await morning(cfg, mem, out.B, now);
   }
   mem.cloud = { at: now, run: E.GITHUB_RUN_NUMBER || 0 };
+  { let gt; try { await Promise.race([guard(mem, now, io), new Promise(r => { gt = setTimeout(r, 150000); gt.unref && gt.unref() })]) } catch (e) { console.log('Guarda falhou:', e && e.message || e) } clearTimeout(gt) } /* no maximo 2,5 min; nunca segura a gravacao da memoria do Apex */
   wr('memory.json', mem);
   console.log('Apex ok', JSON.stringify(mem.last || {}));
+}
+
+/* ---------- Guarda (v63.152): com o computador desligado, confere os links dos anuncios e as paginas no ar. SO LE e so avisa pelo Telegram.
+   Nao faz parte das regras do Apex e nunca mexe em campanha. Um erro so e avisado se continuar na segunda conferida (25 s depois); o mesmo aviso nao repete por 6 horas; quando some, avisa que resolveu. */
+async function guard(mem, now, io) {
+  const g = rd('guard.json', null); /* escrito so pelo app do computador */ if (!g || g.on === false || !Array.isArray(g.pages) || !E.TG_CHAT || !E.TG_TOKEN) return;
+  let G; try { G = require('./guard.js') } catch (e) { return }
+  const S = mem.guard && typeof mem.guard == 'object' ? mem.guard : (mem.guard = {}); S.sent = S.sent || {};
+  let ads = null; try { const m = await io.utm(); ads = Object.keys(m).map(id => ({ id, name: m[id].n, camp: m[id].c, links: m[id].l || [] })) } catch (e) { ads = null } /* token vencido: o proprio Apex ja avisa */
+  if (!g.pages.length && !(ads && ads.length)) return;
+  const once = () => G.run({ pages: g.pages, hosts: g.hosts || [], ads, get: u => G.nodeGet(u) });
+  const R = await once(); if (R.net && !R.net.ok && R.net.err) return; /* a nuvem ficou sem rede: nao e defeito das paginas */
+  const mute = new Set(Array.isArray(g.mute) ? g.mute : []); /* o que voce mandou ignorar no app tambem fica quieto aqui */
+  let errs = R.probs.filter(p => p.sev == 'err' && !mute.has(p.k));
+  if (errs.length) { await new Promise(r => setTimeout(r, +E.SL_GUARD_WAIT >= 0 && E.SL_GUARD_WAIT !== undefined ? +E.SL_GUARD_WAIT : 25000)); const R2 = await once(), k2 = new Set(R2.probs.filter(p => p.sev == 'err').map(p => p.k)); errs = errs.filter(p => k2.has(p.k)) }
+  for (const k of mute) delete S.sent[k]; /* ignorado some em silencio, sem "resolvido" */
+  const live = new Set(errs.map(p => p.k)), fresh = errs.filter(p => !(S.sent[p.k] && now - S.sent[p.k].at < 6 * 36e5)), gone = Object.keys(S.sent).filter(k => !live.has(k));
+  if (fresh.length) { for (const p of fresh) S.sent[p.k] = { at: now, t: p.t }; await tgSend(G.text({ probs: fresh })) }
+  if (gone.length) { const L = gone.map(k => S.sent[k]).filter(x => x && now - x.at < 2 * 864e5); for (const k of gone) delete S.sent[k]; if (L.length) await tgSend('✅ Guarda: resolvido\n' + L.map(x => '• ' + x.t).join('\n')) }
+  S.at = now; S.n = R.n; S.bad = errs.map(p => ({ k: p.k, t: p.t, d: p.d })).slice(0, 12);
 }
 
 /* resumo da manha: uma vez por dia */

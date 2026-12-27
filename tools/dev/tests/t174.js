@@ -10,9 +10,9 @@ await ev("cfg.sty=1;cfg.autoD=0;cfg.autoC=0;dDemo(1);go('dash');0");await sl(250
 ok('estilo2 aplica classe',await ev("document.body.classList.contains('st2')"));
 ok('dashboard estilo2 grade',await ev("!!document.querySelector('.s2g')&&document.querySelectorAll('.s2k').length==14"),await ev("document.querySelectorAll('.s2k').length"));
 ok('dashboard mantem blocos abaixo',await ev("!!document.querySelector('.dsh')&&document.body.innerText.includes('Faturamento')"));
-await ev("cfg.sty=0;go('dash');0");await sl(800);
+await ev("stSet(0);go('dash');0");await sl(800);/* v63.120: o visual fica guardado a parte (slSty); trocar e pelo stSet */
 ok('estilo atual sem grade',await ev("!document.querySelector('.s2g')&&!document.body.classList.contains('st2')"));
-await ev("cfg.sty=1;go('camp');0");await sl(1500);
+await ev("stSet(1);go('camp');0");await sl(1500);
 ok('campanhas estilo2 tabela',await ev("document.body.classList.contains('st2')&&!!document.querySelector('.ct')"));
 await ev("go('cfg');cfgTab('vis');0");await sl(500);
 ok('config visual tem botoes e checks',await ev("!!document.querySelector('[data-s=vis] input[type=checkbox]')&&document.querySelectorAll('[data-s=vis] input[type=checkbox]').length==2"));

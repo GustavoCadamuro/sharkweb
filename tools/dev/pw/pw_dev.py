@@ -73,7 +73,7 @@ with sync_playwright() as p:
         ok(tag+' pecas: painel ao lado',pa and pa['w']>200 and s3['x']+s3['w']<=pa['x']+2,(pa,s3))
         pg.screenshot(path='/tmp/v63fx/land_pal_%s.png'%tag)
         pg.evaluate("document.querySelector('#dock .dk-add').click()");time.sleep(.5)
-        pg.evaluate("document.querySelector('#dock .dk-view').click()");time.sleep(1.5)
+        pg.evaluate("(document.querySelector('#dock .dk-view')||{click(){setPrev(1)}}).click()");time.sleep(1.5)  # v63.148: Visualizar saiu da barra e foi para o menu Mais (que chama setPrev(1))
         pill=R(pg,'#dvpill');s4=R(pg,'.stage')
         ok(tag+' visualizar: seletor visivel dentro da pagina',pill and pill['y']+pill['h']<=s4['y']+s4['h'] and pill['x']>=0,(pill,s4))
         pg.tap('#dvpill button[data-k=d]');time.sleep(1.2)

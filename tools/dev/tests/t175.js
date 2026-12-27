@@ -11,4 +11,4 @@ const shot=async n=>{await sl(900);const im=await w.webContents.capturePage();fs
 await ev("cfg.sty=1;dDemo(1);0");
 for(const v of ['camp','dash','cri','list','prod','adl','fnl','cfg']){await ev("go('"+v+"');0");await sl(v=='camp'||v=='dash'?2200:600);await shot('s2_'+v)}
 await ev("cfg.sty=0;stApply();go('camp');0");await sl(1500);await shot('s1_camp');
-console.log('errs '+errs.join('|').slice(0,400));app.exit(0)}catch(e){console.log('FAIL excecao '+e.message);app.exit(1)}});
+console.log('errs '+errs.join('|').slice(0,400));console.log((errs.length?'FAIL ':'OK   ')+'todas as telas abrem nos dois visuais sem erro'+(errs.length?' '+errs.join('|').slice(0,300):''));app.exit(0)}catch(e){console.log('FAIL excecao '+e.message);app.exit(1)}});

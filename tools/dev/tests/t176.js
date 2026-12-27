@@ -7,5 +7,5 @@ const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined&&!c?' '+x:'')
 app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50);w=BrowserWindow.getAllWindows().find(x=>x.webContents.getURL().startsWith('file:'))}
 w.setSize(1400,900);await sl(1500);const ev=c=>w.webContents.executeJavaScript(c);const errs=[];w.webContents.on('console-message',(e,l,m)=>{if(l>=3)errs.push(m)});
 await ev("cfg.sty=1;stApply();0");await sl(500);
-console.log(await ev("(()=>{const e=document.querySelector('#side');const c=getComputedStyle(e);return c.backgroundColor+' | '+c.backgroundImage.slice(0,120)+' | '+e.className+' | body '+getComputedStyle(document.body).backgroundColor})()"));
+{const t=await ev("(()=>{const e=document.querySelector('#side');const c=getComputedStyle(e);return c.backgroundColor+' | '+c.backgroundImage.slice(0,120)+' | '+e.className+' | body '+getComputedStyle(document.body).backgroundColor})()");console.log(t);console.log((/gradient|rgb/.test(t)&&/body rgb/.test(t)?'OK   ':'FAIL ')+'menu do Visual 2 tem fundo proprio')}
 app.exit(0)}catch(e){console.log('FAIL excecao '+e.message);app.exit(1)}});

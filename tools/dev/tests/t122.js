@@ -27,16 +27,16 @@ const o=r.orders||[];console.log('INFO pedidos recebidos',o.length,r.err&&JSON.s
 ok('sem erro, mesmo com 429 no meio',!(r.err&&r.err.ck)&&hit429==1);
 ok('pedidos repetidos pela paginação entram só uma vez',new Set(o.map(x=>x.id)).size==o.length);
 ok('boleto/pix pago tarde (criado há 12 dias) entra',o.some(x=>x.id=='late'&&x.st=='paid'));
-ok('reembolso solicitado ainda conta como venda',o.find(x=>x.id=='a3')&&o.find(x=>x.id=='a3').st=='paid');
+ok('reembolso pedido sai das vendas e entra nos reembolsos (regra da v63.136)',o.find(x=>x.id=='a3')&&o.find(x=>x.id=='a3').st=='refunded');
 ok('país do comprador vem junto',o.every(x=>x.cc=='BR'));
 // cálculo no painel
 const K=JSON.parse(await ev(`(()=>{dd.raw={orders:${JSON.stringify(o)},ads:[],trk:null,err:{},lvl:'c'};const R=dcalc(dd.raw,'${today}','${today}');return JSON.stringify({sales:R.K.sales,rev:R.K.rev,pend:R.K.pendN,refu:R.K.refuN,refN:R.K.refN})})()`));
-ok('vendas de hoje = 3 (a1,a2,a3) + a "late" = 4',K.sales==4,JSON.stringify(K));
-ok('faturamento = 97+47+97+197 = 438',Math.abs(K.rev-438)<0.01,K.rev);
+ok('vendas de hoje = 2 (a1,a2) + a "late" = 3',K.sales==3,JSON.stringify(K));
+ok('faturamento liquido = (97+47+197) menos as taxas = 315,45',Math.abs(K.rev-315.45)<0.01,K.rev);
 ok('pendente = 1',K.pend==1);
 ok('recusadas = 1 (processando não conta como recusada)',K.refu==1,K.refu);
-ok('reembolso de hoje (pedido de ontem) = 1',K.refN==1);
+ok('reembolsos de hoje = 2 (o de ontem devolvido hoje + o pedido de hoje)',K.refN==2,K.refN);
 // dedupe no painel (mesmo pedido duas vezes)
 const K2=JSON.parse(await ev(`(()=>{const x=${JSON.stringify(o)};const R=dcalc({orders:x.concat(x),ads:[],trk:null,err:{},lvl:'c'},'${today}','${today}');return JSON.stringify({sales:R.K.sales})})()`));
-ok('mesmo pedido duplicado não soma duas vezes',K2.sales==4,JSON.stringify(K2));
+ok('mesmo pedido duplicado não soma duas vezes',K2.sales==3,JSON.stringify(K2));
 }catch(e){console.log('ERR',e)}app.exit(0);srv.close()})});

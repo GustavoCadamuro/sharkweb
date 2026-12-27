@@ -14,6 +14,7 @@ const r1=await ev("api.mread({id:'pa',u:'/uploads/missing.webp'})");ok('mread bu
 const r2=await ev("api.fsize({id:'pa',files:['/uploads/missing.webp']})");ok('fsize mede a do site publicado',r2['/uploads/missing.webp']==5000,JSON.stringify(r2));
 const r3=await ev("api.mread({id:'pa',u:'/uploads/nao-existe.png'})");ok('imagem que nao existe em lugar nenhum da erro claro',r3&&!r3.ok&&/nem no computador/.test(r3.error),r3&&r3.error);
 // voz
+if(!fs.existsSync(V+'/whisper-bin-x64.zip')){console.log('INFO parte da voz PULADA: o exemplo do whisper (cc/vz) nao esta no repositorio; o ditado so e conferido no computador dele');srv.close();return app.exit(0)}
 await ev("tab='ai';side();0");await sl(2500);
 const s0=await ev("api.vzStatus()");ok('voz: ainda nao instalada',!s0.ready&&s0.win,JSON.stringify(s0));
 const ins=await ev("api.vzInstall()");ok('voz: instalou (programa+modelo)',ins&&ins.ok,JSON.stringify(ins));

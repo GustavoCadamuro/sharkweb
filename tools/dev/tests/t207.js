@@ -11,8 +11,8 @@ app.whenReady().then(async()=>{try{let w;for(let i=0;i<100&&!w;i++){await sl(50)
 await sl(1500);const pub=async(id,p,x)=>JSON.parse(await w.webContents.executeJavaScript("api.hftp({h:{host:'127.0.0.1:2121',user:'u',pass:'p',tls:0,dir:'/domains/t207.exemplo.com/public_html'},mirror:'"+id+"',inject:'',ops:[],path:'"+p+"',owner:{id:'"+id+"',name:'A'},force:true"+(x||'')+"}).then(x=>JSON.stringify(x))"));
 let r=await pub('pa','robotica');ok('publicou',r.ok&&r.back===1,JSON.stringify(r).slice(0,200));
 const ht=()=>fs.readFileSync(FT+'/.htaccess','utf8'),n=s=>s.split('(inicio)').length-1;
-ok('regra entrou e o que ja existia ficou',n(ht())==1&&/RewriteRule \. \/index\.html \[L\]\n# meu\n$/.test(ht()));
-r=await pub('pa','ofertas/black');ok('segunda publicacao nao repete a regra',r.ok&&n(ht())==1);
+ok('regras entraram (endereco provisorio + endereco errado, v63.152) e o que ja existia ficou',n(ht())==2&&ht().split('pagina certa (inicio)').length==2&&ht().split('endereco errado (inicio)').length==2&&/RewriteRule \. \/index\.html \[L\]\n# meu\n$/.test(ht()));
+r=await pub('pa','ofertas/black');ok('segunda publicacao nao repete as regras',r.ok&&n(ht())==2);
 ok('pagina da raiz nao foi mexida',/SITE ANTIGO/.test(fs.readFileSync(FT+'/index.html','utf8')));
 const h=fs.readFileSync(FT+'/robotica/index.html','utf8');ok('endereco provisorio leva o nome da pagina',h.includes('"sl=robotica"+location.hash')&&/var SP="\/robotica\/"/.test(h));
 r=await pub('pa','compat',',nr:1');ok('modo compativel tambem',r.ok&&/"sl=compat"/.test(fs.readFileSync(FT+'/compat/index.html','utf8')));

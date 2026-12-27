@@ -26,7 +26,7 @@ with sync_playwright() as p:
     o=r.get('orders') or []
     print([ (x['prod'],x['amount'],x['camp']) for x in o], r.get('err'))
     ok('celular: 4 pedidos (principal+bump+upsell+downsell)',len(o)==4,len(o))
-    ok('celular: soma 69,80',abs(sum(x['amount'] for x in o)-69.8)<0.001,sum(x['amount'] for x in o))
+    ok('celular: soma liquida 65,80 (69,80 menos R$ 1 de taxa em cada um dos 4; regra da v63.136)',abs(sum(x['amount'] for x in o)-65.8)<0.001,sum(x['amount'] for x in o))
     ok('celular: extras herdam a campanha',all(x['camp']=='CAMP1|123' for x in o),[x['camp'] for x in o])
     print(pg.errs)
     b.close()

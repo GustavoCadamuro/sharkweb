@@ -2,7 +2,11 @@
 const{app,BrowserWindow}=require('electron');const fs=require('fs');
 const S='/tmp/slw';
 process.env.SL_CLAUDE_BIN=S+'/cc/mockclaude.js';process.env.MOCK_LOG='/tmp/mock182.log';try{fs.unlinkSync('/tmp/mock182.log')}catch{}
-process.env.SL_ADL_URL='file://'+S+'/adl/fix2.html';
+/* v63.152: as datas do exemplo andam junto com o calendario (o exemplo e de 08/12/2026). Sem isso o teste quebrava sozinho com o passar dos dias: o anuncio "novo" deixava de ser novo. */
+{const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],sh=Math.round((new Date(new Date().toISOString().slice(0,10)+'T12:00:00Z')-new Date('2026-12-08T12:00:00Z'))/864e5);
+ const h=fs.readFileSync(S+'/adl/fix2.html','utf8').replace(/iniciada em (\d{1,2}) de ([a-zç]{3})\. de (\d{4})/g,(m,d,mo,y)=>{const t=new Date(Date.UTC(+y,MES.indexOf(mo),+d,12));t.setUTCDate(t.getUTCDate()+sh);return'iniciada em '+t.getUTCDate()+' de '+MES[t.getUTCMonth()]+'. de '+t.getUTCFullYear()});
+ fs.writeFileSync(S+'/adl/fix2_hoje.html',h)}
+process.env.SL_ADL_URL='file://'+S+'/adl/fix2_hoje.html';
 const UD='/tmp/e182-ud';fs.rmSync(UD,{recursive:true,force:true});fs.mkdirSync(UD,{recursive:true});app.setPath('userData',UD);const sl=t=>new Promise(r=>setTimeout(r,t));
 require('/home/claude/sharkweb/desktop/main.js');
 const ok=(n,c,x)=>console.log((c?'OK   ':'FAIL ')+n+(x!==undefined&&!c?' '+x:''));

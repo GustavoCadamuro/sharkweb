@@ -11,7 +11,7 @@ await sl(1500);const ev=c=>w.webContents.executeJavaScript(c);await ev("abrir('p
 const H=()=>F("document.getElementById('tt').textContent");
 await ev("tab='ai';side();0");await sl(2000);
 await ev("document.querySelector('#ccin').value='muda o título para Novo Título Top';ccGo();0");
-for(let i=0;i<40&&await ev("ccB()");i++)await sl(250);await sl(3000);
+for(let i=0;i<40&&await ev("ccB()");i++)await sl(250);for(let i=0;i<100&&(await H())!='Novo Título Top';i++)await sl(300);await sl(1500);/* espera a mudanca aparecer (ate 30 s): com a maquina ocupada os 3 s fixos de antes nao bastavam e o teste falhava sem ter defeito */
 ok('nexo mudou',(await H())=='Novo Título Top',await H());
 await F("(()=>{const e=document.getElementById('btn');for(const t of ['mousedown','mouseup','click'])e.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,view:window}));return 1})()");await sl(600);
 for(const k of [5,7,3]){await ev("bDesign("+k+");0");await sl(900)}

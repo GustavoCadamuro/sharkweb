@@ -128,7 +128,7 @@
         const j = await jf(url);
         for (const r of j.data || []) { const cr = r.creative || {}, os = cr.object_story_spec || {}, links = []; try { const ld = os.link_data || {}; if (ld.link) links.push(ld.link); if (ld.call_to_action && ld.call_to_action.value && ld.call_to_action.value.link) links.push(ld.call_to_action.value.link); const vd = os.video_data || {}; if (vd.call_to_action && vd.call_to_action.value && vd.call_to_action.value.link) links.push(vd.call_to_action.value.link); for (const x of ((cr.asset_feed_spec || {}).link_urls || [])) if (x && x.website_url) links.push(x.website_url) } catch (e) { }
           const lq = links.map(l => { const i = String(l).indexOf('?'); return i < 0 ? '' : String(l).slice(i + 1).split('#')[0] }).filter(Boolean).join('&');
-          out[r.id] = { c: r.campaign_id || '', n: r.name || '', u: [cr.url_tags || '', lq].filter(Boolean).join('&') } }
+          out[r.id] = { c: r.campaign_id || '', n: r.name || '', u: [cr.url_tags || '', lq].filter(Boolean).join('&'), l: [...new Set(links.map(String).filter(x => /^https?:\/\//i.test(x)))].slice(0, 6) } }
         url = (j.paging && j.paging.next) || null;
       }
       return out;

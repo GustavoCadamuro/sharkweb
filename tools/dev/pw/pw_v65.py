@@ -15,7 +15,7 @@ def api_route(route):
     if '/public_api/token/' in u: body={'access_token':'T','expires_in':3600}
     elif 'page=2' in u: body={'count':1,'next':None,'previous':None,'results':[mk('o9','M9','main','',20,'Produto A',utm_source='fb',utm_campaign='CAMP1|123')]}
     elif 'paidAt__gte' in u or 'offer_type' in u: body={'count':0,'next':None,'previous':None,'results':[]}
-    else: body={'count':1,'next':'http://api.cakto.com.br/public_api/orders/?page=2&limit=100','previous':None,'results':[MAIN]}
+    else: body={'count':2,'next':'http://api.cakto.com.br/public_api/orders/?page=2&limit=100','previous':None,'results':[MAIN]}  # count = total de verdade (a leitura da v63.136 usa ele para saber quantas paginas buscar)
     route.fulfill(status=200,content_type='application/json',headers={'access-control-allow-origin':'*','access-control-allow-headers':'*'},body=json.dumps(body))
 with sync_playwright() as p:
     b,ctx,pg=boot(p,390,844)

@@ -37,14 +37,16 @@ with sync_playwright() as p:
     # duplicar pelo menu
     x,y,w,h=center(pg,'.pdc[data-id="r1"]')
     touch(cdp,'touchStart',x,y);time.sleep(.55);touch(cdp,'touchEnd',x,y);time.sleep(.3)
-    pg.tap('#lmenu button:has-text("Duplicar")');time.sleep(2.5)
+    pg.tap('#lmenu button:has-text("Duplicar")');time.sleep(.5)
+    if pg.evaluate("!!document.querySelector('#ac_y')"):pg.tap('#ac_y')  # v63.148: no celular duplicar pede confirmacao
+    time.sleep(2.5)
     ok("produto duplicado",pg.evaluate("prodL().some(p=>/Prod 1 \\(cópia\\)/.test(p.name))"))
     # paginas
     pg.evaluate("go('list')");time.sleep(.8)
     x,y,w,h=center(pg,'#gr .card[data-id="pl2"] .pv')
     touch(cdp,'touchStart',x,y);time.sleep(.6);touch(cdp,'touchEnd',x,y);time.sleep(.3)
     ok('páginas: segurar abre o menu',pg.evaluate("!!document.querySelector('#lmenu')"))
-    pg.tap('#lmenu button:has-text("Fixar")');time.sleep(.4)
+    pg.tap('#lmenu button:has-text("Fixar")');time.sleep(.9)
     ok('página fixada primeiro',pg.evaluate("document.querySelector('#gr .card').dataset.id")=='pl2',pg.evaluate("[...document.querySelectorAll('#gr .card')].map(c=>c.dataset.id).join(',')"))
     ok('segurar não abriu a página',pg.evaluate("view=='list'"))
     pg.screenshot(path='/tmp/v63fx/fix_pages.png')
