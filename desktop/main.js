@@ -117,6 +117,35 @@ async function pageProbe(id){
     return{load,t:D.t,h:D.h,vis:D.vis,errs}
   }catch{return null}finally{try{w.destroy()}catch{}}
 }
+/* v63.153: a Nexo olha a pagina de verdade. Abre a pagina escondida (sem pixel, sem enviar nada) no tamanho do celular e do PC,
+   para as animacoes (para duas fotos da mesma pagina sairem iguais) e fotografa em pedacos de uma tela. So le: nunca altera arquivo. */
+const NXFREEZE='*,*::before,*::after{animation-delay:-1ms!important;animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important;caret-color:transparent!important}';
+const NXINFO='(()=>{const d=document.documentElement,b=document.body||d,W=innerWidth,vis=e=>{const c=getComputedStyle(e);return c.display!="none"&&c.visibility!="hidden"&&+c.opacity>.01&&e.getClientRects().length>0};let ox=0,oxw="";const sw=Math.max(d.scrollWidth,b.scrollWidth),clipd=/hidden|clip/.test(getComputedStyle(b).overflowX)||/hidden|clip/.test(getComputedStyle(d).overflowX);if(sw>W+3&&!clipd){ox=sw-W;let worst=0;for(const e of b.querySelectorAll("*")){const r=e.getBoundingClientRect();if(r.width>0&&r.right-W>worst&&vis(e)){let fx=0;for(let a=e;a&&a!==b;a=a.parentElement){const c=getComputedStyle(a);if(c.position=="fixed"||/hidden|clip|auto|scroll/.test(c.overflowX)&&a!==e){fx=1;break}}if(fx)continue;worst=r.right-W;oxw=(e.tagName.toLowerCase()+(e.id?"#"+e.id:"")+(e.className&&typeof e.className=="string"?"."+e.className.trim().split(/\\s+/).slice(0,2).join("."):"")+" “"+(e.innerText||"").trim().slice(0,30)+"”").slice(0,90)}}if(!worst)ox=0}const im=[...document.images].filter(vis);const bi=im.filter(i=>i.complete&&!i.naturalWidth&&(i.currentSrc||i.getAttribute("src"))&&!/^data:image\\/svg/.test(i.currentSrc||"")).map(i=>(i.getAttribute("src")||"").slice(-50));const ds=im.filter(i=>{if(!i.naturalWidth||!i.naturalHeight||i.clientWidth<48||i.clientHeight<48)return false;const c=getComputedStyle(i);if(/cover|contain|scale-down|none/.test(c.objectFit||""))return false;const a=i.naturalWidth/i.naturalHeight,q=i.clientWidth/i.clientHeight;return Math.abs(a-q)/a>.12}).map(i=>(i.getAttribute("src")||"").slice(-50));return JSON.stringify({h:Math.max(d.scrollHeight,b.scrollHeight),w:W,ox:Math.round(ox),oxw,bi,ds,t:((b.innerText)||"").trim().length})})()';
+async function pageShots(id,o){o=o||{};
+  if(!id||!fs.existsSync(path.join(MD(),String(id))))return null;
+  const ses=session.fromPartition('nx'+Date.now()+Math.random().toString(36).slice(2));ses.protocol.handle('mirror',mh);
+  ses.setPermissionRequestHandler((_w,_p,cb)=>cb(false));ses.setPermissionCheckHandler(()=>false);
+  ses.webRequest.onBeforeRequest((d,cb)=>{if(trkBlock(d.url))return cb({cancel:true});const m=String(d.method||'GET').toUpperCase();if(m!='GET'&&m!='HEAD'&&m!='OPTIONS'&&/^https?:/i.test(d.url))return cb({cancel:true});cb({})});
+  const lim=(p,t)=>Promise.race([p,sl(t).then(()=>null)]);let pend=0,told=0;const loaded=()=>{if(--pend<=0&&!told){told=1;try{o.onLoaded&&o.onLoaded()}catch{}}};
+  const one=async(W,Hh,max,mobile)=>{const out={shots:[],info:null};let w,ld=0;const L=()=>{if(!ld){ld=1;loaded()}};
+    try{w=new BrowserWindow({show:false,width:W,height:Hh,useContentSize:true,webPreferences:{session:ses,offscreen:true,backgroundThrottling:false}});
+      w.webContents.setAudioMuted(true);w.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+      const stay=(e,u)=>{const x=String(u).toLowerCase(),m=('mirror://'+id).toLowerCase();if(!(x.startsWith(m+'/')||x.startsWith(m+'?')))e.preventDefault()};
+      w.webContents.on('will-navigate',stay);w.webContents.on('will-redirect',stay);
+      await lim(w.loadURL('mirror://'+id+'/').catch(()=>{}),15000);
+      for(let i=0;i<24;i++){const ok=await lim(w.webContents.executeJavaScript('window.__SL_APPLIED===1').catch(()=>false),800);if(ok)break;await sl(150)}
+      L();await sl(600);try{await w.webContents.insertCSS(NXFREEZE)}catch{}
+      const H=+(await lim(w.webContents.executeJavaScript('(async()=>{document.querySelectorAll("img[loading=lazy]").forEach(i=>{i.loading="eager"});const h=()=>Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0);const top=Math.min(h(),'+(Hh*max)+');for(let y=0;y<top;y+='+Math.round(Hh*.8)+'){scrollTo(0,y);await new Promise(r=>setTimeout(r,60))}scrollTo(0,0);await new Promise(r=>setTimeout(r,180));return h()})()').catch(()=>0),9000))||Hh;
+      const n=Math.max(1,Math.min(max,Math.ceil((H-8)/Hh)));let lastY=-1;
+      for(let k=0;k<n;k++){const y=+(await lim(w.webContents.executeJavaScript('scrollTo(0,'+(k*Hh)+');new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(Math.round(scrollY)))))').catch(()=>k*Hh),1500))||0;if(y===lastY)break;lastY=y;await sl(k?110:240);
+        const img=await lim(w.webContents.capturePage(),5000);if(!img||img.isEmpty())continue;out.shots.push({y,img:img.resize({width:W})})}
+      try{out.info=JSON.parse(await lim(w.webContents.executeJavaScript(NXINFO).catch(()=>'null'),4000)||'null')}catch{}
+    }catch{}finally{L();try{w&&w.destroy()}catch{}}
+    return out};
+  const jobs=[];pend=(o.pc===0?0:1)+1;jobs.push(one(390,844,Math.max(1,Math.min(12,o.maxM||8)),1));if(o.pc!==0)jobs.push(one(1280,800,Math.max(1,Math.min(4,o.maxP||2)),0));
+  const R=await Promise.all(jobs);
+  return{m:R[0].shots,p:R[1]?R[1].shots:[],info:R[0].info,infoP:R[1]?R[1].info:null}}
+if(process.env.SL_TESTHOOK)global.__slShots=pageShots;
 async function diagRun(id,ms){
   MISS.set(id,new Set());
   const ses=session.fromPartition('dg'+Date.now()+Math.random().toString(36).slice(2));ses.protocol.handle('mirror',mh);
@@ -331,7 +360,7 @@ return{ok:true,text:text.trim(),ops,cut:j.stop_reason=='max_tokens'}}catch(e){re
 const CKU=()=>process.env.SL_CAKTO_URL||'https://api.cakto.com.br',FBU=()=>process.env.SL_META_URL||'https://graph.facebook.com';
 async function jf(url,opt){const r=await fetch(url,opt),t=await r.text();let j=null;try{j=JSON.parse(t)}catch{}if(!r.ok){const e=new Error((j&&((j.error&&(j.error.message||j.error))||j.detail||j.message))||t.slice(0,160)||('Erro '+r.status));e.status=r.status;throw e}return j}
 const SLX=require('./trkx.js')(jf,{fb:FBU()});
-try{require('./cc.js')(ipcMain,{MD,mainHtml,probe:pageProbe,userData:()=>app.getPath('userData')})}catch(e){console.error('cc.js',e&&e.message)}
+try{require('./cc.js')(ipcMain,{MD,mainHtml,probe:pageProbe,shots:pageShots,userData:()=>app.getPath('userData')})}catch(e){console.error('cc.js',e&&e.message)}
 let VZH=null;try{VZH=require('./vz.js')(ipcMain,{userData:()=>app.getPath('userData')},net)}catch(e){console.error('vz.js',e&&e.message)}
 const winMain=()=>BrowserWindow.getFocusedWindow()||BrowserWindow.getAllWindows().find(w=>{try{return w.webContents.getURL().startsWith('file:')}catch{return false}})||BrowserWindow.getAllWindows()[0];
 try{require('./usage.js').start()}catch{}

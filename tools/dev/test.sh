@@ -14,9 +14,9 @@ sleep 1; : > $W/last.log; ok=0; bad=0
 rep(){ # nome, ok, fail, err  (+ linhas de falha)
   if [ "$3" != 0 ] || [ "${4:-0}" != 0 ]; then bad=$((bad+1)); echo "FALHOU $1 (ok=$2 falha=$3 erro=${4:-0})"; echo "$5" | head -4 | sed 's/^/    /'; else ok=$((ok+1)); fi; }
 runel(){ t=$1; [ "$t" = t166 ] && { runapx; return; }
-   cd $W/spd; out=$(timeout 150 xvfb-run -a -s "-screen 0 1600x1000x24" ../et/node_modules/.bin/electron --no-sandbox --disable-gpu $t.js 2>&1); rc=$?; echo "== $t" >> $W/last.log; echo "$out" >> $W/last.log
+   tmo=${TMO:-150}; [ "$t" = t210 ] && tmo=420; cd $W/spd; out=$(timeout $tmo xvfb-run -a -s "-screen 0 1600x1000x24" ../et/node_modules/.bin/electron --no-sandbox --disable-gpu $t.js 2>&1); rc=$?; echo "== $t" >> $W/last.log; echo "$out" >> $W/last.log
   nok=$(echo "$out"|grep -c '^OK'); ner=$(echo "$out"|grep -c '^ERR '); xl=""
-  if [ $rc = 124 ]; then ner=$((ner+1)); xl="ERR  travou: passou de 150 s sem terminar"; elif [ "$nok" = 0 ]; then ner=$((ner+1)); xl="ERR  nao conferiu nada (o teste morreu antes do primeiro OK)"; fi
+  if [ $rc = 124 ]; then ner=$((ner+1)); xl="ERR  travou: passou de $tmo s sem terminar"; elif [ "$nok" = 0 ]; then ner=$((ner+1)); xl="ERR  nao conferiu nada (o teste morreu antes do primeiro OK)"; elif echo "$out" | grep -q "exited with signal"; then ner=$((ner+1)); xl="ERR  o aplicativo fechou sozinho no meio do teste ($(echo "$out" | grep -o "exited with signal [A-Z]*" | head -1))"; fi
   rep $t $nok $(echo "$out"|grep -c '^FAIL') $ner "$(echo "$out"|grep -E '^(FAIL|ERR )'; echo "$xl")"; }
 runpw(){ t=$1; cd /tmp/v63fx; out=$(timeout 170 python3 $t.py 2>&1); rc=$?; echo "== $t" >> $W/last.log; echo "$out" >> $W/last.log
   nok=$(echo "$out"|grep -c '^OK'); ner=$(echo "$out"|grep -c Traceback); xl=""

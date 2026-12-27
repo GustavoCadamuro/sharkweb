@@ -10,6 +10,22 @@ let inp='';process.stdin.on('data',d=>inp+=d);process.stdin.on('end',()=>{
  ev({type:'system',subtype:'init',session_id:sid,cwd:process.cwd()});
  if(process.env.MOCK_LOGGED=='0'){ev({type:'result',subtype:'success',is_error:true,result:'Not logged in · Please run /login',session_id:sid});process.exit(1)}
  const t=(s)=>ev({type:'stream_event',event:{type:'content_block_delta',index:0,delta:{type:'text_delta',text:s}}});
+ /* ===== v63.153: Nexo nova ===== */
+ {const f=process.cwd()+'/index.html',rd=()=>fs.readFileSync(f,'utf8'),wr=h=>{fs.writeFileSync(f,h);ev({type:'assistant',message:{content:[{type:'tool_use',name:'Edit',input:{file_path:f}}]}})},fin=r=>{t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)},h1=(h,v)=>h.replace(/(<h1[^>]*>)[\s\S]*?(<\/h1>)/i,'$1'+v+'$2');
+  if(process.env.MOCK_BADMODEL&&a.includes('--model')&&a[a.indexOf('--model')+1]==process.env.MOCK_BADMODEL){ev({type:'result',subtype:'error_during_execution',is_error:true,result:'There is an issue with the selected model ('+process.env.MOCK_BADMODEL+'). It may not exist or you may not have access to it.',session_id:sid});process.exit(1)}
+  if(/^REVISÃO NA TELA/.test(inp)){let h=rd();if(/REVFIX/.test(h)){wr(h.replace(/REVFIX/g,'REVOK'));return fin('REVISAO: alinhei o título que estava torto')}return fin('REVISAO: ok')}
+  if(/^CONFERÊNCIA NA TELA/.test(inp)){let h=rd();if(/NAOCONSERTA/.test(h))return fin('Não achei.');wr(h.replace(/<div id="larg"[^>]*>[\s\S]*?<\/div>/,''));return fin('Ajustei a largura.')}
+  if(/mudou o código de compra da Cakto/.test(inp)){let h=rd();if(/<!--ckfix-->/.test(h))wr(h.replace('offer-id="HACK"','offer-id="abc123"').replace('<!--ckfix-->',''));return fin('Deixei o código da Cakto como era.')}
+  {const mo=/^OPÇÃO ([BC]):/.exec(inp);if(mo){wr(h1(rd(),'Versão '+mo[1]));return fin('Fiz outra direção.\nVersão '+mo[1]+', mais direta.')}}
+  if(/NXPLANO/.test(inp)){t('PLANO: Trocar o título | Não mexer no botão de compra\n');return setTimeout(()=>{wr(h1(rd(),'Com plano'));fin('Pronto, título novo.\nSUGESTOES: Revisar o botão | Ver problemas no celular | '+'x'.repeat(90))},250)}
+  if(/NXREV/.test(inp)){wr(h1(rd(),'Topo REVFIX'));return fin('Melhorei o topo.')}
+  if(/NXLARGO/.test(inp)){wr(rd().replace('</body>','<div id="larg" style="width:900px;height:20px;background:#eee">'+(/NXLARGO2/.test(inp)?'NAOCONSERTA':'largo')+'</div></body>'));return fin('Coloquei a faixa.')}
+  if(/NXCK/.test(inp)){wr(rd().replace('offer-id="abc123"','offer-id="HACK"').replace('</body>',(/NXCK1/.test(inp)?'<!--ckfix-->':'')+'<p id="extra">extra</p></body>'));return fin('Mudei.')}
+  if(/NXOPC/.test(inp)){wr(h1(rd(),'Versão A'));return fin('Fiz a primeira.\nVersão A, com título forte.')}
+  if(/NXTOPO/.test(inp)){wr(rd().replace(/<body([^>]*)>/i,'<body$1><section id="novo"><h2>Seção nova no topo</h2></section>'));return fin('Coloquei uma seção nova no topo.')}
+  if(/NXSOLTA/.test(inp)){wr(h1(rd(),'Título pela Nexo'));return fin('Troquei o título.\nSOLTAR: 1')}
+  if(/NXTXT/.test(inp)){wr(h1(rd(),'Reescrito pela Nexo'));return fin('Reescrevi o título.')}
+ }
  const m=inp.match(/muda o t[ií]tulo para (.+?)(\n|$)/i);
  if(/ERROS DA PAGINA/.test(inp)){const r='Achei dois pontos.\nAJUSTE: #btn | Botão pequeno demais no celular.\nAJUSTE: h1 | Título longo.';t(r);ev({type:'result',subtype:'success',is_error:false,result:r,session_id:sid});process.exit(0)}
  if(/VELOCIDADE/.test(inp)){const f=process.cwd()+'/index.html';let h=fs.readFileSync(f,'utf8');

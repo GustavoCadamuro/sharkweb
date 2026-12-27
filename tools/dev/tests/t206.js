@@ -18,7 +18,7 @@ await X(dupB+'.click()');await sl(200);await X(`document.querySelector('.ov').cl
 await X(dupB+'.click()');await sl(200);await X(`document.querySelector('#ac_y').click()`);await sl(900);ok('confirmar duplica uma vez',await X(`pages.length==5&&pages.some(p=>p.name=='Robótica (cópia)'&&!p.pub)`));
 await X(`lmItem('bbb2',100,200)`);await sl(250);await X(`[...document.querySelectorAll('button')].find(b=>/^\\S*\\s*Duplicar$/.test(b.textContent.trim())&&b.offsetParent).click()`);await sl(300);ok('segurar o dedo > Duplicar tambem confirma',await X(`!!document.querySelector('.ov #ac_y')&&pages.length==5`));await X(`document.querySelector('#ac_n').click()`);
 /* abrir, sair, abrir de novo */
-const op=`(()=>{const f=document.querySelector('#fr');return f&&f.contentDocument&&/Pagina de teste/.test(f.contentDocument.body.textContent)&&!document.querySelector('#ld')})()`;
+const op=`(()=>{const f=document.querySelector('#fr');return f&&f.contentDocument&&f.contentDocument.body&&/Pagina de teste/.test(f.contentDocument.body.textContent)&&!document.querySelector('#ld')})()`;
 await X(`abrir('aaa1')`);ok('abre a pagina',await until(op));for(let i=0;i<4;i++){await X('sair2()');await sl(120);await X(`abrir('aaa1')`);if(i<3)await sl(60)}ok('sair e entrar varias vezes abre',await until(op));await sl(500);await shot('ed');
 /* copiar link */
 await X(`window.__cp='';window.copyText=async t=>{__cp=t};1`);ok('botao Copiar link no lugar de Visualizar',await X(`!!document.querySelector('#dock .dk-link')&&!document.querySelector('#dock .dk-view')&&/Copiar link/.test(document.querySelector('.dk-link').textContent)`));
