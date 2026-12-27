@@ -199,7 +199,10 @@
       /* o video: tamanho, capa e, quando a Meta libera, o arquivo para tocar dentro do Shark Lab */
       const uv = [...new Set(vids)]; let V = {};
       if (uv.length) { try { V = await many(uv, 'id,length,picture,source,permalink_url') } catch (e) { try { V = await many(uv, 'id,length,picture,permalink_url') } catch (e2) { V = {} } } }
-      for (const r of rows) { const v = r.cr && r.cr.vid && V[r.cr.vid]; r.vd = v ? { len: num(v.length), pic: v.picture || '', src: /^https:\/\//i.test(v.source || '') ? v.source : '', perm: v.permalink_url || '' } : null }
+      /* o arquivo nao veio pelo video? tenta pela biblioteca de videos da conta (outro caminho oficial que as vezes libera) */
+      if (uv.some(v => !(V[v] && V[v].source))) { try { const need = new Set(uv.filter(v => !(V[v] && V[v].source))); let url = G + 'act_' + id + '/advideos?' + new URLSearchParams({ fields: 'id,source,length,picture,permalink_url', limit: '100', access_token: tok }), pages = 0; while (url && need.size && pages++ < 6) { const j = await jf(url); for (const x of j.data || []) if (need.has(String(x.id))) { V[x.id] = Object.assign({}, V[x.id], x, { length: x.length || (V[x.id] || {}).length }); if (x.source) need.delete(String(x.id)) } url = (j.paging && j.paging.next) || null } } catch (e) { } }
+      const okSrc = u => /^https:\/\//i.test(u || '') || (/^http:\/\/127\.0\.0\.1[:/]/.test(FB) && String(u || '').startsWith(FB));   /* a segunda parte so vale nos testes */
+      for (const r of rows) { const v = r.cr && r.cr.vid && V[r.cr.vid]; r.vd = v ? { len: num(v.length), pic: v.picture || '', src: okSrc(v.source) ? v.source : '', perm: v.permalink_url || '' } : null }
       return { rows, curve };
     }
     /* contas de anuncio que este token enxerga (para escolher quais entram no Raio-x) */

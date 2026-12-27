@@ -383,6 +383,16 @@ if(k=='crea'){if(!/^\d{4}-\d\d-\d\d$/.test(from||'')||!/^\d{4}-\d\d-\d\d$/.test(
 if(k=='accts')return{ok:true,list:await SLX.metaAccts(tok,ver)};
 if(k=='prev')return{ok:true,url:await SLX.metaPrev(tok,ver,(ids||[])[0])};
 return{ok:false,error:'?'}}catch(e){return{ok:false,error:String(e.message||e)}}});
+/* v63.155: Raio-x: baixar o video do criativo para Downloads, mostrar na pasta e usar um video que ja esta no computador. So arquivos de video; so enderecos da Meta. */
+const RXV=/\.(mp4|mov|m4v|webm)$/i,rxHost=u=>u.protocol=='https:'&&/(^|\.)(fbcdn\.net|facebook\.com|fbsbx\.com)$/i.test(u.hostname)||(/^http:\/\/127\.0\.0\.1[:/]/.test(FBU())&&u.origin==new URL(FBU()).origin);
+ipcMain.handle('rxDl',async(_,{url,name})=>{let f='';try{const u=new URL(String(url));if(!rxHost(u))return{ok:false,error:'endereço não é da Meta'};
+ const r=await fetch(u.href);if(!r.ok||!r.body)return{ok:false,error:'A Meta recusou o vídeo (erro '+r.status+'). Atualize o Raio-x e tente de novo.'};if((+r.headers.get('content-length')||0)>800*1048576)return{ok:false,error:'vídeo grande demais'};
+ f=dlPath(String(name||'Criativo').replace(/\s+/g,' ').trim().slice(0,110)+'.mp4');await require('stream/promises').pipeline(require('stream').Readable.fromWeb(r.body),fs.createWriteStream(f+'.part'));fs.renameSync(f+'.part',f);
+ const size=fs.statSync(f).size;if(size<1000){fs.unlinkSync(f);return{ok:false,error:'o arquivo veio vazio'}}return{ok:true,path:f,size}}catch(e){try{if(f&&fs.existsSync(f+'.part'))fs.unlinkSync(f+'.part')}catch{}return{ok:false,error:String(e.message||e)}}});
+ipcMain.handle('rxFile',async(_,{k,path:p})=>{try{if(k=='pick'){if(process.env.SL_RX_PICK)p=process.env.SL_RX_PICK;else{const r=await dialog.showOpenDialog(winMain(),{title:'Escolha o vídeo deste criativo',properties:['openFile'],filters:[{name:'Vídeos',extensions:['mp4','mov','m4v','webm']}]});if(r.canceled||!r.filePaths||!r.filePaths[0])return{ok:false};p=r.filePaths[0]}}
+ p=String(p||'');if(!p||!RXV.test(p)||!fs.existsSync(p)||!fs.statSync(p).isFile())return{ok:false,gone:1};
+ if(k=='show'){shell.showItemInFolder(p);return{ok:true}}
+ return{ok:true,path:p,url:require('url').pathToFileURL(p).href,size:fs.statSync(p).size}}catch(e){return{ok:false,error:String(e.message||e)}}});
 ipcMain.handle('mtSet',async(_,{mt,id,status,daily})=>{try{if(status&&!/^(ACTIVE|PAUSED)$/.test(status))return{ok:false,error:'status inválido'};await SLX.metaSet(mt.tok.trim(),((mt.ver||'').trim()||'v25.0'),id,{status,daily});return{ok:true}}catch(e){const m=String(e.message||e);return{ok:false,error:/permission|\(#200\)|ads_management|OAuthException/i.test(m)?'A Meta não deixou alterar. O token precisa da permissão ads_management. ('+m+')':m}}});
 async function ftpDelete(h,dir,files){const ftp=require('basic-ftp'),c=new ftp.Client(60000);try{await c.access(ftpOpts(h));let n=0;for(const f of files){try{await c.remove(String(dir).replace(/\\/g,'/').replace(/\/+$/,'')+'/'+f);n++}catch{}}return{ok:true,n}}catch(e){return{ok:false,error:ftpErr(e)}}finally{c.close()}}
 ipcMain.handle('heatReset',async(_,{h,dir,k})=>{if(!/^p[a-z0-9]{6,20}$/.test(String(k||'')))return{ok:false,error:'página inválida'};return ftpDelete(h,dir,['_slh/data/'+k+'.log'])});

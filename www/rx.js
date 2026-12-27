@@ -120,7 +120,15 @@
       if (m.video && D.early && R.unit == 's') L.push((R.exact ? '' : 'Pelas marcas que a Meta entrega, ') + pc(D.early.lost, 0) + ' saem antes dos 3 segundos' + (D.cliff ? '; depois, a maior queda é entre ' + sec(D.cliff.a) + ' e ' + sec(D.cliff.b) + ' (saem ' + pc(D.cliff.of, 0) + ' dos que ainda estavam).' : '.'));
       if (m.freq && m.freq >= 2.5) L.push('Cada pessoa já viu esse anúncio ' + rnd(m.freq, 1).toLocaleString('pt-BR') + ' vezes em média: está começando a cansar.');
     }
-    return { m, R, D, stages, weak: weak && weak.ratio < .8 && !few ? weak : null, low: few ? [] : also.map(s => s.k), wrong, strong: strong && strong.ratio >= 1.25 && !few ? strong : null, v, vt, few, lines: L, cur, own };
+    /* a resposta em duas linhas, para o topo do detalhe */
+    const refTxt = own ? 'Sua média é ' : 'A referência é ', strongTxt = strong && strong.ratio >= 1.25 && (!weak || strong.k != weak.k) ? 'Ponto forte: ' + strong.name.toLowerCase() + ' (' + pc(strong.v, strong.k == 'ctr' ? 2 : 1) + ', contra ' + pc(strong.ref, strong.k == 'ctr' ? 2 : 1) + ').' : '';
+    let head;
+    if (few) head = { t: 'Ainda é cedo para julgar', s: 'Só ' + m.imps.toLocaleString('pt-BR') + ' pessoas viram este anúncio. Deixe gastar mais um pouco.' };
+    else if (wrong) head = { t: 'Traz gente menos interessada', s: 'Só ' + pc(weak.v) + ' dos cliques vão ao checkout. Na mesma página, ' + (sib.n == 1 ? 'o outro criativo chega' : 'os outros criativos chegam') + ' a ' + pc(sib.rate) + '.' };
+    else if (weak && weak.ratio < .8) { const d = weak.k == 'ctr' ? 2 : weak.k == 'buy' ? 0 : 1, T = { hook: ['O começo não prende', 'Só ' + pc(weak.v, d) + ' param para ver 3 segundos.'], hold: ['Perde gente no meio do vídeo', 'De quem viu 3 segundos, só ' + pc(weak.v, d) + ' chega aos 15.'], ctr: ['Assistem, mas não clicam', 'Só ' + pc(weak.v, d) + ' de quem vê clica no link.'], icr: ['Clicam, mas não vão ao checkout', 'Só ' + pc(weak.v, d) + ' dos cliques chegam ao checkout.'], buy: ['Chegam ao checkout e não compram', 'Só ' + pc(weak.v, d) + ' de quem abre o checkout compra.'] }[weak.k]; head = { t: T[0], s: T[1] + ' ' + refTxt + pc(weak.ref, d) + '.' } }
+    else if (v == 'win' || v == 'ok') head = { t: v == 'win' ? 'Está funcionando' : 'Está vendendo', s: strongTxt || (stages.length ? 'Nenhuma etapa está abaixo d' + src + '.' : '') };
+    else head = { t: v == 'cost' ? 'Vende, mas a venda sai cara' : v == 'bad' ? 'Gastou e não vendeu' : 'Em teste', s: stages.length ? 'Nenhuma etapa está muito abaixo d' + src + '.' : 'Ainda não há dados suficientes para comparar as etapas.' };
+    return { m, R, D, head, stages, weak: weak && weak.ratio < .8 && !few ? weak : null, low: few ? [] : also.map(s => s.k), wrong, strong: strong && strong.ratio >= 1.25 && !few ? strong : null, v, vt, few, lines: L, cur, own };
   }
 
   /* ---------- padroes da conta: o que os que vendem tem de diferente ---------- */
