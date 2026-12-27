@@ -60,4 +60,18 @@ const TA = RX.copyAll(SET, A, { period: 'últimos 7 dias', bench: B, insights: i
 ok('copiar tudo: uma linha por criativo e a pergunta', TA.split('\n').filter(l => /^\d+\. "/.test(l)).length == 6 && /quais criativos devo manter/.test(TA), TA.slice(0, 400));
 ok('moeda de fora do Brasil', /US\$|\$/.test(RX.money(12.5, 'USD')) && /€/.test(RX.money(3, 'EUR')));
 ok('texto nunca tem "undefined" nem "NaN"', !/undefined|NaN/.test(T + TA + RX.copyText({ id: 1 }, RX.analyze({ id: 1 }, B, {}), {})));
+/* v63.156: achar o endereco do video dentro do texto da previa da Meta */
+{ const okU = u => /^https:\/\/[a-z0-9.-]*(fbcdn\.net|cdninstagram\.com)\//.test(u), V = (h) => RX.vscan(h, okU).map(x => x.k + ' ' + x.u);
+  let v = V('<script>x({"videoData":[{"video_id":"1","sd_src":"https:\\/\\/video.fcgh1-1.fna.fbcdn.net\\/v\\/t42\\/999_n.mp4?_nc_cat=2\\u0026oe=66","hd_src":"https:\\/\\/video.fcgh1-1.fna.fbcdn.net\\/v\\/t42\\/123_n.mp4?_nc_cat=1&amp;oe=65","thumb":"https:\\/\\/scontent.fbcdn.net\\/a.jpg"}]})</script>');
+  ok('prévia: acha hd e sd com as barras e o & escapados, hd primeiro, e ignora a imagem', v.length == 2 && v[0] == 'hd_src https://video.fcgh1-1.fna.fbcdn.net/v/t42/123_n.mp4?_nc_cat=1&oe=65' && v[1] == 'sd_src https://video.fcgh1-1.fna.fbcdn.net/v/t42/999_n.mp4?_nc_cat=2&oe=66', v);
+  v = V('x({videoData:[{sd_src_no_ratelimit:"https:\\/\\/video.x.fbcdn.net\\/v\\/a_n.mp4?oe=1",hd_src:"https:\\/\\/video.x.fbcdn.net\\/v\\/b_n.mp4?oe=2"}]})');
+  ok('prévia: chave sem aspas também vale', v.length == 2 && /^hd_src .*b_n\.mp4\?oe=2$/.test(v[0]), v);
+  v = V('<div data-store="{&quot;videoURL&quot;:&quot;https:\\/\\/video.x.fbcdn.net\\/v\\/c_n.mp4?a=1&amp;b=2&quot;}"></div>');
+  ok('prévia: endereço dentro de atributo HTML', v.length == 1 && v[0] == 'videoURL https://video.x.fbcdn.net/v/c_n.mp4?a=1&b=2', v);
+  v = V('"dash_manifest":"\\u003CMPD>\\u003CBaseURL>https:\\/\\/video.x.fbcdn.net\\/v\\/t39\\/v1.mp4?bytes=1\\u003C\\/BaseURL>","playable_url":"https:\\/\\/video.x.fbcdn.net\\/v\\/t42\\/mux.mp4?a=1\\u0026b=2","browser_native_hd_url":"https:\\/\\/video.x.fbcdn.net\\/v\\/t42\\/hd.mp4?z=1"');
+  ok('prévia: o arquivo completo vem antes dos pedaços separados', v.length == 3 && /^browser_native_hd_url /.test(v[0]) && /^playable_url /.test(v[1]) && /^dash .*v1\.mp4/.test(v[2]), v);
+  v = V('{\\"hd_src\\":\\"https:\\\\/\\\\/video.x.fbcdn.net\\\\/v\\\\/deep.mp4?q=1\\"} <video src="https://video.x.cdninstagram.com/v/abc.mp4?x=1&amp;y=2"></video> https://evil.example/x.mp4');
+  ok('prévia: texto escapado duas vezes, vídeo solto na página e endereço de fora recusado', v.length == 2 && v[0] == 'hd_src https://video.x.fbcdn.net/v/deep.mp4?q=1' && v[1] == 'html https://video.x.cdninstagram.com/v/abc.mp4?x=1&y=2', v);
+  ok('prévia vazia ou sem vídeo não quebra', RX.vscan('', okU).length == 0 && RX.vscan(null, okU).length == 0 && RX.vscan('<html><body>oi https://scontent.fbcdn.net/a.jpg</body></html>', okU).length == 0);
+}
 console.log('\n' + nok + ' ok, ' + nfail + ' falhas'); process.exit(nfail ? 1 : 0);

@@ -381,14 +381,49 @@ if(k=='who'){const l=[];for(const a of String(mt.acct||'').split(/[,;\s]+/).filt
 /* v63.154: Raio-x dos Criativos (so leitura) */
 if(k=='crea'){if(!/^\d{4}-\d\d-\d\d$/.test(from||'')||!/^\d{4}-\d\d-\d\d$/.test(to||''))return{ok:false,error:'datas'};const L=[],er=[];let curve=true;for(const a of String(mt.acct||'').split(/[,;\s]+/).filter(Boolean)){try{const r=await SLX.metaCrea(tok,a,from,to,ver);L.push(...r.rows);if(!r.curve)curve=false}catch(e){er.push({acc:String(a).replace(/\D/g,''),error:String(e.message||e)})}}if(!L.length&&er.length)return{ok:false,error:er[0].error,auth:/token|OAuth|session|expired|\b190\b/i.test(er[0].error)};return{ok:true,list:L,curve,errs:er}}
 if(k=='accts')return{ok:true,list:await SLX.metaAccts(tok,ver)};
-if(k=='prev')return{ok:true,url:await SLX.metaPrev(tok,ver,(ids||[])[0])};
+if(k=='prev'){const L=await SLX.metaPrev(tok,ver,(ids||[])[0],1);return{ok:true,url:((L.find(x=>x.f=='INSTAGRAM_REELS')||L[0]||{}).url)||'',list:L}}
 return{ok:false,error:'?'}}catch(e){return{ok:false,error:String(e.message||e)}}});
 /* v63.155: Raio-x: baixar o video do criativo para Downloads, mostrar na pasta e usar um video que ja esta no computador. So arquivos de video; so enderecos da Meta. */
-const RXV=/\.(mp4|mov|m4v|webm)$/i,rxHost=u=>u.protocol=='https:'&&/(^|\.)(fbcdn\.net|facebook\.com|fbsbx\.com)$/i.test(u.hostname)||(/^http:\/\/127\.0\.0\.1[:/]/.test(FBU())&&u.origin==new URL(FBU()).origin);
-ipcMain.handle('rxDl',async(_,{url,name})=>{let f='';try{const u=new URL(String(url));if(!rxHost(u))return{ok:false,error:'endereço não é da Meta'};
+const RXV=/\.(mp4|mov|m4v|webm)$/i,rxHost=u=>u.protocol=='https:'&&/(^|\.)(fbcdn\.net|facebook\.com|fbsbx\.com|cdninstagram\.com)$/i.test(u.hostname)||(/^http:\/\/127\.0\.0\.1[:/]/.test(FBU())&&u.origin==new URL(FBU()).origin);
+ipcMain.handle('rxDl',async(_,{url,name,tmp})=>{let f='';try{const u=new URL(String(url));if(!rxHost(u))return{ok:false,error:'endereço não é da Meta'};if(tmp)return await rxTmp(u,String(name||''));
  const r=await fetch(u.href);if(!r.ok||!r.body)return{ok:false,error:'A Meta recusou o vídeo (erro '+r.status+'). Atualize o Raio-x e tente de novo.'};if((+r.headers.get('content-length')||0)>800*1048576)return{ok:false,error:'vídeo grande demais'};
  f=dlPath(String(name||'Criativo').replace(/\s+/g,' ').trim().slice(0,110)+'.mp4');await require('stream/promises').pipeline(require('stream').Readable.fromWeb(r.body),fs.createWriteStream(f+'.part'));fs.renameSync(f+'.part',f);
  const size=fs.statSync(f).size;if(size<1000){fs.unlinkSync(f);return{ok:false,error:'o arquivo veio vazio'}}return{ok:true,path:f,size}}catch(e){try{if(f&&fs.existsSync(f+'.part'))fs.unlinkSync(f+'.part')}catch{}return{ok:false,error:String(e.message||e)}}});
+/* v63.156: Raio-x: quando a Meta nao entrega o arquivo do video pela API, o endereco dele esta na previa que ela mesma monta para o anuncio. Aqui eu so LEIO essa previa (pagina e pedidos de video) e devolvo os enderecos candidatos; quem toca e a tela. Nada e escrito na Meta. */
+const RXUA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',rxLocal=u=>/^http:\/\/127\.0\.0\.1[:/]/.test(FBU())&&u.origin==new URL(FBU()).origin;
+const rxPrevOk=s=>{try{const u=new URL(String(s));return(u.protocol=='https:'&&/(^|\.)(facebook\.com|fb\.me|fb\.watch|instagram\.com)$/i.test(u.hostname))||rxLocal(u)}catch{return false}};
+const rxVidOk=s=>{try{const u=new URL(String(s));return(u.protocol=='https:'&&/(^|\.)(fbcdn\.net|cdninstagram\.com|fbsbx\.com)$/i.test(u.hostname))||rxLocal(u)}catch{return false}};
+const RXK=require('./rx.js').VK,rxScan=h=>require('./rx.js').vscan(h,rxVidOk);
+/* janela escondida e sem som: abre a previa, deixa o video comecar e anota os enderecos de video que a propria pagina pede */
+function rxSniff(url,ms,cw){return new Promise(res=>{const part='rxp'+Date.now()+Math.random().toString(36).slice(2,6),ses=session.fromPartition(part),got=[],size={w:0,h:0};let w=null,done=false,tm=null,iv=null,t0=Date.now(),polls=0;
+ const add=(u,k)=>{try{const x=new URL(u);x.searchParams.delete('bytestart');x.searchParams.delete('byteend');const h=x.href;if(rxVidOk(h)&&!got.some(g=>g.u==h))got.push({u:h,k})}catch{}};
+ const fin=()=>{if(done)return;done=true;clearTimeout(tm);clearInterval(iv);try{ses.webRequest.onBeforeRequest(null)}catch{}try{if(w&&!w.isDestroyed())w.destroy()}catch{}try{ses.clearStorageData().catch(()=>{})}catch{}res({list:got,size})};
+ try{ses.webRequest.onBeforeRequest((d,cb)=>{try{if(d.resourceType=='media'||/\.(mp4|m4v|mov)(\?|$)/i.test(String(d.url).split('#')[0]))add(d.url,'net')}catch{}cb({})});
+  w=new BrowserWindow({show:false,useContentSize:true,width:cw>=200&&cw<=700?Math.round(cw):420,height:780,webPreferences:{partition:part,sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false,autoplayPolicy:'no-user-gesture-required'}});
+  w.webContents.setAudioMuted(true);w.webContents.setUserAgent(RXUA);w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',(e,u)=>{if(!rxPrevOk(u))e.preventDefault()});w.webContents.on('will-prevent-unload',e=>e.preventDefault());
+  const JS=`(()=>{const o=[];try{for(const v of document.querySelectorAll('video')){for(const s of[v.currentSrc,v.src].concat([...v.querySelectorAll('source')].map(x=>x.src)))if(s&&/^https?:/.test(s))o.push(s);try{v.muted=true;const p=v.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}}catch(e){}
+   try{if(!document.querySelector('video')||!window.__slk){window.__slk=1;const b=document.querySelector('[aria-label*="Play" i],[aria-label*="Reproduzir" i],[aria-label*="Assistir" i],[data-testid*="play" i],[role=button] i[data-visualcompletion],video');if(b)b.click()}}catch(e){}
+   const de=document.documentElement,bd=document.body||de;let hb=0;try{for(const e of bd.children){const r=e.getBoundingClientRect();if(r.width>40&&r.height>20)hb=Math.max(hb,r.bottom+scrollY)}}catch(e){}return{v:o,w:innerWidth,h:Math.round(hb),t:de.outerHTML.slice(0,3e6)}})()`;
+  const poll=async()=>{if(done||!w||w.isDestroyed())return;polls++;let frames=[];try{frames=w.webContents.mainFrame.framesInSubtree}catch{}
+   for(const f of frames.slice(0,8)){try{const r=await f.executeJavaScript(JS);if(done)return;if(r){for(const s of r.v||[])add(s,'tag');for(const c of rxScan(r.t))if(!got.some(g=>g.u==c.u))got.push(c);if(f==w.webContents.mainFrame&&r.w&&r.h){size.w=r.w;size.h=r.h}}}catch{}}
+   const good=got.some(g=>g.k!='dash'),el=Date.now()-t0;if((good&&el>1800)||polls>=8||(polls>=5&&!got.length))fin()};
+  w.webContents.on('did-finish-load',()=>{setTimeout(poll,500);if(!iv)iv=setInterval(poll,1100)});w.webContents.on('did-fail-load',(e,code,desc,u,main)=>{if(main)fin()});
+  tm=setTimeout(fin,ms||10000);w.loadURL(String(url),{userAgent:RXUA}).catch(()=>{})}catch(e){fin()}})}
+ipcMain.handle('rxVid',async(_,{urls,deep,w})=>{try{const L=[],dbg=[],U=[...new Set((Array.isArray(urls)?urls:[]).map(String).filter(rxPrevOk))].slice(0,5);let size=null;if(!U.length)return{ok:true,list:[],dbg:'sem prévia'};
+ const add=a=>{for(const x of a)if(x&&rxVidOk(x.u)&&!L.some(y=>y.u==x.u))L.push({u:x.u,k:x.k})},good=()=>L.some(x=>x.k!='dash');
+ /* 1) o texto da propria previa (rapido) */
+ await Promise.all(U.map(async(url,i)=>{try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),7000),r=await fetch(url,{headers:{'user-agent':RXUA,'accept-language':'pt-BR,pt;q=0.9,en;q=0.8',accept:'text/html,application/xhtml+xml,*/*;q=0.8'},redirect:'follow',signal:c.signal}),t=r.ok?await r.text():'';clearTimeout(tm);const f=rxScan(t);dbg.push('p'+(i+1)+' '+r.status+' '+Math.round(t.length/1024)+'k '+f.length);add(f)}catch(e){dbg.push('p'+(i+1)+' erro')}}));
+ /* 2) a previa aberta de verdade numa janela escondida */
+ if(!good()&&deep!==false){for(const url of U.slice(0,2)){const r=await rxSniff(url,9500,url==U[0]?+w||0:0);dbg.push('j '+r.list.length+(r.size.w?' '+r.size.w+'x'+r.size.h:''));add(r.list);if(!size&&url==U[0]&&r.size.h)size=r.size;if(good())break}}
+ const rank=x=>{const i=RXK.indexOf(x.k);return i>=0?i:x.k=='tag'?20:x.k=='html'?50:x.k=='net'?60:90};L.sort((a,b)=>rank(a)-rank(b));
+ return{ok:true,list:L.slice(0,10),size,dbg:dbg.join(' | ')}}catch(e){return{ok:false,list:[],error:String(e.message||e)}}});
+/* copia de trabalho (pasta temporaria) so para tocar quando o endereco nao toca direto na tela; some sozinha: tudo com mais de 2 dias e apagado */
+const rxTmpDir=()=>{const d=path.join(app.getPath('temp'),'sharklab-raiox');try{fs.mkdirSync(d,{recursive:true})}catch{}return d};
+async function rxTmp(u,key){const d=rxTmpDir();try{for(const n of fs.readdirSync(d)){const f=path.join(d,n);if(Date.now()-fs.statSync(f).mtimeMs>1728e5)fs.unlinkSync(f)}}catch{}
+ const f=path.join(d,crypto.createHash('sha1').update(String(key||u.pathname)).digest('hex').slice(0,20)+'.mp4');if(fs.existsSync(f)&&fs.statSync(f).size>1000)return{ok:true,path:f,url:require('url').pathToFileURL(f).href,size:fs.statSync(f).size,tmp:1};
+ const r=await fetch(u.href,{headers:{'user-agent':RXUA}});if(!r.ok||!r.body)return{ok:false,error:'erro '+r.status};if((+r.headers.get('content-length')||0)>300*1048576)return{ok:false,error:'vídeo grande demais'};
+ try{await require('stream/promises').pipeline(require('stream').Readable.fromWeb(r.body),fs.createWriteStream(f+'.part'));fs.renameSync(f+'.part',f)}catch(e){try{fs.unlinkSync(f+'.part')}catch{}throw e}
+ const size=fs.statSync(f).size;if(size<1000){fs.unlinkSync(f);return{ok:false,error:'o arquivo veio vazio'}}return{ok:true,path:f,url:require('url').pathToFileURL(f).href,size,tmp:1}}
 ipcMain.handle('rxFile',async(_,{k,path:p})=>{try{if(k=='pick'){if(process.env.SL_RX_PICK)p=process.env.SL_RX_PICK;else{const r=await dialog.showOpenDialog(winMain(),{title:'Escolha o vídeo deste criativo',properties:['openFile'],filters:[{name:'Vídeos',extensions:['mp4','mov','m4v','webm']}]});if(r.canceled||!r.filePaths||!r.filePaths[0])return{ok:false};p=r.filePaths[0]}}
  p=String(p||'');if(!p||!RXV.test(p)||!fs.existsSync(p)||!fs.statSync(p).isFile())return{ok:false,gone:1};
  if(k=='show'){shell.showItemInFolder(p);return{ok:true}}

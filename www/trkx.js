@@ -186,13 +186,13 @@
           plays: one(r.video_play_actions), p25: one(r.video_p25_watched_actions), p50: one(r.video_p50_watched_actions), p75: one(r.video_p75_watched_actions), p95: one(r.video_p95_watched_actions), p100: one(r.video_p100_watched_actions), thru: one(r.video_thruplay_watched_actions), avg: one(r.video_avg_time_watched_actions), curve: cv && cv.length >= 6 && cv[0] > 0 ? cv : null } });
       const many = async (ids, fields, extra) => { const o = {}; for (let i = 0; i < ids.length; i += 40) { const j = await jf(G + '?' + new URLSearchParams(Object.assign({ ids: ids.slice(i, i + 40).join(','), fields, access_token: tok }, extra || {}))); Object.assign(o, j || {}) } return o };
       /* o anuncio e o criativo dele */
-      let ads = {}; try { ads = await many(rows.map(r => r.id), 'id,name,status,effective_status,created_time,preview_shareable_link,creative{id,title,body,object_type,video_id,thumbnail_url,image_url,object_story_spec,asset_feed_spec}') } catch (e) { if (auth(e)) throw e }
+      let ads = {}; try { ads = await many(rows.map(r => r.id), 'id,name,status,effective_status,created_time,preview_shareable_link,creative{id,title,body,object_type,video_id,thumbnail_url,image_url,object_story_spec,asset_feed_spec,effective_object_story_id}') } catch (e) { if (auth(e)) throw e }
       const crs = [], vids = [];
       for (const r of rows) { const a = ads[r.id] || {}, cr = a.creative || {}, os = cr.object_story_spec || {}, vd = os.video_data || {}, ld = os.link_data || {}, af = cr.asset_feed_spec || {};
         let link = ''; try { link = (vd.call_to_action && vd.call_to_action.value && vd.call_to_action.value.link) || ld.link || (ld.call_to_action && ld.call_to_action.value && ld.call_to_action.value.link) || ((af.link_urls || [])[0] || {}).website_url || '' } catch (e) { }
         const vid = String(cr.video_id || vd.video_id || ((af.videos || [])[0] || {}).video_id || '');
         r.st = a.status || ''; r.eff = a.effective_status || ''; r.ct = a.created_time || ''; r.prev = a.preview_shareable_link || '';
-        r.cr = { id: String(cr.id || ''), title: String(cr.title || vd.title || ld.name || ((af.titles || [])[0] || {}).text || '').slice(0, 300), body: String(cr.body || vd.message || ld.message || ((af.bodies || [])[0] || {}).text || '').slice(0, 1500), type: cr.object_type || (vid ? 'VIDEO' : ''), vid, th: cr.thumbnail_url || vd.image_url || '', img: cr.image_url || ld.picture || '', link: /^https?:\/\//i.test(link) ? link : '' };
+        r.cr = { id: String(cr.id || ''), title: String(cr.title || vd.title || ld.name || ((af.titles || [])[0] || {}).text || '').slice(0, 300), body: String(cr.body || vd.message || ld.message || ((af.bodies || [])[0] || {}).text || '').slice(0, 1500), type: cr.object_type || (vid ? 'VIDEO' : ''), vid, th: cr.thumbnail_url || vd.image_url || '', img: cr.image_url || ld.picture || '', link: /^https?:\/\//i.test(link) ? link : '', post: /^\d+_\d+$/.test(cr.effective_object_story_id || '') ? cr.effective_object_story_id : '' };
         if (r.cr.id) crs.push(r.cr.id); if (vid) vids.push(vid) }
       /* miniatura maior (a que vem junto e minuscula) */
       try { const T = await many([...new Set(crs)], 'thumbnail_url', { thumbnail_width: '360', thumbnail_height: '640' }); for (const r of rows) { const t = r.cr && T[r.cr.id]; if (t && t.thumbnail_url) r.cr.th = t.thumbnail_url } } catch (e) { }
@@ -201,6 +201,8 @@
       if (uv.length) { try { V = await many(uv, 'id,length,picture,source,permalink_url') } catch (e) { try { V = await many(uv, 'id,length,picture,permalink_url') } catch (e2) { V = {} } } }
       /* o arquivo nao veio pelo video? tenta pela biblioteca de videos da conta (outro caminho oficial que as vezes libera) */
       if (uv.some(v => !(V[v] && V[v].source))) { try { const need = new Set(uv.filter(v => !(V[v] && V[v].source))); let url = G + 'act_' + id + '/advideos?' + new URLSearchParams({ fields: 'id,source,length,picture,permalink_url', limit: '100', access_token: tok }), pages = 0; while (url && need.size && pages++ < 6) { const j = await jf(url); for (const x of j.data || []) if (need.has(String(x.id))) { V[x.id] = Object.assign({}, V[x.id], x, { length: x.length || (V[x.id] || {}).length }); if (x.source) need.delete(String(x.id)) } url = (j.paging && j.paging.next) || null } } catch (e) { } }
+      /* ainda sem o arquivo? o video costuma ser da Pagina: com o token da propria Pagina a Meta libera (so leitura) */
+      if (uv.some(v => !(V[v] && V[v].source))) { try { const need = uv.filter(v => !(V[v] && V[v].source)), pg = await jf(G + 'me/accounts?' + new URLSearchParams({ fields: 'id,access_token', limit: '25', access_token: tok })); for (const p of (pg.data || []).slice(0, 8)) { const left = need.filter(v => !(V[v] && V[v].source)); if (!left.length) break; if (!p.access_token) continue; try { for (let i = 0; i < left.length; i += 40) { const j = await jf(G + '?' + new URLSearchParams({ ids: left.slice(i, i + 40).join(','), fields: 'id,source,length,picture', access_token: p.access_token })); for (const k in j || {}) if (j[k] && j[k].source) V[k] = Object.assign({}, V[k], { source: j[k].source, length: (V[k] || {}).length || j[k].length, picture: (V[k] || {}).picture || j[k].picture }) } } catch (e) { } } } catch (e) { } }
       const okSrc = u => /^https:\/\//i.test(u || '') || (/^http:\/\/127\.0\.0\.1[:/]/.test(FB) && String(u || '').startsWith(FB));   /* a segunda parte so vale nos testes */
       for (const r of rows) { const v = r.cr && r.cr.vid && V[r.cr.vid]; r.vd = v ? { len: num(v.length), pic: v.picture || '', src: okSrc(v.source) ? v.source : '', perm: v.permalink_url || '' } : null }
       return { rows, curve };
@@ -212,10 +214,12 @@
       return out;
     }
     /* previa do anuncio (a propria Meta monta): usada para ver o video quando o arquivo nao e liberado */
-    async function metaPrev(tok, ver, adId) {
-      if (!/^\d{5,25}$/.test(String(adId))) return '';
-      for (const f of ['INSTAGRAM_REELS', 'MOBILE_FEED_STANDARD']) { try { const j = await jf(FB + '/' + (ver ? ver + '/' : '') + adId + '/previews?' + new URLSearchParams({ ad_format: f, access_token: tok })); const m = /src="([^"]+)"/.exec(String(((j.data || [])[0] || {}).body || '')); if (m) { const u = m[1].replace(/&amp;/g, '&'); if (/^https:\/\/([a-z0-9-]+\.)*facebook\.com\//i.test(u)) return u } } catch (e) { } }
-      return '';
+    async function metaPrev(tok, ver, adId, all) {
+      if (!/^\d{5,25}$/.test(String(adId))) return all ? [] : '';
+      const okU = u => /^https:\/\/([a-z0-9-]+\.)*facebook\.com\//i.test(u) || (/^http:\/\/127\.0\.0\.1[:/]/.test(FB) && String(u).startsWith(FB));   /* a segunda parte so vale nos testes */
+      const one = async f => { try { const j = await jf(FB + '/' + (ver ? ver + '/' : '') + adId + '/previews?' + new URLSearchParams({ ad_format: f, access_token: tok })); const b = String(((j.data || [])[0] || {}).body || ''), m = /src="([^"]+)"/.exec(b); if (!m) return null; const u = m[1].replace(/&amp;/g, '&'); if (!okU(u)) return null; const w = /width="?(\d+)/.exec(b), h = /height="?(\d+)/.exec(b); return { f, url: u, w: w ? +w[1] : 0, h: h ? +h[1] : 0 } } catch (e) { return null } };
+      const L = (await Promise.all(['MOBILE_FEED_STANDARD', 'INSTAGRAM_REELS', 'FACEBOOK_REELS_MOBILE'].map(one))).filter(Boolean);
+      return all ? L : ((L.find(x => x.f == 'INSTAGRAM_REELS') || L[0] || {}).url || '');
     }
     return { tiktokRows, metaWho, metaUtm, taboolaRows, googleRows, trkReport, metaRows, metaList, metaSet, metaCopy, metaReach, metaInfo, metaCrea, metaAccts, metaPrev, ordersMerge };
   }

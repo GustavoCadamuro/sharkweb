@@ -203,5 +203,21 @@
     return rows;
   }
 
-  return { retention, drops, metrics, bench, pages, pageKey, analyze, insights, copyText, copyAll, joinSales, nameOf, at, money, pc, sec, BL, REF, ST };
+  /* ---------- v63.156: achar o endereco do arquivo do video dentro do texto da previa que a propria Meta monta ----------
+     A previa traz o endereco escrito de varios jeitos (com barras escapadas, dentro de JSON, dentro de HTML). Devolve os candidatos
+     em ordem: primeiro os que ja vem com som e imagem juntos (hd, depois sd), por ultimo os pedacos separados (dash). So le texto. */
+  const VK = ['browser_native_hd_url', 'playable_url_quality_hd', 'hd_src_no_ratelimit', 'hd_src', 'video_hd_url', 'hd_url', 'browser_native_sd_url', 'playable_url', 'sd_src_no_ratelimit', 'sd_src', 'video_sd_url', 'sd_url', 'video_url', 'videoURL', 'videoUrl', 'video_src', 'src'];
+  function vscan(html, ok) {
+    const out = [], seen = new Set(); let t = String(html || ''); if (t.length > 6e6) t = t.slice(0, 6e6);
+    for (let i = 0; i < 2; i++) t = t.replace(/\\u([0-9a-fA-F]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\\//g, '/').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\\"/g, '"');
+    const put = (u, k) => { u = u.replace(/[)\]}'",;]+$/, ''); if (seen.has(u) || (ok && !ok(u))) return; seen.add(u); out.push({ u, k }) };
+    const re1 = new RegExp('(?:^|[^A-Za-z0-9_])(' + VK.join('|') + ')["\']?\\s*:\\s*"(https?://[^"\\\\\\s<>]+)"', 'g'); let m;   /* a chave vem com ou sem aspas */
+    while ((m = re1.exec(t)) && out.length < 40) if (/\.(mp4|m4v|mov)(\?|$)/i.test(m[2])) put(m[2], m[1]);
+    const re2 = /https?:\/\/[A-Za-z0-9.:-]+\/[^"'\\\s<>]+?\.(?:mp4|m4v|mov)[^"'\\\s<>]*/g;
+    while ((m = re2.exec(t)) && out.length < 60) put(m[0], t.slice(Math.max(0, m.index - 9), m.index) == '<BaseURL>' ? 'dash' : 'html');
+    const rank = x => { const i = VK.indexOf(x.k); return i >= 0 ? i : x.k == 'html' ? 50 : 90 };
+    return out.sort((a, b) => rank(a) - rank(b));
+  }
+
+  return { retention, drops, metrics, bench, pages, pageKey, analyze, insights, copyText, copyAll, joinSales, nameOf, at, money, pc, sec, BL, REF, ST, vscan, VK };
 });
