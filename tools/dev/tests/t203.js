@@ -16,8 +16,8 @@ ok('depois chega tudo certo: gasto 7,50, venda 19, lucro 11,50',await wait("!dd.
 await sl(300);const c0=ckN;await ev("dLoad({force:1});0");await wait('!dd.busy',9000);ok('clicar em Atualizar busca as vendas de novo de verdade',ckN>c0);
 /* simula abrir no dia seguinte: copia guardada e de outro periodo */
 await ev("(()=>{const s=JSON.parse(JSON.stringify(DSM.c)),y=dadd(dtoday(),-1);s.rr=[dadd(y,-1),y,'c','0'].join('|');s.at=Date.now()-864e5;return dsPut('c',s)})().then(()=>0)");
-const p=new Promise(r=>w.webContents.once('did-finish-load',r));w.webContents.reload();await p;await ev("cfg.ck={id:'a',sec:'b'};cfg.mt={tok:'tkn123456',acct:'111'};0");await wait('DSM.ready',3000);
-ok('cópia sobrevive a fechar e abrir',await ev('!!DSM.c&&!!DSM.c.M'));const f0=fbN;t=Date.now();await ev("go('camp');0");const n=await ev("[document.querySelectorAll('.ct tbody tr').length,!!document.querySelector('.cwt')]");ok('dia seguinte: lista na hora, números apagados até chegar o de hoje',n[0]==2&&n[1],JSON.stringify(n)+' '+(Date.now()-t)+' ms');
+const f0=fbN;const p=new Promise(r=>w.webContents.once('did-finish-load',r));w.webContents.reload();await p;await ev("cfg.ck={id:'a',sec:'b'};cfg.mt={tok:'tkn123456',acct:'111'};0");await wait('DSM.ready',3000);
+ok('cópia sobrevive a fechar e abrir',await ev('!!DSM.c&&!!DSM.c.M'));t=Date.now();await ev("go('camp');0");const n=await ev("[document.querySelectorAll('.ct tbody tr').length,!!document.querySelector('.cwt')]");ok('dia seguinte: lista na hora, números apagados até chegar o de hoje',n[0]==2&&n[1],JSON.stringify(n)+' '+(Date.now()-t)+' ms');
 ok('e atualiza sozinho',await wait("!dd.busy&&!dd.stale&&!dd.part&&dd.res&&Math.abs(dd.res.K.profit-11.5)<.01",16000)>=0&&fbN>f0,await ev("JSON.stringify([dd.busy,dd.stale,dd.part,dd.err,dd.res&&dd.res.K.spend,dd.res&&dd.res.K.rev,dd.per,DSM.c&&DSM.c.rr])")+' '+(fbN-f0));
 /* pronta por tras */
 await ev("go('dash');cSnap=null;dsPut('c',null).then(()=>0)");await wait("!dd.busy&&!!dd.res",12000);ok('fica pronta por trás enquanto ele está no Dashboard',await wait("!!DSM.c&&DSM.c.rr.split('|')[1]==dtoday()&&DSM.c.raw.orders.length==1",15000)>=0);

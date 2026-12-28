@@ -30,7 +30,7 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - `usage.js` (21 linhas) v63.84: uso do Claude na semana. Guarda SO o que o proprio Claude informa (rate_limit_event); nunca estima.
 - `viper.js` (179 linhas) v63.115: VIPER 2 — motor puro (sem tela, sem rede): qualifica, pontua, ranqueia e aprende.
 - `vz.js` (106 linhas) v63.77: reconhecimento de voz no proprio PC (whisper.cpp), com pontuacao. Baixa uma vez (programa + modelo) e 
-- `index.html` (6925 linhas) tela inteira do app (CSS + HTML + 1 script grande). O celular e gerado a partir dele por `tools/port.py` (www/)
+- `index.html` (6940 linhas) tela inteira do app (CSS + HTML + 1 script grande). O celular e gerado a partir dele por `tools/port.py` (www/)
 - `../mobile/m-core.js` camada do celular (mesma `api` do desktop); `m-ui.js`, `boot.js`, `speed.js`, `sw.js`
 
 ## Secoes do index.html (marcadores)
@@ -82,27 +82,27 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - 4864: v63: lixeira (30 dias) e backup
 - 4946: v61: Ver minhas modificações (celular)
 - 4978: Dashboard
-- 5064: v63.157: busca rapida (Ctrl+K, so PC): digita o nome de uma tela, pagina ou produto e pula
-- 5076: v63.157: carregamento honesto: o botao diz o que ainda esta buscando; depois, passando o m
-- 5128: Vendas por horário (v63.55): bloco com período e produto próprios
-- 5162: v63.146: VENDAS (quem comprou, quem gerou Pix e nao pagou, reembolsos). So le a Cakto
-- 5483: v63.53: Campanhas (status real, metricas escolhidas, desfazer)
-- 5582: v63.57: desativadas hoje, seleção em lote, escudo
-- 5735: v63.62: codigo de rastreio das campanhas (copiar e colar nos anuncios)
-- 5764: v63.65: Verificar UTM — quais campanhas estao com o codigo colado certo nos anuncios
-- 5937: v63.50: tela Campanhas, v63.49: dashboard novo + mapa de calor + rastreamento de vendas (U
-- 6028: Ponte com o Claude (plano Pro, sem chave de API)
-- 6048: Página inteira: copiar o código e aplicar trocas (v55)
-- 6060: v63.14: Criar Upsell / Downsell (só gera e copia o prompt)
-- 6149: Funis
-- 6202: v63.8: Produtos (pastas de páginas por produto; só organização)
-- 6217: v63.33: trocar de página do mesmo produto sem sair do editor
-- 6227: v63.73: Copiar funil (páginas do produto num código só, para mandar ao Claude como referên
-- 6247: v63.73: Fixar, Duplicar e arrastar (Produtos e Páginas)
-- 6290: v63.30: Criar funil (cola o código do Claude → produto + páginas + funil ligado)
-- 6797: v63.152: Guarda. Confere sozinha (so le) se as paginas no ar e os links dos anuncios conti
-- 6882: v63.95: Meus elementos, modelos e referências do Nexo (biblioteca global, vale para todos 
+- 5078: v63.157: busca rapida (Ctrl+K, so PC): digita o nome de uma tela, pagina ou produto e pula
+- 5090: v63.157: carregamento honesto: o botao diz o que ainda esta buscando; depois, passando o m
+- 5142: Vendas por horário (v63.55): bloco com período e produto próprios
+- 5176: v63.146: VENDAS (quem comprou, quem gerou Pix e nao pagou, reembolsos). So le a Cakto
+- 5497: v63.53: Campanhas (status real, metricas escolhidas, desfazer)
+- 5596: v63.57: desativadas hoje, seleção em lote, escudo
+- 5749: v63.62: codigo de rastreio das campanhas (copiar e colar nos anuncios)
+- 5778: v63.65: Verificar UTM — quais campanhas estao com o codigo colado certo nos anuncios
+- 5951: v63.50: tela Campanhas, v63.49: dashboard novo + mapa de calor + rastreamento de vendas (U
+- 6042: Ponte com o Claude (plano Pro, sem chave de API)
+- 6062: Página inteira: copiar o código e aplicar trocas (v55)
+- 6074: v63.14: Criar Upsell / Downsell (só gera e copia o prompt)
+- 6163: Funis
+- 6216: v63.8: Produtos (pastas de páginas por produto; só organização)
+- 6231: v63.33: trocar de página do mesmo produto sem sair do editor
+- 6241: v63.73: Copiar funil (páginas do produto num código só, para mandar ao Claude como referên
+- 6261: v63.73: Fixar, Duplicar e arrastar (Produtos e Páginas)
+- 6304: v63.30: Criar funil (cola o código do Claude → produto + páginas + funil ligado)
+- 6812: v63.152: Guarda. Confere sozinha (so le) se as paginas no ar e os links dos anuncios conti
+- 6897: v63.95: Meus elementos, modelos e referências do Nexo (biblioteca global, vale para todos 
 
 ## Linhas gigantes (mais de 6000 caracteres)
 
-114 (6k), 1231 (7k), 1237 (11k), 5611 (121k)
+114 (6k), 1231 (7k), 1237 (11k), 5625 (121k)
