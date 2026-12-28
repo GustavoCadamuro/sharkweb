@@ -190,6 +190,26 @@ module.exports=function setup(ipcMain,H){
       if(!t)return{ok:false,error:'Não ouvi fala neste vídeo (pode ser só música).'};const ss=t.split(/(?<=[.!?…])\s+/),pa=[];for(let i=0;i<ss.length;i+=3)pa.push(ss.slice(i,i+3).join(' '));return{ok:true,text:pa.join('\n\n'),dur:pr.dur}}
     return{ok:false,error:'Pedido inválido.'}}catch(x){return{ok:false,error:String(x&&x.message||x)}}});
 
+  /* ---------- v63.157: Raio-x dos Criativos: a fala do video, palavra por palavra com o tempo. So roda quando ele clica em Transcrever.
+     Fica guardada numa pasta do app (uma por video) para nao transcrever de novo. So le o arquivo: nada sai do computador. ---------- */
+  const RXT=()=>path.join(H.userData(),'raiox-fala'),rxtF=k=>path.join(RXT(),String(k)+'.json');
+  ipcMain.handle('rx:txt',async(e,{key,file,get,del})=>{try{
+    if(!/^[\w-]{3,60}$/.test(String(key||'')))return{ok:false,error:'Pedido inválido.'};const kf=rxtF(key);
+    if(del){try{fs.rmSync(kf,{force:true})}catch{}return{ok:true}}
+    if(get){try{const d=JSON.parse(fs.readFileSync(kf,'utf8'));return{ok:true,data:d&&Array.isArray(d.words)?d:null}}catch{return{ok:true,data:null}}}
+    if(!ffOk())return{ok:false,need:'ffmpeg'};if(!(H.vz&&H.vz.ready()))return{ok:false,need:'voz'};
+    if(typeof file!='string'||!MEDIA.test(file)||!fs.existsSync(file))return{ok:false,error:'Não achei o arquivo do vídeo.'};
+    const pr=await probe(file);if(!pr||!pr.audio)return{ok:false,error:'Este vídeo não tem som (sem fala para transcrever).'};
+    const tag='sl-rx-'+Date.now(),wav=path.join(H.vz.tmp(),tag+'.wav'),of=path.join(H.vz.tmp(),tag),wc=e.sender;
+    const r0=await ff(['-y','-i',file,'-vn','-ac','1','-ar','16000','-c:a','pcm_s16le',wav]);if(!r0.ok)return{ok:false,error:'Não consegui ler o som do vídeo.'};
+    const r=await H.vz.run(['-f',wav,'-oj','-of',of,'-ml','1','-sow','-np','-pp','--prompt','Professor, slides, aulas, apostilas, provas, robótica, informática, programação. Clique em Saiba mais.'],{timeout:900000,onPct:p=>{try{if(!wc.isDestroyed())wc.send('rx:txtp',{key,pct:p})}catch{}}});
+    try{fs.rmSync(wav,{force:true})}catch{}
+    let words=[];try{const jj=JSON.parse(fs.readFileSync(of+'.json','utf8'));words=(jj.transcription||[]).map(x=>({t:H.vz.fixTerms(String(x.text||'').trim()),a:(x.offsets&&x.offsets.from||0)/1000,b:(x.offsets&&x.offsets.to||0)/1000})).filter(x=>x.t&&!/^[\[(].*[\])]$/.test(x.t))}catch{}
+    try{fs.rmSync(of+'.json',{force:true})}catch{}
+    if(!words.length)return{ok:false,error:r&&r.ok?'Não ouvi fala neste vídeo (pode ser só música).':(r&&r.error)||'Não consegui transcrever.'};
+    const data={v:1,at:Date.now(),dur:pr.dur||0,words};try{fs.mkdirSync(RXT(),{recursive:true});fs.writeFileSync(kf,JSON.stringify(data))}catch{}
+    return{ok:true,data}}catch(x){return{ok:false,error:String(x&&x.message||x)}}});
+
   /* ---------- v63.84: editor manual (ondas do audio + exportar a linha do tempo) ---------- */
   /* ---------- v63.120: Vortex · Converter arquivos (vai direto para Downloads) ---------- */
   ipcMain.handle('av:convert',async(e,{file,fmt,id})=>{try{

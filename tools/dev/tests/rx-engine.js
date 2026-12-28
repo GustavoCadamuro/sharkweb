@@ -74,4 +74,15 @@ ok('texto nunca tem "undefined" nem "NaN"', !/undefined|NaN/.test(T + TA + RX.co
   ok('prévia: texto escapado duas vezes, vídeo solto na página e endereço de fora recusado', v.length == 2 && v[0] == 'hd_src https://video.x.fbcdn.net/v/deep.mp4?q=1' && v[1] == 'html https://video.x.cdninstagram.com/v/abc.mp4?x=1&y=2', v);
   ok('prévia vazia ou sem vídeo não quebra', RX.vscan('', okU).length == 0 && RX.vscan(null, okU).length == 0 && RX.vscan('<html><body>oi https://scontent.fbcdn.net/a.jpg</body></html>', okU).length == 0);
 }
+/* v63.157: a fala do video em frases, ligada a retencao */
+{ const W = [['Professor', 0, .5], ['de', .5, .6], ['Robótica,', .6, 1.2], ['já', 1.3, 1.45], ['imaginou', 1.45, 2], ['ter', 2, 2.2], ['centenas', 2.2, 2.8], ['de', 2.8, 2.9], ['slides', 2.9, 3.4], ['prontos?', 3.4, 4], ['São', 4.6, 4.8], ['mais', 4.8, 5], ['de', 5, 5.1], ['500', 5.1, 5.7], ['slides', 5.7, 6.2], ['organizados', 6.2, 7], ['por', 7, 7.2], ['tema', 7.2, 7.8], ['.', 7.8, 7.8], ['Clique', 9, 9.4], ['em', 9.4, 9.5], ['Saiba', 9.5, 9.9], ['mais', 9.9, 10.4]].map(x => ({ t: x[0], a: x[1], b: x[2] }));
+  const ph = RX.phrases(W), R = { unit: 's', pts: [100, 58, 44, 38, 34, 31, 29, 22, 20, 19, 18].map((v, t) => ({ t, v: v / 100 })) }, T = RX.talk(ph, R, { cliff: { a: 6, b: 7 } });
+  ok('fala: fecha a frase no ponto, junta o ponto solto na palavra e a última frase sem ponto também entra', ph.length == 3 && ph[0].t == 'Professor de Robótica, já imaginou ter centenas de slides prontos?' && ph[1].t == 'São mais de 500 slides organizados por tema.' && ph[1].a == 4.6 && ph[2].t == 'Clique em Saiba mais' && ph[2].b == 10.4, ph);
+  ok('fala: frase da maior queda marcada, gancho = o que começa antes de 3 s, e quantos assistiam em cada ponta', T.cliff && T.cliff.t == ph[1].t && T.list[0].tag == 'hook' && T.list[1].tag == 'cliff' && T.list[2].tag == '' && T.list[0].v0 == 1 && Math.abs(T.list[0].v1 - .34) < 1e-9 && T.hook == ph[0].t, T.list);
+  const T2 = RX.talk(ph, R, { cliff: { a: 8, b: 8.8 } }), T3 = RX.talk(ph, { unit: '%', pts: [] }, {});
+  ok('fala: queda num silêncio vale a frase que acabou antes; sem curva não marca nada e não quebra', T2.cliff && T2.cliff.t == ph[1].t && !T3.cliff && T3.list.length == 3 && T3.list.every(p => p.v0 == null));
+  const long = RX.phrases(Array.from({ length: 40 }, (_, i) => ({ t: 'palavra' + (i % 10 == 9 ? ',' : ''), a: i * .3, b: i * .3 + .28 })));
+  ok('fala: frase comprida sem ponto é quebrada na vírgula (nunca passa de 16 palavras)', long.length >= 3 && long.every(p => p.t.split(' ').length <= 16), long.map(p => p.t.split(' ').length));
+  ok('fala: copy para copiar em parágrafos, e lista vazia não quebra', RX.talkText(ph) == ph.map(p => p.t).join(' ') && RX.talkText([]) == '' && RX.phrases(null).length == 0);
+}
 console.log('\n' + nok + ' ok, ' + nfail + ' falhas'); process.exit(nfail ? 1 : 0);

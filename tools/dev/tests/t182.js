@@ -71,4 +71,5 @@ ok('Vortex em modo modelar',!!lm&&/MODO MODELAR/.test(lm.sys));
 const saved=JSON.parse(fs.readFileSync(UD+'/adlib.json','utf8'));
 ok('tudo salvo em disco',saved.v2&&saved.v2.likes.length==1&&saved.v2.vfav.length==1&&Object.keys(saved.v2.kwst).length>=3);
 ok('sem erros no console',!errs.length,JSON.stringify(errs).slice(0,400));
+if(process.env.SHOT){try{await ev("go('adl');0");w.setSize(1600,1000);await sl(1200);require('fs').writeFileSync('/tmp/rx/vp1.png',(await w.webContents.capturePage()).toPNG());await ev("(document.querySelector('#main .pad')||document.querySelector('#main')).scrollTop=700;0");await sl(500);require('fs').writeFileSync('/tmp/rx/vp1b.png',(await w.webContents.capturePage()).toPNG())}catch(e){console.log('SHOT '+e)}}
 }catch(e){console.log('ERR',e)}app.exit(0)});

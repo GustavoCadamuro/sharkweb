@@ -203,6 +203,32 @@
     return rows;
   }
 
+  /* ---------- v63.157: a fala do video em frases, cada uma com o seu tempo ----------
+     Recebe as palavras do reconhecimento de voz [{t,a,b}] (a e b em segundos). Fecha a frase no ponto final, numa pausa longa, ou
+     numa virgula quando ela ja esta comprida. Nunca inventa texto: so junta o que foi ouvido. */
+  function phrases(words) {
+    const W = (words || []).filter(w => w && String(w.t || '').trim()).map(w => ({ t: String(w.t).trim(), a: num(w.a), b: num(w.b) })), out = []; let cur = null;
+    const close = () => { if (cur) { out.push({ a: rnd(cur.a, 2), b: rnd(cur.b, 2), t: cur.t.replace(/\s+([,.;:!?…])/g, '$1').trim() }); cur = null } };
+    for (let i = 0; i < W.length; i++) {
+      const w = W[i], nx = W[i + 1];
+      if (!cur) cur = { a: w.a, b: w.b, t: w.t, n: 1 }; else { cur.t += ' ' + w.t; cur.b = Math.max(cur.b, w.b); cur.n++ }
+      const gap = nx ? nx.a - w.b : 9, end = /[.!?…]["')\]]?$/.test(w.t), comma = /[,;:]$/.test(w.t);
+      if (end || gap >= .7 || (cur.n >= 9 && (comma || gap >= .3)) || cur.n >= 16) close();
+    }
+    close(); return out;
+  }
+  /* liga cada frase a retencao: quantos ainda assistiam quando ela comecou e quando terminou; marca a frase da maior queda e as do comeco (gancho) */
+  function talk(ph, R, D) {
+    const P = (R && R.pts) || [], ok = P.length > 1 && R.unit == 's', mx = ok ? P[P.length - 1].t : 0, ov = (p, a, b) => Math.max(0, Math.min(p.b, b) - Math.max(p.a, a));
+    const L = (ph || []).map(p => { const o = { a: p.a, b: p.b, t: p.t, v0: null, v1: null, lost: null, tag: '' }; if (ok && p.a <= mx) { o.v0 = at(P, Math.min(p.a, mx)); o.v1 = at(P, Math.min(p.b, mx)); if (o.v0 > 0 && o.v1 != null) o.lost = rnd(Math.max(0, (o.v0 - o.v1) / o.v0), 3) } return o });
+    let ci = -1;
+    if (ok && D && D.cliff) { let best = 0; L.forEach((p, i) => { const k = ov(p, D.cliff.a, D.cliff.b); if (k > best + 1e-9) { best = k; ci = i } }); if (ci < 0) for (let i = L.length - 1; i >= 0; i--) if (L[i].b <= D.cliff.a + .01) { ci = i; break } }   /* queda num silencio: vale a frase que acabou logo antes */
+    L.forEach((p, i) => { p.tag = i == ci ? 'cliff' : p.a < 3 ? 'hook' : '' });
+    return { list: L, cliff: ci >= 0 ? L[ci] : null, hook: L.filter(p => p.a < 3).map(p => p.t).join(' ') };
+  }
+  /* a copy falada, pronta para copiar: paragrafos de ate 3 frases */
+  function talkText(ph) { const o = []; let c = [], n = 0; for (const p of ph || []) { c.push(p.t); if (/[.!?…]["')\]]?$/.test(p.t)) n++; if (n >= 3) { o.push(c.join(' ')); c = []; n = 0 } } if (c.length) o.push(c.join(' ')); return o.join('\n\n') }
+
   /* ---------- v63.156: achar o endereco do arquivo do video dentro do texto da previa que a propria Meta monta ----------
      A previa traz o endereco escrito de varios jeitos (com barras escapadas, dentro de JSON, dentro de HTML). Devolve os candidatos
      em ordem: primeiro os que ja vem com som e imagem juntos (hd, depois sd), por ultimo os pedacos separados (dash). So le texto. */
@@ -219,5 +245,5 @@
     return out.sort((a, b) => rank(a) - rank(b));
   }
 
-  return { retention, drops, metrics, bench, pages, pageKey, analyze, insights, copyText, copyAll, joinSales, nameOf, at, money, pc, sec, BL, REF, ST, vscan, VK };
+  return { retention, drops, metrics, bench, pages, pageKey, analyze, insights, copyText, copyAll, joinSales, nameOf, at, money, pc, sec, BL, REF, ST, vscan, VK, phrases, talk, talkText };
 });
