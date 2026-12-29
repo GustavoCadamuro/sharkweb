@@ -9,7 +9,7 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - `acut.js` (105 linhas) Corte de fala natural: segue as regras da skill "audio".
 - `adl.js` (118 linhas) v63.80: Biblioteca de Anuncios do Facebook dentro do Shark Lab.
 - `agent.js` (564 linhas) 
-- `apex.js` (604 linhas) Apex: gestor de trafego do Shark Lab. Motor unico (celular, computador e nuvem).
+- `apex.js` (633 linhas) Apex: gestor de trafego do Shark Lab. Motor unico (celular, computador e nuvem).
 - `apexcloud.js` (149 linhas) Apex na nuvem (GitHub Actions). Roda a cada hora, mesmo com o computador desligado.
 - `apexio.js` (53 linhas) Apex: leitura de dados (Facebook + Cakto) e acoes, fora do app. Usado pela nuvem.
 - `apexlearn.js` (258 linhas) Apex aprendendo (v63.154). Motor puro: nao conhece tela nem rede e NUNCA decide nem mexe em campanha.

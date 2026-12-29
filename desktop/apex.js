@@ -2,7 +2,9 @@
    Nao conhece tela nem rede: recebe dados, decide, confere e manda executar por io.
    v63.147: a meia-noite tudo volta ao orcamento inicial (mem.base), mesmo o que o dono mudou de dia.
    v63.151: o inicial e FIXO (cfg.init, R$ 15 para todas). O que ele muda das 23h as 6h vale so ate a proxima meia-noite (base.kv/kd) e nunca vira o inicial.
-   v63.88: escada de aumento, teto, mudanca manual, diminuir, SEM UTM e modo "so observar". */
+   v63.88: escada de aumento, teto, mudanca manual, diminuir, SEM UTM e modo "so observar".
+   v63.159 (pedido dele 28/12): (1) NUNCA escreve um orcamento sem conferir, na hora, que o valor no Facebook ainda e o que ele leu (ele baixou de 620 para 400 e, no mesmo minuto, o Apex gravou 715 em cima);
+   (2) diminuir pelo que aconteceu nas ultimas ~2 horas: sem venda e com prejuizo corta mais, com venda e prejuizo corta menos, sem muito prejuizo nao mexe. */
 (function (root, factory) { if (typeof module == 'object' && module.exports) module.exports = factory(); else root.APX = factory(); })(typeof self != 'undefined' ? self : this, function () {
   const TZ = 'America/Sao_Paulo', H = 3600e3;
   const DEF = {
@@ -13,6 +15,7 @@
     init: 15,                       /* orcamento inicial de todas as campanhas: para onde voltam a meia-noite */
     small: 60, mid: 120, high: 100, minBud: 10, refMax: 0.2,
     winH: 3, winMin: 45, cut: .2, askH: 2, graceH: 3,
+    dnH: 2, dnMax: 4, dnMin: 30, dnRate: .3, dnCut: .15, dnCut2: .3,   /* diminuir: janela de 2 h (ate 4 h se gastou pouco), minimo gasto na janela, prejuizo minimo (30% do gasto), corte leve e corte maior */
     reset: { h: 23, m: 30 }, night: { h: 21, m: 30 },   /* reset: daqui ate a meia-noite nada aumenta (a volta ao inicial e as 00:00) */
     fin: { fees: 1, tax: 0, cost: 0 },
     locked: {}, morning: 8, review: 1
@@ -38,7 +41,7 @@
     o.fin = Object.assign({}, DEF.fin, c.fin || {});
     o.lim = c.lim && typeof c.lim == 'object' ? c.lim : {};
     o.locked = c.locked && typeof c.locked == 'object' ? c.locked : {};
-    o.reset = DEF.reset; o.night = DEF.night;
+    o.reset = DEF.reset; o.night = DEF.night; for (const k of ['dnH', 'dnMax', 'dnMin', 'dnRate', 'dnCut', 'dnCut2']) o[k] = DEF[k];
     o.observe = c.observe === false ? false : true;   /* sem dizer nada, so observa */
     const pos = (k, d) => { o[k] = num(o[k]) > 0 ? num(o[k]) : d };
     pos('init', DEF.init); pos('cpaMax', DEF.cpaMax); pos('cpcMax', DEF.cpcMax); pos('cpcGreat', DEF.cpcGreat); pos('cpcVery', DEF.cpcVery); if (o.cpcVery < o.cpcGreat) o.cpcVery = o.cpcGreat; pos('cpcOk', DEF.cpcOk); pos('small', DEF.small); pos('mid', DEF.mid); pos('high', DEF.high); pos('winMin', DEF.winMin); pos('icRate', DEF.icRate);
@@ -138,10 +141,26 @@
   function ownStep(a, b, cfg, n) { let l = [a]; for (let i = 0; i < Math.min(n, 6) && l.length; i++) { l = [...new Set([].concat(...l.map(x => steps(x, cfg))))].filter(x => x <= b + 1); if (l.some(x => Math.abs(x - b) <= 1)) return true } return false }
   /* ---------- prejuizo das ultimas horas (fotos tiradas a cada checagem) ---------- */
   function winOf(mem, c, now, cfg) {
-    const arr = (mem.snap && mem.snap[c.cid]) || [], today = spDay(now); let b = null;
-    for (const s of arr) if (s.d == today && now - s.t >= (cfg.winH - .5) * H && (!b || s.t > b.t)) b = s;
-    if (!b) return null;
-    return { sp: c.T.spend - b.sp, pf: c.T.profit - b.pf, h: (now - b.t) / H };
+    /* a foto mais nova com pelo menos (dnH - 0,5) h; se nesse tempo gastou pouco, volta ate dnMax horas. Nunca usa foto de antes do ultimo corte nem de antes de voce mexer. */
+    const arr = (mem.snap && mem.snap[c.cid]) || [], today = spDay(now), lo = (cfg.dnH - .5) * H, hi = cfg.dnMax * H, mn = mem.man && mem.man[c.cid], cutAt = Math.max(num(mem.downAt && mem.downAt[c.cid]), mn ? num(mn.at) : 0); let b = null, first = null;
+    for (const s of arr.slice().sort((x, y) => y.t - x.t)) { const age = now - s.t; if (s.d != today || age < lo || age > hi || s.t < cutAt) continue; if (!first) first = s; if (c.T.spend - s.sp >= cfg.dnMin) { b = s; break } }
+    b = b || first; if (!b) return null;
+    return { sp: c.T.spend - b.sp, pf: c.T.profit - b.pf, h: (now - b.t) / H, mn: c.ord.filter(o => o.main && o.t > b.t).length, fb: b.fb == null ? 0 : Math.max(0, num(c.T.fbp) - num(b.fb)) };
+  }
+  /* ---------- diminuir (v63.159): orcamento alto que nas ultimas horas gastou e deu prejuizo de verdade ----------
+     Sem muito prejuizo (menos de 30% do que gastou na janela ou menos que o custo de uma venda): nao mexe.
+     Prejuizo COM venda na janela: corte leve (15%). Prejuizo SEM nenhuma venda na janela: corte maior (30%).
+     Nunca: com venda na ultima hora, com venda que so o Facebook marcou na janela (o lucro pode estar contado a menos), mais de um corte a cada dnH horas, abaixo do dobro do inicial. */
+  function downPlan(mem, c, now, cfg) {
+    if (!(c.db > cfg.high) || now - num(mem.downAt && mem.downAt[c.cid]) <= cfg.dnH * H) return null;
+    const w = winOf(mem, c, now, cfg); if (!w || w.sp < cfg.dnMin) return null;
+    const loss = -w.pf; if (!(loss >= cfg.cpaMax && loss >= w.sp * cfg.dnRate)) return null;
+    if (w.fb > w.mn) return null;
+    const lastSale = c.ord.reduce((q, o) => o.main && o.t > q ? o.t : q, 0); if (now - lastSale <= H) return null;
+    const pct = w.mn == 0 ? cfg.dnCut2 : cfg.dnCut, ob = mem.base[c.cid] ? num(mem.base[c.cid].v) : mem.orig[c.cid] ? num(mem.orig[c.cid].base) : 0, floor = Math.max(cfg.minBud, 2 * ob), to = Math.max(r5(c.db * (1 - pct)), floor);
+    if (!(to < c.db)) return null;
+    const hs = w.h < 1.75 ? 'última hora e meia' : 'últimas ' + Math.round(w.h) + ' horas';
+    return { to, pct, w, why: 'Na' + (w.h < 1.75 ? ' ' : 's ') + hs + ' gastou ' + brl(w.sp) + ' e deu prejuízo de ' + brl(loss) + (w.mn ? ', com ' + w.mn + ' venda' + (w.mn > 1 ? 's' : '') + ': dei uma reduzida leve de ' : ', sem nenhuma venda: reduzi ') + Math.round(pct * 100) + '%. Se vender de novo, volto a subir aos poucos.' };
   }
 
   /* ---------- quanto aumentar a cada venda ---------- */
@@ -209,13 +228,10 @@
         if (c.db <= 0) { idle[c.cid] = 'Sem orçamento diário para eu mexer.'; continue }
         if (late) { idle[c.cid] = 'Depois das 23h30 não aumento nada: à meia-noite o orçamento volta ao inicial.'; continue }
         const pr = B.prods[p] || { refRate: 0 };
-        /* 3. diminuir: orcamento alto com prejuizo nas ultimas horas */
+        /* 3. diminuir: orcamento alto que nas ultimas ~2 horas deu prejuizo (regra em downPlan) */
         if (c.db > cfg.high && !grace && !fbGap) {
-          const w = winOf(mem, c, now, cfg), lastSale = c.ord.reduce((q, o) => o.main && o.t > q ? o.t : q, 0);
-          if (w && w.sp >= cfg.winMin && w.pf < 0 && (T.main == 0 || T.cpa > cfg.cpaMax) && now - lastSale > H && now - (mem.downAt[c.cid] || 0) > cfg.winH * H) {
-            const ob = mem.base[c.cid] ? num(mem.base[c.cid].v) : mem.orig[c.cid] ? num(mem.orig[c.cid].base) : 0, floor = Math.max(cfg.minBud, 2 * ob), to = Math.max(r5(c.db * (1 - cfg.cut)), floor);
-            if (to < c.db) { out.push(Object.assign({ type: 'down', from: c.db, to, why: 'Nas últimas ' + Math.round(w.h) + ' horas gastou ' + brl(w.sp) + ' e deu prejuízo de ' + brl(-w.pf) + ', e o dia custa ' + (T.main ? brl(T.cpa) + ' por venda (o limite é ' + brl(cfg.cpaMax) + ')' : 'sem nenhuma venda') + '. Diminuí ' + Math.round(cfg.cut * 100) + '%.' }, base)); continue }
-          }
+          const dn = downPlan(mem, c, now, cfg);
+          if (dn) { out.push(Object.assign({ type: 'down', from: c.db, to: dn.to, why: dn.why }, base)); continue }
         }
         /* 4. aumentar a cada venda nova */
         const ls = mem.lastScale[c.cid], baseT = Math.max(ls ? ls.at : 0, lr);
@@ -286,7 +302,7 @@
       if (a.nums && !near(T.spend, a.nums.spend, 3) && T.spend < a.nums.spend) pb.push('O gasto agora (' + brl(T.spend) + ') não bate com o que eu li antes (' + brl(a.nums.spend) + ').');
     }
     if (a.type == 'scale' || a.type == 'dup') {
-      if (!near(c.db, a.from, 1)) pb.push('O orçamento atual (' + brl(c.db) + ') mudou desde que decidi (' + brl(a.from) + ').');
+      if (Math.abs(num(c.db) - num(a.from)) > 1) pb.push('O orçamento atual (' + brl(c.db) + ') mudou desde que decidi (' + brl(a.from) + ').');
       if (a.type == 'scale' && num(a.to) > num(a.from) * 2 + 1) pb.push('O aumento passa de 2x.');
       { const mn = mem.man && mem.man[a.cid]; if (a.type == 'scale' && mn && (mn.k == 'budget' || mn.k == 'night') && num(mn.to) < num(mn.from) && !c.ord.some(o => o.main && o.t > mn.at)) pb.push('Você baixou o orçamento e não entrou venda nova depois: respeito sua decisão.') }
       if (a.type == 'scale' && a.baseT != null && c.ord.filter(o => o.t > a.baseT && o.main).length < 1 && !(a.fbBase != null && T.fbp - a.fbBase >= 1)) pb.push('Não há venda nova desde o último ajuste.');
@@ -294,9 +310,8 @@
       if (a.type == 'dup') { if (T.main < 2) pb.push('Faltam vendas para provar (' + T.main + ').'); if (T.profit <= 0) pb.push('Hoje não está dando lucro.'); if (T.cpa > cfg.cpaMax * 1.05) pb.push('O CPA subiu para ' + brl(T.cpa) + '.') }
     }
     if (a.type == 'down') {
-      if (!near(c.db, a.from, 1)) pb.push('O orçamento atual mudou.');
-      const w = winOf(mem, c, now, cfg); if (!w || w.pf >= 0 || w.sp < cfg.winMin) pb.push('O prejuízo das últimas horas não se confirmou.');
-      const ls = c.ord.reduce((q, o) => o.main && o.t > q ? o.t : q, 0); if (now - ls <= H) pb.push('Entrou venda na última hora.');
+      if (Math.abs(num(c.db) - num(a.from)) > 1) pb.push('O orçamento atual (' + brl(c.db) + ') mudou desde que decidi (' + brl(a.from) + ').');
+      else { const mn = mem.man[a.cid]; if (mn && now - mn.at < cfg.graceH * H) pb.push('Você mexeu na campanha há pouco.'); const dn = downPlan(mem, c, now, cfg); if (!dn) pb.push('O prejuízo das últimas horas não se confirmou.'); else if (Math.abs(dn.to - num(a.to)) > 1) pb.push('Com os números de agora o corte seria outro.') }
     }
     if (num(a.to) > cfg.ask && !a.approved && (a.type == 'scale' || a.type == 'dup' || a.type == 'react')) pb.push('Passa do teto de ' + brl(cfg.ask) + ' e você ainda não autorizou.');
     return { ok: !pb.length, problems: pb };
@@ -373,7 +388,9 @@
     L.push('Campanha que está vendendo hoje eu nunca desativo, nem por CPC.');
     L.push('Criativo novo (1º dia): com qualquer finalização de compra ele testa mais um dia. Só desativo se gastar ' + b(c.cpaMax) + ' inteiros sem nenhuma finalização de compra; nunca antes disso.');
     L.push('Se o CPC passa de ' + b(c.cpcMax) + ' sem nenhuma venda ontem nem hoje, eu desativo.');
-    L.push('Orçamento acima de ' + n0(c.high) + ': se nas últimas 3 horas gastou ao menos ' + n0(c.winMin) + ' com prejuízo e o dia custa mais de ' + b(c.cpaMax) + ' por venda, eu diminuo ' + Math.round(c.cut * 100) + '%, no máximo uma vez a cada 3 horas, e nunca abaixo do dobro do inicial.');
+    L.push('Orçamento acima de ' + n0(c.high) + ': eu olho as últimas ' + c.dnH + ' horas (até ' + c.dnMax + ' se gastou pouco). Se gastou ao menos ' + n0(c.dnMin) + ' e deu prejuízo de verdade (mais de ' + Math.round(c.dnRate * 100) + '% do que gastou e mais de ' + b(c.cpaMax) + '), eu dou uma reduzida: ' + Math.round(c.dnCut * 100) + '% se teve venda, ' + Math.round(c.dnCut2 * 100) + '% se não teve nenhuma. Sem muito prejuízo, ou com venda na última hora, eu deixo como está. No máximo um corte a cada ' + c.dnH + ' horas, e nunca abaixo do dobro do inicial.');
+    L.push('Quando você baixa o orçamento, o seu valor vira a referência: só subo de novo com venda nova, e um pouco, a partir do valor que você pôs.');
+    L.push('Logo antes de gravar qualquer orçamento eu confiro no Facebook o valor daquele instante. Se alguém mexeu enquanto eu decidia, eu cancelo e não gravo nada por cima.');
     L.push('Se você mudar o orçamento na mão durante o dia, eu respeito até a meia-noite, anoto no Histórico e espero 3 horas antes de julgar de novo.');
     L.push('Campanha sem UTM eu não mexo. Ela aparece marcada com "SEM UTM".');
     L.push('Campanha com 🔒 eu nunca mexo: nem à meia-noite, se foi você que mudou o orçamento dela.');
@@ -473,7 +490,7 @@
             const old = Math.abs(v - num(b.was)) <= .5 && now - num(b.rst) < 40 * 60000 && !(e && e.t > b.rst);
             const backed = Math.abs(v - b.v) <= .5 && b.day < today && !(e && !e.own);
             /* sobe igual a um aumento do Apex depois de venda, ou desce os 20% dele: e o proprio Apex com a memoria perdida */
-            const mine = c.mine = !(e && !e.own) && (v > b.cur ? nS > 0 && ownStep(b.cur, v, cfg, nS) : !!(e && e.own) && b.cur > cfg.high && Math.abs(v - r5(b.cur * (1 - cfg.cut))) <= 1);
+            const mine = c.mine = !(e && !e.own) && (v > b.cur ? nS > 0 && ownStep(b.cur, v, cfg, nS) : !!(e && e.own) && b.cur > cfg.high && [cfg.dnCut, cfg.dnCut2, cfg.cut].some(q => Math.abs(v - r5(b.cur * (1 - q))) <= 1));
             if (old) b.day = addDay(today, -1);                 /* o Facebook ainda mostra o valor de antes da volta: refaz */
             else if (backed) { b.day = today; b.tr = 0; b.was = b.cur; b.rst = now; mem.lastSet[id] = { db: v, at: now }; mem.lastScale[id] = { at: now, db: v, from: v, reset: 1, n: 0, day: today, fbp: 0 }; delete mem.orig[id] } /* a volta deu certo, so faltava aparecer */
             else if (!mine) {
@@ -518,7 +535,7 @@
     /* meia-noite: tudo volta ao inicial */
     await doReset(B, mem, cfg, now, obs, io, say, res);
     overlay(B);
-    const snapPush = () => { for (const c of Object.values(B.camps)) if (c.on) { const a = mem.snap[c.cid] || (mem.snap[c.cid] = []); a.push({ t: now, d: today, sp: c.T.spend, pf: c.T.profit }); if (a.length > 24) a.splice(0, a.length - 24) } };
+    const snapPush = () => { for (const c of Object.values(B.camps)) if (c.on) { const a = mem.snap[c.cid] || (mem.snap[c.cid] = []), l = a[a.length - 1]; if (l && l.d == today && now - l.t < 9.5 * 60000) continue; a.push({ t: now, d: today, sp: c.T.spend, pf: c.T.profit, fb: num(c.T.fbp) }); if (a.length > 30) a.splice(0, a.length - 30) } };
     const dec = decide(B, cfg, mem, now); res.blocked = dec.blocked; res.notes = dec.notes;
     if (dec.blocked) { const k = 'blk:' + spDay(now); if (!mem.alerts[k]) { mem.alerts[k] = 1; await say('⚠️ ' + dec.blocked) } }
     for (const al of dec.alerts) { mem.alerts[al.key + ':' + B.today] = 1; res.alerts.push(al.t); await say('⚠️ ' + al.t) }
@@ -567,6 +584,15 @@
         obsLines.push('• ' + verb + ' "' + (a.name || a.cid) + '"' + (a.type == 'scale' || a.type == 'down' ? ' de ' + brl(a.from) + ' para ' + brl(a.to) : '') + ': ' + a.why);
         continue;
       }
+      /* v63.159: confere NA HORA, logo antes de gravar, se o orcamento no Facebook ainda e o que eu li. Se alguem mexeu nesse meio tempo (voce baixou), nao gravo nada por cima. */
+      if ((a.type == 'scale' || a.type == 'down') && io.check) {
+        let m0 = null; try { m0 = await io.check(a.cid, true) } catch (e) { m0 = null }
+        const cur0 = m0 ? num(m0.db) : 0;
+        if (!(cur0 > 0) || Math.abs(cur0 - num(a.from)) > 1) {
+          const w0 = cur0 > 0 ? 'o orçamento mudou de ' + brl(a.from) + ' para ' + brl(cur0) + ' enquanto eu decidia (alguém mexeu agora). Não gravei nada por cima' : 'não consegui conferir o orçamento atual no Facebook. Não mexi; vejo de novo na próxima checagem';
+          logAct(mem, a, 'denied', { why: a.why + ' (não fiz: ' + w0 + '.)' }); done[a.cid] = Object.assign({ st: 'denied' }, a, { why: 'Cancelei: ' + w0 + '.' }); await say('🛑 Cancelei: ' + (a.name || a.cid) + '. ' + w0.charAt(0).toUpperCase() + w0.slice(1) + '.'); continue;
+        }
+      }
       try {
         let h, newId = '';
         if (a.type == 'pause') await io.set(a.cid, { status: 'PAUSED' });
@@ -592,7 +618,10 @@
       if (clock() - w.at < 45 * 60000) { keep.push(w); continue }
       const m = c.ord.filter(o => o.t > w.at && o.main).length, sp = c.T.spend, L = limFor(cfg, mem, c.prod);
       if (m == 0 && sp - (w.sp0 || 0) >= L * 1.5 && !cfg.locked[w.cid] && w.from < c.realDb) {
-        try { await io.set(w.cid, { daily: w.from }); mem.lastSet[w.cid] = { db: w.from, at: clock() }; if (mem.base[w.cid]) { mem.base[w.cid].cur = w.from; mem.base[w.cid].at = clock() } mem.lastScale[w.cid] = { at: clock(), db: w.from, from: w.to }; logAct(mem, { type: 'down', cid: w.cid, name: w.name, from: w.to, to: w.from, why: 'Depois de subir o orçamento não entrou venda. Voltei para ' + brl(w.from) + '.', nums: {}, prod: c.prod }, 'ok', { revert: 1 }); await say('↩️ Voltei "' + (w.name || w.cid) + '" para ' + brl(w.from) + ': depois do aumento não vendeu.') } catch (e) { keep.push(w) }
+        /* v63.159: so volta se o orcamento ainda e exatamente o que eu pus naquele aumento (conferido na hora). Se voce ou outro aumento mudou depois, nao gravo por cima. */
+        let cur1 = c.realDb; if (io.check) { try { const m1 = await io.check(w.cid, true); cur1 = m1 ? num(m1.db) : 0 } catch (e) { cur1 = 0 } }
+        if (Math.abs(cur1 - num(w.to)) > 1) { keep.push(w); continue }
+        try { await io.set(w.cid, { daily: w.from }); mem.downAt[w.cid] = clock(); mem.lastSet[w.cid] = { db: w.from, at: clock() }; if (mem.base[w.cid]) { mem.base[w.cid].cur = w.from; mem.base[w.cid].at = clock() } mem.lastScale[w.cid] = { at: clock(), db: w.from, from: w.to }; logAct(mem, { type: 'down', cid: w.cid, name: w.name, from: w.to, to: w.from, why: 'Depois de subir o orçamento não entrou venda. Voltei para ' + brl(w.from) + '.', nums: {}, prod: c.prod }, 'ok', { revert: 1 }); await say('↩️ Voltei "' + (w.name || w.cid) + '" para ' + brl(w.from) + ': depois do aumento não vendeu.') } catch (e) { keep.push(w) }
       } else keep.push(w);
     }
     if (!obs) mem.watch = keep;
@@ -600,5 +629,5 @@
     return { mem, res, B };
   }
 
-  return { friendlyErr, fixOrders, applyEvent, DEF, conf, mem0, memFix, build, decide, review, needsAsk, cycle, evaluate, addLesson, logAct, undoOf, limFor, cumShare, hoursLessons, brl, spDay, addDay, hourSP, minSP, uid, isMain, rnd, info, utChk, utmFrom, stepUp, nextHours, lateNow, winOf, inNight, ownStep, dayStart };
+  return { friendlyErr, fixOrders, applyEvent, DEF, conf, mem0, memFix, build, decide, review, needsAsk, cycle, evaluate, addLesson, logAct, undoOf, limFor, cumShare, hoursLessons, brl, spDay, addDay, hourSP, minSP, uid, isMain, rnd, info, utChk, utmFrom, stepUp, nextHours, lateNow, winOf, inNight, ownStep, dayStart, downPlan };
 });

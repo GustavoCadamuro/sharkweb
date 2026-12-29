@@ -88,7 +88,7 @@ d=dec(raw([{id:'3333333333',t:{spend:20,clicks:10,pur:2}}]),cfg());T('16b Facebo
 B=A.build(raw([{id:'3333333333',t:{spend:20,clicks:10}}],[ord(1,'3333333333',24.9,2),ord(2,'3333333333',9.9,2,'orderbump')]),cfg(),NOW);T('16c bump nao conta como venda principal',B.camps['3333333333'].T.main==1&&B.camps['3333333333'].T.sales==2);
 
 // ---- diminuir ----
-d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),redo());T('17 150 com prejuizo nas ultimas 3h: diminui 20% (120)',d.actions.length==1&&d.actions[0].type=='down'&&d.actions[0].to==120);
+d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),redo());T('17 150 com prejuizo e sem venda nas ultimas horas: reduz 30% (105) (v63.159)',d.actions.length==1&&d.actions[0].type=='down'&&d.actions[0].to==105);
 mem=redo();mem.orig[C1]={base:70,day:TD};
 d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),mem);T('17b nunca abaixo do dobro do original (70 -> piso 140)',d.actions[0]&&d.actions[0].to==140);
 mem=redo();mem.orig[C1]={base:80,day:TD};
@@ -96,7 +96,7 @@ d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),me
 d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:4}}],[...redOrders,ord(9,C1,24.9,.5)]),cfg(),redo());T('17d vendeu na ultima hora: nao diminui',!d.actions.some(a=>a.type=='down'));
 d=dec(raw([{id:C1,db:90,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),redo());T('17e orcamento ate 100 nao diminui',!d.actions.some(a=>a.type=='down'));
 mem=redo();mem.downAt[C1]=NOW-1*H;
-d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),mem);T('17f no maximo um corte a cada 3 horas',!d.actions.some(a=>a.type=='down'));
+d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),mem);T('17f no maximo um corte a cada 2 horas',!d.actions.some(a=>a.type=='down'));
 mem=redo();mem.snap[C1]=[{t:NOW-3*H,d:TD,sp:80,pf:-30}];
 d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),mem);T('17g gastou pouco na janela (R$10): nao diminui',!d.actions.some(a=>a.type=='down'));
 d=dec(raw([{id:C1,db:150,t:{spend:90,clicks:40,ic:6,pur:3}}],redOrders),cfg(),null);T('17h sem fotos antigas: nao diminui',!d.actions.some(a=>a.type=='down'));
@@ -199,7 +199,7 @@ A.evaluate(mm,A.build(raw([]),cfg(),NOW),cfg(),NOW);T('30 aprende: sobe limite d
 
 // ---- /info ----
 const inf=A.info(cfg({observe:true}),{on:true,cloud:true}).join('\n');
-T('31 /info lista as regras com os numeros reais',/OBSERVANDO/.test(inf)&&/60/.test(inf)&&/200/.test(inf)&&/meia-noite \(00:00\)/.test(inf)&&/23:00 às 6:00/.test(inf)&&/5 minutos/.test(inf)&&/SEM UTM/.test(inf)&&/diminuo 20%/.test(inf));
+T('31 /info lista as regras com os numeros reais',/OBSERVANDO/.test(inf)&&/60/.test(inf)&&/200/.test(inf)&&/meia-noite \(00:00\)/.test(inf)&&/23:00 às 6:00/.test(inf)&&/5 minutos/.test(inf)&&/SEM UTM/.test(inf)&&/reduzida: 15% se teve venda, 30% se não teve nenhuma/.test(inf)&&/o seu valor vira a referência/.test(inf)&&/confiro no Facebook o valor daquele instante/.test(inf));
 T('31b /info muda com o teto',/R\$\s?300/.test(A.info(cfg({ask:300}),{on:true}).join('\n')));
 T('31c /info desligada diz que esta desligada',/DESLIGADA/.test(A.info(cfg(),{on:false})[0]));
 {const cf=A.conf({});const mk=(db,cpc)=>({db,T:{clicks:40,cpc,ic:0,spend:30,main:1,cpa:15},prod:'x'});const B={prods:{}};
@@ -367,6 +367,84 @@ T('32e escada: acima de 100 sobe em passo pequeno',to(150,1.2)>150&&to(150,1.2)<
  T('44 uma compra no Meta: dobra uma vez so (mesmo com venda nova na Cakto)',d1==1&&W3.sets.length==1);
  W3.camps[0].t.pur=2;o3=await A.cycle(W3.io(),c0,o3.mem,NOW+80*6e4);
  T('44b segunda compra no Meta: dobra de novo',W3.sets.length==2);
+}
+
+// ================= v63.159: diminuir pelas ultimas 2 horas + nunca gravar por cima do que ele mudou =================
+{
+ const old10=Array.from({length:10},(_,i)=>ord(700+i,C1,24.9,4.1+i*.3));                       // 10 vendas de manha (ha mais de 4 h): R$ 249
+ const big=(o,x)=>raw([Object.assign({id:C1,db:600,t:Object.assign({spend:300,clicks:200,ic:20,pur:10},x||{})})],o);
+ const ph=(h,sp,pf,fb)=>{const m=A.mem0();m.snap[C1]=[{t:NOW-h*H,d:TD,sp,pf,fb:fb==null?10:fb}];return m};
+ let d=dec(big(old10),cfg({ask:2000}),ph(2,250,-1));let a=d.actions.find(x=>x.type=='down');
+ T('70 R$600, 2 horas gastando R$50 sem nenhuma venda: reduz 30% (420)',!!a&&a.to==420&&d.actions.length==1&&/sem nenhuma venda/.test(a.why)&&/30%/.test(a.why));
+ d=dec(big([...old10,ord(720,C1,24.9,1.5)],{pur:11}),cfg({ask:2000}),ph(2,250,-1));a=d.actions.find(x=>x.type=='down');
+ T('70b com 1 venda na janela (ha mais de 1 hora) e prejuizo: reduzida leve de 15% (510)',!!a&&a.to==510&&/reduzida leve/.test(a.why));
+ d=dec(big([...old10,ord(720,C1,24.9,1.8),ord(721,C1,24.9,1.2)],{pur:12}),cfg({ask:2000}),ph(2,250,-1));
+ T('70c vendeu e ficou quase no zero a zero: deixa como esta',!d.actions.some(x=>x.type=='down'));
+ d=dec(big([...old10,ord(720,C1,24.9,.5)],{pur:11}),cfg({ask:2000}),ph(2,250,-1));
+ T('70d entrou venda na ultima hora: nao reduz',!d.actions.some(x=>x.type=='down'));
+ d=dec(big(old10,{pur:11}),cfg({ask:2000}),ph(2,250,-1));
+ T('70e o Facebook marcou venda na janela que a Cakto nao ligou: nao reduz (lucro pode estar contado a menos)',!d.actions.some(x=>x.type=='down'));
+ d=dec(big(old10),cfg({ask:2000}),ph(1.33,250,-1));const d2=dec(big(old10),cfg({ask:2000}),ph(1.6,250,-1));
+ T('70f precisa de pelo menos 1h30 para julgar (1h20 nao, 1h36 sim)',!d.actions.some(x=>x.type=='down')&&d2.actions.some(x=>x.type=='down'&&x.to==420));
+ let m=A.mem0();m.snap[C1]=[{t:NOW-3.5*H,d:TD,sp:255,pf:-6,fb:10},{t:NOW-1.6*H,d:TD,sp:280,pf:-31,fb:10}];
+ d=dec(raw([{id:C1,db:240,t:{spend:300,clicks:200,ic:20,pur:10}}],old10),cfg({ask:2000}),m);a=d.actions.find(x=>x.type=='down');
+ T('70g gastou pouco em 2 h (R$20): olha mais para tras, ate 4 h (R$45 sem venda: 240 -> 170)',!!a&&a.to==170);
+ m=A.mem0();m.snap[C1]=[{t:NOW-4.5*H,d:TD,sp:200,pf:49,fb:10}];d=dec(big(old10),cfg({ask:2000}),m);
+ T('70h foto de mais de 4 horas nao serve',!d.actions.some(x=>x.type=='down'));
+ m=ph(3,250,-1);m.downAt[C1]=NOW-2.5*H;d=dec(big(old10),cfg({ask:2000}),m);const m2=ph(2.2,250,-1);m2.downAt[C1]=NOW-2.5*H;
+ T('70i so conta o prejuizo de DEPOIS do ultimo corte',!d.actions.some(x=>x.type=='down')&&dec(big(old10),cfg({ask:2000}),m2).actions.some(x=>x.type=='down'));
+ m=ph(3.8,250,-1);m.man[C1]={at:NOW-3.5*H,k:'budget',from:700,to:600};d=dec(big(old10),cfg({ask:2000}),m);
+ T('70j depois que voce mexe, so conta o prejuizo de depois da sua mudanca',!d.actions.some(x=>x.type=='down'));
+ m=ph(2,250,-1);m.man[C1]={at:NOW-1*H,k:'budget',from:700,to:600};d=dec(big(old10),cfg({ask:2000}),m);
+ T('70k voce mexeu ha menos de 3 horas: nao reduz',!d.actions.some(x=>x.type=='down'));
+ d=dec(big(old10,{spend:262}),cfg({ask:2000}),ph(2,250,-1));
+ T('70l prejuizo pequeno (R$12 em 2 h): nao reduz',!d.actions.some(x=>x.type=='down'));
+ // revisor: com os numeros novos o corte tem que ser o mesmo
+ const Bk=A.build(big(old10),cfg({ask:2000}),NOW),mk=ph(2,250,-1);
+ T('70m revisor confirma o corte',A.review({type:'down',cid:C1,from:600,to:420},Bk,cfg({ask:2000}),mk,NOW).ok);
+ T('70n revisor nega se o orcamento mudou (mesmo pouco) ou se o corte seria outro',!A.review({type:'down',cid:C1,from:580,to:405},Bk,cfg({ask:2000}),mk,NOW).ok&&!A.review({type:'down',cid:C1,from:600,to:510},Bk,cfg({ask:2000}),mk,NOW).ok);
+ const Bs=A.build(raw([{id:C1,db:520,t:{spend:300,clicks:200,ic:20,pur:11}}],[...old10,ord(720,C1,24.9,.2)]),cfg({ask:2000}),NOW);
+ T('70o revisor do aumento: orcamento 600 que virou 520 (13% a menos) agora e negado (antes passava)',!A.review({type:'scale',cid:C1,from:600,to:690,baseT:NOW-H},Bs,cfg({ask:2000}),A.mem0(),NOW).ok);
+}
+{
+ // ---- o caso real de 28/12: ele baixa o orcamento no meio da checagem e o Apex gravava o aumento por cima ----
+ const D27='2026-11-27',at=(h,m,d)=>Date.parse((d||TD)+'T'+String(h).padStart(2,'0')+':'+String(m||0).padStart(2,'0')+':00-03:00'),no={sleep:async()=>{}};
+ const start=async(db,x)=>{const W=world([Object.assign({id:C1,db,t:{spend:5,clicks:9,ic:1}},x||{})],[],TD,YD);const o=await A.cycle(W.io(no),cfg({ask:1000}),A.mem0(),at(9));return{W,m:o.mem}};
+ const go=async(q,t,x,c)=>{q.W.sets=[];q.W.msgs=[];const o=await A.cycle(q.W.io(Object.assign({},no,x||{})),cfg(Object.assign({ask:1000},c||{})),q.m,t);q.m=o.mem;q.r=o.res;return q};
+ let q=await start(15);q.W.orders=[ordAt(1,C1,24.9,at(9,10))];q.W.camps[0].t={spend:8,clicks:12,ic:2,pur:1};await go(q,at(9,30));
+ T('71 preparo: vendeu e o Apex dobrou 15 -> 30',q.W.sets.length==1&&q.W.sets[0][1].daily==30&&q.W.camps[0].db==30);
+ q.W.orders.push(ordAt(2,C1,24.9,at(9,40)));q.W.camps[0].t={spend:12,clicks:20,ic:3,pur:2};
+ await go(q,at(10),{check:async()=>({st:'ACTIVE',db:20})});   // ele baixou para 20 enquanto o Apex lia: a leitura ainda mostra 30
+ T('71b ele baixou no meio da checagem: o Apex NAO grava o aumento por cima',q.W.sets.length==0&&q.W.camps[0].db==30&&q.W.msgs.some(t=>/Cancelei/.test(t)&&/enquanto eu decidia/.test(t))&&q.m.hist.some(h=>h.status=='denied'&&/mudou de/.test(h.why)));
+ q.W.camps[0].db=20;await go(q,at(10,5));
+ T('71c na checagem seguinte entende que foi ele, anota e nao sobe sem venda nova',q.W.sets.length==0&&q.m.man[C1]&&q.m.man[C1].k=='budget'&&q.m.man[C1].to==20);
+ await go(q,at(10,10));await go(q,at(10,15));T('71d continua sem subir enquanto nao vender',q.W.sets.length==0&&q.W.camps[0].db==20);
+ q.W.orders.push(ordAt(3,C1,24.9,at(10,20)));q.W.camps[0].t={spend:14,clicks:24,ic:4,pur:3};await go(q,at(10,30));
+ T('71e vendeu de novo: sobe a partir do valor que ELE pos (20 -> 40), nao do antigo',q.W.sets.length==1&&q.W.sets[0][1].daily==40);
+ // sem conseguir conferir o valor na hora: nao grava
+ q=await start(15);q.W.orders=[ordAt(1,C1,24.9,at(9,10))];q.W.camps[0].t={spend:8,clicks:12,ic:2,pur:1};await go(q,at(9,30),{check:async()=>{throw new Error('fora do ar')}});
+ T('72 sem conseguir conferir o orcamento na hora: nao grava nada',q.W.sets.length==0&&q.W.msgs.some(t=>/não consegui conferir/i.test(t)));
+ await go(q,at(9,35));T('72b na checagem seguinte, conferindo, faz o aumento',q.W.sets.length==1&&q.W.sets[0][1].daily==30);
+ // "voltar" depois de aumento sem venda: so se o orcamento ainda e o que o Apex pos (essa conferencia so roda numa checagem em que ha outra acao: outra campanha vende)
+ const C2='4444444444',two=async()=>{const W=world([{id:C1,db:15,t:{spend:5,clicks:9,ic:1}},{id:C2,db:15,t:{spend:3,clicks:5,ic:1}}],[],TD,YD);const q={W,m:(await A.cycle(W.io(no),cfg({ask:1000}),A.mem0(),at(9))).mem};
+  q.W.orders=[ordAt(1,C1,24.9,at(9,10))];q.W.camps[0].t={spend:8,clicks:12,ic:2,pur:1};await go(q,at(9,30));
+  q.W.camps[0].t={spend:40,clicks:50,ic:4,pur:1};q.W.orders.push(Object.assign(ordAt(2,C2,24.9,at(10,20)),{camp:'Cv 2|'+C2}));q.W.camps[1].t={spend:6,clicks:9,ic:2,pur:1};return q};
+ q=await two();await go(q,at(10,30));
+ T('73 aumentou, gastou e nao vendeu: volta para 15 (como ja era) e conta como um corte',q.W.sets.some(s=>s[0]==C1&&s[1].daily==15)&&q.m.downAt[C1]>0&&q.W.sets.some(s=>s[0]==C2&&s[1].daily==30));
+ q=await two();const realCk=q.W.io().check;await go(q,at(10,30),{check:async id=>id==C1?{st:'ACTIVE',db:25}:realCk(id)});
+ T('73b mas se o orcamento ja nao e o que o Apex pos (alguem mexeu agora): nao grava por cima',!q.W.sets.some(s=>s[0]==C1)&&q.W.sets.some(s=>s[0]==C2));
+ // fotos: com o PC ligado (checa de 5 em 5 min) tem que guardar horas, nao so as ultimas 24 checagens
+ q=await start(15);for(let i=1;i<=66;i++)await go(q,at(9)+i*5*6e4);const sn=q.m.snap[C1]||[];
+ T('74 fotos: uma a cada ~10 min, no maximo 30, cobrindo mais de 4 horas (antes eram so 2 h)',sn.length<=30&&sn.length>=25&&sn[sn.length-1].t-sn[0].t>=4*H&&sn.every((x,i)=>!i||x.t-sn[i-1].t>=9.5*6e4)&&sn.every(x=>typeof x.fb=='number'),sn.length);
+ // ciclo inteiro: 600 gastando sem vender por 2 horas
+ q=await start(600,{t:{spend:5,clicks:9,ic:3,pur:0}});q.W.orders=Array.from({length:8},(_,i)=>ordAt(1+i,C1,24.9,at(7)+i*7*6e4));
+ q.m=(await A.cycle(q.W.io(no),cfg({ask:1000}),A.mem0(),at(9))).mem;q.W.sets=[];
+ for(let i=1;i<=25;i++){q.W.camps[0].t={spend:5+i*2.4,clicks:9+i*3,ic:3,pur:0};await go(q,at(9)+i*5*6e4);if(q.W.sets.length)break}
+ T('75 ciclo: 600 gastando sem vender, perto de 1h30 a 2h depois o Apex reduz 30% (420) e avisa',q.W.sets.length==1&&q.W.sets[0][1].daily==420&&q.W.msgs.some(t=>/Diminuí/.test(t)&&/sem nenhuma venda/.test(t)),JSON.stringify(q.W.sets)+' '+q.W.msgs.join('|').slice(0,160));
+ const tcut=q.m.downAt[C1];let nx=0;for(let i=1;i<=20;i++){q.W.camps[0].t.spend+=2.4;await go(q,tcut+i*5*6e4);nx+=q.W.sets.length}
+ T('75b depois do corte espera: nao corta de novo antes de 2 horas',nx==0&&q.W.camps[0].db==420);
+ q.W.orders.push(ordAt(9,C1,24.9,tcut+101*6e4));q.W.camps[0].t.pur=1;await go(q,tcut+105*6e4);
+ T('75c vendeu de novo: volta a subir aos poucos (420 -> 485)',q.W.sets.length==1&&q.W.sets[0][1].daily==485,JSON.stringify(q.W.sets));
 }
 console.log('RESULT ok='+ok+' bad='+bad);
 })().catch(e=>{console.log('ERR '+(e&&e.stack||e))});
