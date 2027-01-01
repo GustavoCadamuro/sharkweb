@@ -27,7 +27,7 @@ runpw(){ t=$1; cd /tmp/v63fx; out=$(timeout 170 python3 $t.py 2>&1); rc=$?; echo
 runnd(){ t=$1; out=$(cd $R && timeout 900 node $D/tests/$t.js 2>&1); rc=$?; echo "== $t" >> $W/last.log; echo "$out" >> $W/last.log
   nok=$(echo "$out"|grep -c '^OK'); ner=0; xl=""; if [ $rc = 124 ]; then ner=1; xl="ERR  travou"; elif [ "$nok" = 0 ]; then ner=1; xl="ERR  nao conferiu nada: $(echo "$out"|tail -1|cut -c1-160)"; fi
   rep $t $nok $(echo "$out"|grep -c '^FAIL') $ner "$(echo "$out"|grep -E '^FAIL'; echo "$xl")"; }
-NDT="sync61 rules152 hubpub guard-engine guard-cloud apx-sim apx-learn rx-engine"
+NDT="pix-engine sync61 rules152 hubpub guard-engine guard-cloud apx-sim apx-learn rx-engine"
 runapx(){ cd $W/apx; out=$(node t1.js 2>&1; bash t3.sh 2>&1; bash t5.sh 2>&1); echo "== apex" >> $W/last.log; echo "$out" >> $W/last.log
   rep apex $(echo "$out"|grep -c '^OK') $(echo "$out"|grep -c '^FAIL') $(echo "$out"|grep -c '^ERR ') "$(echo "$out"|grep -E '^(FAIL|ERR )')"; }
 runvp(){ out=$(node $D/tests/vpr-engine.js 2>&1); echo "== viper" >> $W/last.log; echo "$out" >> $W/last.log

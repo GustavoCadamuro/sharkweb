@@ -659,6 +659,11 @@ Regras:
         let text = ''; for (const b of j.content || []) if (b.type == 'text') text += b.text; return { ok: true, text: text.trim() };
       } catch (e) { return { ok: false, error: String(e.message || e) } }
     },
+    /* v63.160: aviso de Pix nao pago. Quem confere e avisa e o Android (PixWatch.java), mesmo com o app fechado */
+    pix: {
+      on: () => !!SN(), set: o => SN().pixSet(o), info: () => SN().pixInfo({}), take: () => SN().pixTake({}), now: () => SN().pixNow({}), test: () => SN().pixTest({}), allow: what => SN().pixAllow({ what }),
+      ask: async () => { const LN = plug('LocalNotifications'); try { const a = await LN.checkPermissions(); if (a && a.display == 'granted') return true; const b = await LN.requestPermissions(); return !!b && b.display == 'granted' } catch (e) { return false } },
+    },
     /* v63.146: aba Vendas (so leitura) */
     vend: async ({ ck, o }) => { try { const tok = await ckToken(String(ck.id || '').trim(), String(ck.sec || '').trim()), H = { Authorization: 'Bearer ' + tok }; return { ok: true, rows: await window.SLX.ckSales(u => ckGet(u, H), CKU, o || {}) } } catch (e) { if (e && e.status == 401) ckTok = null; return { ok: false, error: e && (e.status == 401 || e.status == 403) ? 'A Cakto recusou a leitura dos pedidos. Confira a chave em Configurações.' : String((e && e.message) || e) } } },
     dash: async ({ ck, mt, tt, tb, gg, trk, from, to, lvl }) => {

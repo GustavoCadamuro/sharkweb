@@ -383,4 +383,87 @@ public class SharkNativePlugin extends Plugin {
             c.resolve();
         });
     }
+
+    /* ---------- aviso de Pix não pago (PixWatch) ---------- */
+    private static String pixOpen = null;
+
+    private void pixIntent(android.content.Intent i, boolean tell) {
+        if (i == null || !i.hasExtra(PixWatch.EXTRA)) return;
+        // reabrir pela lista de recentes repete o toque antigo: ignora
+        if ((i.getFlags() & android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) pixOpen = i.getStringExtra(PixWatch.EXTRA);
+        i.removeExtra(PixWatch.EXTRA);
+        if (tell && pixOpen != null && getBridge() != null) getBridge().eval("window.SL_pixTap&&window.SL_pixTap()", null);
+    }
+
+    @Override
+    public void load() { if (getActivity() != null) pixIntent(getActivity().getIntent(), false); }
+
+    @Override
+    protected void handleOnNewIntent(android.content.Intent i) { super.handleOnNewIntent(i); pixIntent(i, true); }
+
+    /** Qual aviso a pessoa tocou (uma vez só). "*" = mais de um. */
+    @PluginMethod
+    public void pixTake(PluginCall c) {
+        JSObject o = new JSObject(); o.put("id", pixOpen == null ? "" : pixOpen); pixOpen = null; c.resolve(o);
+    }
+
+    @PluginMethod
+    public void pixSet(final PluginCall c) {
+        ex.execute(() -> {
+            try {
+                JSONObject g = new JSONObject();
+                String m = c.getString("mode", "off");
+                g.put("mode", "som".equals(m) || "mudo".equals(m) ? m : "off");
+                g.put("min", Math.max(1, Math.min(180, c.getInt("min", 10))));
+                g.put("quiet", Boolean.TRUE.equals(c.getBoolean("quiet", true)));
+                g.put("id", c.getString("id", "")); g.put("sec", c.getString("sec", ""));
+                JSObject k = c.getObject("called"); if (k != null) g.put("called", k);
+                String b = c.getString("base", "");
+                if (!b.isEmpty() && (getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) g.put("base", b);
+                PixWatch.configure(getContext().getApplicationContext(), g);
+                c.resolve();
+            } catch (Exception e) { c.reject(String.valueOf(e.getMessage())); }
+        });
+    }
+
+    @PluginMethod
+    public void pixInfo(PluginCall c) {
+        try {
+            JSONObject g = PixWatch.load(getContext(), "pix.json"), st = PixWatch.load(getContext(), "pix-st.json");
+            PixWatch.channels(getContext());
+            JSObject o = new JSObject();
+            o.put("ok", st.optLong("ok")); o.put("next", st.optLong("next")); o.put("err", st.optString("err"));
+            o.put("allowed", PixWatch.allowed(getContext(), g)); o.put("battery", PixWatch.freeBattery(getContext()));
+            c.resolve(o);
+        } catch (Exception e) { c.reject(String.valueOf(e.getMessage())); }
+    }
+
+    /** Com a Shark aberta: confere agora (se a última checagem já tem alguns minutos). */
+    @PluginMethod
+    public void pixNow(final PluginCall c) {
+        ex.execute(() -> { PixWatch.check(getContext().getApplicationContext(), false); c.resolve(); });
+    }
+
+    @PluginMethod
+    public void pixTest(PluginCall c) {
+        JSONObject g = PixWatch.load(getContext(), "pix.json");
+        PixWatch.channels(getContext());
+        if (!PixWatch.allowed(getContext(), g)) { c.reject("bloqueado"); return; }
+        PixWatch.sample(getContext(), g); c.resolve();
+    }
+
+    /** Abre a tela do Android para liberar as notificações ou o uso da bateria. */
+    @SuppressLint("BatteryLife")
+    @PluginMethod
+    public void pixAllow(PluginCall c) {
+        android.content.Intent i; String pk = getContext().getPackageName();
+        if ("battery".equals(c.getString("what", ""))) i = new android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + pk));
+        else if (android.os.Build.VERSION.SDK_INT >= 26) i = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pk);
+        else i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + pk));
+        try { getActivity().startActivity(i); c.resolve(); }
+        catch (Exception e) {
+            try { getActivity().startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + pk))); c.resolve(); }
+            catch (Exception x) { c.reject(String.valueOf(x.getMessage())); }
+        }
+    }
 }
