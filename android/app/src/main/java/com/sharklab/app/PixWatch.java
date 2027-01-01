@@ -117,11 +117,20 @@ final class PixWatch {
     }
 
     /* ---------- conferir na Cakto ---------- */
-    private static String http(String url, String bearer, String form) throws Exception {
+    private static String http(String url, String bearer, String form, long start) throws Exception {
+        try { return once(url, bearer, form); }
+        catch (java.io.IOException e) { // internet piscou: tenta mais uma vez, se ainda houver tempo no alarme
+            if (System.currentTimeMillis() - start > 16000) throw e;
+            return once(url, bearer, form);
+        }
+    }
+
+    private static String once(String url, String bearer, String form) throws Exception {
         HttpURLConnection u = (HttpURLConnection) new URL(url).openConnection();
         try {
-            u.setConnectTimeout(6000); u.setReadTimeout(9000); // curto: o Android dá pouco tempo para um alarme
+            u.setConnectTimeout(6000); u.setReadTimeout(8000); // curto: o Android dá pouco tempo para um alarme
             u.setRequestProperty("Accept", "application/json");
+            u.setRequestProperty("Connection", "close"); // conexão nova a cada consulta: reaproveitar uma antiga travava a checagem
             if (bearer != null) u.setRequestProperty("Authorization", "Bearer " + bearer);
             if (form != null) {
                 u.setRequestMethod("POST"); u.setDoOutput(true);
@@ -140,7 +149,7 @@ final class PixWatch {
     private static String token(JSONObject g, JSONObject st, boolean fresh, long now) throws Exception {
         String k = PixEngine.hash(g.optString("id") + "|" + g.optString("sec"));
         if (!fresh && k.equals(st.optString("tk")) && st.optLong("tx") > now + PixEngine.MIN) return st.optString("tv");
-        JSONObject j = new JSONObject(http(g.optString("base", BASE) + "/public_api/token/", null, "client_id=" + enc(g.optString("id")) + "&client_secret=" + enc(g.optString("sec"))));
+        JSONObject j = new JSONObject(http(g.optString("base", BASE) + "/public_api/token/", null, "client_id=" + enc(g.optString("id")) + "&client_secret=" + enc(g.optString("sec")), now));
         st.put("tk", k).put("tv", j.getString("access_token")).put("tx", now + j.optLong("expires_in", 3600) * 1000);
         return st.optString("tv");
     }
@@ -154,7 +163,7 @@ final class PixWatch {
             try {
                 String tk = token(g, st, t > 0, now);
                 Map<String, PixEngine.Order> m = PixEngine.map();
-                for (String u : q) PixEngine.read(new JSONObject(http(u, tk, null)), m);
+                for (String u : q) PixEngine.read(new JSONObject(http(u, tk, null, now)), m);
                 return m;
             } catch (SecurityException e) { if (t > 0) throw e; }
         }
