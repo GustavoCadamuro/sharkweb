@@ -1,0 +1,35 @@
+OK   abre
+OK   celular de verdade mostra o sino ligado a parte do Android
+info {"ok":0,"next":0,"err":"","allowed":true,"battery":false}
+OK   fechou o aplicativo de verdade
+OK   ainda nao avisou antes da hora
+OK   avisa sozinho com o app FECHADO (39 s)
+OK   texto certo
+OK   canal com som
+   ping: consultas +2 
+OK   nao repete
+   [0s] Batch{19f4443 num=1 start=86430970 end=86430970 flgs=0x5}: RTC_WAKEUP #0: Alarm{66eaac0 type 0 when 1798825083045 com.sharklab.app} tag=*walarm*:com.sharklab.app.PIX_CHECK type=0 expectedWhenElapsed=+15s648ms expectedMaxWhenElapsed=+15s648ms whenElapsed=+23h59m59s195ms maxWhenElapsed=+23h59m59s195ms when=2027-01-01 17:38:03.045 window=0 repeatInterval=0 count=0 flags=0x5 operation=PendingIntent{5a563f9: PendingIntentRecord{7779f3e com.sharklab.app broadcastIntent}}  ||  || ok:1798825022437,"err":"","fail":0,"next":1798825622437,"shown":{"50763748":{"k":["16z2kzp"],"t":1798825019994}}} agora 1798825067678 || 
+   [45s] Batch{16b5ca9 num=1 start=86468290 end=86468290 flgs=0x5}: RTC_WAKEUP #0: Alarm{66eaac0 type 0 when 1798825083045 com.sharklab.app} tag=*walarm*:com.sharklab.app.PIX_CHECK type=0 expectedWhenElapsed=-29s470ms expectedMaxWhenElapsed=-29s470ms whenElapsed=+23h59m51s398ms maxWhenElapsed=+23h59m51s398ms when=2027-01-01 17:38:03.045 window=0 repeatInterval=0 count=0 flags=0x5 operation=PendingIntent{5a563f9: PendingIntentRecord{7779f3e com.sharklab.app broadcastIntent}}  ||  || ok:1798825022437,"err":"","fail":0,"next":1798825622437,"shown":{"50763748":{"k":["16z2kzp"],"t":1798825019994}}} agora 1798825112785 || 
+   [105s] Batch{e22dc67 num=1 start=86526924 end=86526924 flgs=0x5}: RTC_WAKEUP #0: Alarm{66eaac0 type 0 when 1798825083045 com.sharklab.app} tag=*walarm*:com.sharklab.app.PIX_CHECK type=0 expectedWhenElapsed=-1m29s571ms expectedMaxWhenElapsed=-1m29s571ms whenElapsed=+23h59m49s931ms maxWhenElapsed=+23h59m49s931ms when=2027-01-01 17:38:03.045 window=0 repeatInterval=0 count=0 flags=0x5 operation=PendingIntent{5a563f9: PendingIntentRecord{7779f3e com.sharklab.app broadcastIntent}}  ||  || ok:1798825022437,"err":"","fail":0,"next":1798825622437,"shown":{"50763748":{"k":["16z2kzp"],"t":1798825019994}}} agora 1798825172885 || 
+OK   reiniciou o celular: avisa sem abrir o app (793 s)
+   depois de reiniciar:  | {"tk":"375gey",,"tx":1798828578758,"sent":{"16z2kzp":1798825019994,"11lkll7":1798825961306},"ok":1798825961306,"err":"","fail":0,"next":1798826561306,"shown":{"50763748":{"k":["16z2kzp"],"t":1798825019994},"970129080":{"k":["11lkll7"],"t":1798825961306}}} | agora 1798825964753
+OK   sem abrir o app mesmo
+Running job [FORCED]
+OK   achou o aviso na tela
+OK   tocou com o app fechado: abre Vendas na pessoa
+OK   silencioso usa o canal mudo
+OK   tocou com o app aberto: vai para Vendas sem recarregar
+   ping: consultas +0 
+OK   desligado: nao consulta nem avisa
+OK   desligado: alarme e tarefa cancelados
+OK   nenhum travamento
+sbar.phone.StatusBarNotificationActivityStarter.handleNotificationClickAfterPanelCollapsed(StatusBarNotificationActivityStarter.java:370)
+01-01 17:52:53.994   650   756 E AndroidRuntime: 	at com.android.systemui.statusbar.phone.StatusBarNotificationActivityStarter.lambda$handleNotificationClickAfterKeyguardDismissed$1(StatusBarNotificationActivityStarter.java:297)
+01-01 17:52:53.994   650   756 E AndroidRuntime: 	at com.android.systemui.statusbar.phone.StatusBarNotificationActivityStarter.lambda$handleNotificationClickAfterKeyguardDismissed$1$StatusBarNotificationActivityStarter(Unknown Source:0)
+01-01 17:52:53.994   650   756 E AndroidRuntime: 	at com.android.systemui.statusbar.phone.-$$Lambda$StatusBarNotificationActivityStarter$7mfSGy2G6exE-3cGRoA3iww8GIU.run(Unknown Source:16)
+01-01 17:52:53.994   650   756 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:938)
+01-01 17:52:53.994   650   756 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+01-01 17:52:53.994   650   756 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:223)
+01-01 17:52:53.994   650   756 E AndroidRuntime: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+OK   nunca escreve na Cakto
