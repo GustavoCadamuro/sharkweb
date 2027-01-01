@@ -1,0 +1,27 @@
+OK   abre
+OK   celular de verdade mostra o sino ligado a parte do Android
+info {"ok":0,"next":0,"err":"","allowed":true,"battery":false}
+OK   fechou o aplicativo de verdade
+OK   ainda nao avisou antes da hora
+OK   avisa sozinho com o app FECHADO (61 s)
+OK   texto certo
+OK   canal com som
+   ping: consultas +2 
+OK   nao repete
+   [0s]  listener=android.app.AlarmManager$ListenerWrapper@37123f9 RTC_WAKEUP #7: Alarm{bb85f3e type 0 origWhen 1798825102854 whenElapsed 45676 com.sharklab.app} tag=*walarm*:com.sharklab.app.PIX_CHECK type=RTC_WAKEUP origWhen=2027-01-01 17:38:22.854 window=+14s982ms repeatInterval=0 count=0 flags=0x20 policyWhenElapsed: requester=+16s456ms app_standby=-3s521ms device_idle=-- battery_saver=-3s521ms tare=-3s521ms whenElapsed=+16s456ms maxWhenElapsed=+31s438ms  ||  || ok:1798825047307,"err":"","fail":0,"next":1798825647307,"shown":{"50763748":{"k":["16z2kzp"],"t":1798825044353}}} agora 1798825086852 || 
+   [45s]  listener=android.app.AlarmManager$ListenerWrapper@55f1816 RTC_WAKEUP #10: Alarm{e9f7555 type 0 origWhen 1798825717844 whenElapsed 660666 com.sharklab.app} tag=*walarm*:com.sharklab.app.PIX_CHECK type=RTC_WAKEUP origWhen=2027-01-01 17:48:37.844 window=+7m29s224ms repeatInterval=0 count=0 flags=0x20 policyWhenElapsed: requester=+9m45s847ms app_standby=-12s345ms device_idle=-- battery_saver=-13s119ms tare=-13s119ms whenElapsed=+9m45s847ms maxWhenElapsed=+17m15s71ms -- Top Alarms: +1s43ms running,  ||  || ok:1798825117844,"err":"","fail":0,"next":1798825717844,"shown":{"50763748":{"k":["16z2kzp"],"t":1798825044353},"9701290 agora 1798825132351 || 
+   [105s]  listener=android.app.AlarmManager$ListenerWrapper@55f1816 RTC_WAKEUP #10: Alarm{e9f7555 type 0 origWhen 1798825717844 whenElapsed 660666 com.sharklab.app} tag=*walarm*:com.sharklab.app.PIX_CHECK type=RTC_WAKEUP origWhen=2027-01-01 17:48:37.844 window=+7m29s224ms repeatInterval=0 count=0 flags=0x20 policyWhenElapsed: requester=+8m45s670ms app_standby=-1m12s522ms device_idle=-- battery_saver=-29s254ms tare=-1m13s296ms whenElapsed=+8m45s670ms maxWhenElapsed=+16m14s894ms -- Top Alarms: +1s43ms runn ||  || ok:1798825117844,"err":"","fail":0,"next":1798825717844,"shown":{"50763748":{"k":["16z2kzp"],"t":1798825044353},"9701290 agora 1798825192529 || 
+OK   reiniciou o celular: avisa sem abrir o app (1 s)
+   depois de reiniciar:  | {"tk":"375gey",,"tx":1798828582957,"sent":{"16z2kzp":1798825044353,"11lkll7":1798825117844},"ok":1798825117844,"err":"","fail":0,"next":1798825717844,"shown":{"50763748":{"k":["16z2kzp"],"t":1798825044353},"970129080":{"k":["11lkll7"],"t":1798825117844}}} | agora 1798825192707
+OK   sem abrir o app mesmo
+Running job [FORCED]
+OK   achou o aviso na tela
+OK   tocou com o app fechado: abre Vendas na pessoa
+OK   silencioso usa o canal mudo
+OK   tocou com o app aberto: vai para Vendas sem recarregar
+   ping: consultas +0 
+OK   desligado: nao consulta nem avisa
+OK   desligado: alarme e tarefa cancelados
+OK   nenhum travamento
+
+OK   nunca escreve na Cakto
