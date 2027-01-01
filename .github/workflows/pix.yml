@@ -1,0 +1,33 @@
+name: Teste do aviso de Pix
+on: { push: { branches: [pix-teste] } }
+permissions: { contents: write }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { api: [30, 34] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci && npx cap sync android
+      - id: b
+        working-directory: android
+        run: chmod +x gradlew && (./gradlew assembleDebug --no-daemon > ../build.log 2>&1 || (tail -80 ../build.log; exit 1))
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: node teste/e2e.js ${{ matrix.api }} > saida.txt 2>&1 || true
+      - if: always()
+        run: |
+          mkdir -p /tmp/o && cp saida.txt tela*.png /tmp/o/ 2>/dev/null; tail -60 build.log > /tmp/o/build.txt; cat saida.txt || true
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git checkout -q --orphan l && git rm -rfq . ; cp /tmp/o/* . ; git add saida.txt build.txt tela*.png 2>/dev/null || git add build.txt; git commit -qm r && git push -qf origin HEAD:pix-log-${{ matrix.api }}
