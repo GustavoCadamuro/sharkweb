@@ -130,7 +130,7 @@ final class PixWatch {
         try {
             u.setConnectTimeout(6000); u.setReadTimeout(8000); // curto: o Android dá pouco tempo para um alarme
             u.setRequestProperty("Accept", "application/json");
-            u.setRequestProperty("Connection", "close"); // conexão nova a cada consulta: reaproveitar uma antiga travava a checagem
+            u.setRequestProperty("Connection", "close"); // conexão nova a cada consulta: depois de minutos parado, uma antiga pode estar morta
             if (bearer != null) u.setRequestProperty("Authorization", "Bearer " + bearer);
             if (form != null) {
                 u.setRequestMethod("POST"); u.setDoOutput(true);
