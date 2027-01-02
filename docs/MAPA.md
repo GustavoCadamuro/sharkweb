@@ -20,17 +20,17 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - `guard.js` (124 linhas) Guarda do Shark Lab (v63.152).
 - `h2i.js` (2 linhas) # sourceMappingURL=html-to-image.js.map
 - `kraken.js` (123 linhas) v63.137: KRAKEN - cerebro de ofertas. Aqui fica so a parte do computador: falar com o Claude (varias perguntas
-- `main.js` (1121 linhas) v63.85: todo "Salvar/Baixar" vai direto para a pasta Downloads do Windows, sem janela (nome repetido vira "nom
+- `main.js` (1138 linhas) v63.85: todo "Salvar/Baixar" vai direto para a pasta Downloads do Windows, sem janela (nome repetido vira "nom
 - `nacl.js` (1 linhas) 
 - `patch-x.js` (42 linhas) elementos de conversao: blocos com data-sl-x (no editor so aparecem como cartoes; na pagina funcionam de verda
 - `patch.js` (96 linhas) v63.114: a página sempre abre no topo ao atualizar (não volta para a oferta); o link com #oferta, #planos etc.
 - `preload.js` (2 linhas) 
 - `rx.js` (249 linhas) Raio-x dos Criativos (v63.154). Motor puro: recebe os numeros de cada anuncio (Meta) e as vendas (Cakto) e dev
-- `trkx.js` (300 linhas) Shark Lab: gasto de anuncios (TikTok, Taboola, Google) e vendas por webhook. Usado no computador e no celular.
+- `trkx.js` (319 linhas) Shark Lab: gasto de anuncios (TikTok, Taboola, Google) e vendas por webhook. Usado no computador e no celular.
 - `usage.js` (21 linhas) v63.84: uso do Claude na semana. Guarda SO o que o proprio Claude informa (rate_limit_event); nunca estima.
 - `viper.js` (179 linhas) v63.115: VIPER 2 — motor puro (sem tela, sem rede): qualifica, pontua, ranqueia e aprende.
 - `vz.js` (116 linhas) v63.77: reconhecimento de voz no proprio PC (whisper.cpp), com pontuacao. Baixa uma vez (programa + modelo) e 
-- `index.html` (7269 linhas) tela inteira do app (CSS + HTML + 1 script grande). O celular e gerado a partir dele por `tools/port.py` (www/)
+- `index.html` (7273 linhas) tela inteira do app (CSS + HTML + 1 script grande). O celular e gerado a partir dele por `tools/port.py` (www/)
 - `../mobile/m-core.js` camada do celular (mesma `api` do desktop); `m-ui.js`, `boot.js`, `speed.js`, `sw.js`
 
 ## Secoes do index.html (marcadores)
@@ -82,27 +82,27 @@ ATENCAO: o index.html tem linhas enormes (uma tela inteira em 1 linha). Sempre u
 - 5153: v63: lixeira (30 dias) e backup
 - 5242: v61: Ver minhas modificações (celular)
 - 5274: Dashboard
-- 5374: v63.157: busca rapida (Ctrl+K, so PC): digita o nome de uma tela, pagina ou produto e pula
-- 5386: v63.157: carregamento honesto: o botao diz o que ainda esta buscando; depois, passando o m
-- 5438: Vendas por horário (v63.55): bloco com período e produto próprios
-- 5472: v63.146: VENDAS (quem comprou, quem gerou Pix e nao pagou, reembolsos). So le a Cakto
-- 5813: v63.53: Campanhas (status real, metricas escolhidas, desfazer)
-- 5925: v63.57: desativadas hoje, seleção em lote, escudo
-- 6078: v63.62: codigo de rastreio das campanhas (copiar e colar nos anuncios)
-- 6107: v63.65: Verificar UTM — quais campanhas estao com o codigo colado certo nos anuncios
-- 6280: v63.50: tela Campanhas, v63.49: dashboard novo + mapa de calor + rastreamento de vendas (U
-- 6371: Ponte com o Claude (plano Pro, sem chave de API)
-- 6391: Página inteira: copiar o código e aplicar trocas (v55)
-- 6403: v63.14: Criar Upsell / Downsell (só gera e copia o prompt)
-- 6492: Funis
-- 6545: v63.8: Produtos (pastas de páginas por produto; só organização)
-- 6560: v63.33: trocar de página do mesmo produto sem sair do editor
-- 6570: v63.73: Copiar funil (páginas do produto num código só, para mandar ao Claude como referên
-- 6590: v63.73: Fixar, Duplicar e arrastar (Produtos e Páginas)
-- 6633: v63.30: Criar funil (cola o código do Claude → produto + páginas + funil ligado)
-- 7141: v63.152: Guarda. Confere sozinha (so le) se as paginas no ar e os links dos anuncios conti
-- 7226: v63.95: Meus elementos, modelos e referências do Nexo (biblioteca global, vale para todos 
+- 5378: v63.157: busca rapida (Ctrl+K, so PC): digita o nome de uma tela, pagina ou produto e pula
+- 5390: v63.157: carregamento honesto: o botao diz o que ainda esta buscando; depois, passando o m
+- 5442: Vendas por horário (v63.55): bloco com período e produto próprios
+- 5476: v63.146: VENDAS (quem comprou, quem gerou Pix e nao pagou, reembolsos). So le a Cakto
+- 5817: v63.53: Campanhas (status real, metricas escolhidas, desfazer)
+- 5929: v63.57: desativadas hoje, seleção em lote, escudo
+- 6082: v63.62: codigo de rastreio das campanhas (copiar e colar nos anuncios)
+- 6111: v63.65: Verificar UTM — quais campanhas estao com o codigo colado certo nos anuncios
+- 6284: v63.50: tela Campanhas, v63.49: dashboard novo + mapa de calor + rastreamento de vendas (U
+- 6375: Ponte com o Claude (plano Pro, sem chave de API)
+- 6395: Página inteira: copiar o código e aplicar trocas (v55)
+- 6407: v63.14: Criar Upsell / Downsell (só gera e copia o prompt)
+- 6496: Funis
+- 6549: v63.8: Produtos (pastas de páginas por produto; só organização)
+- 6564: v63.33: trocar de página do mesmo produto sem sair do editor
+- 6574: v63.73: Copiar funil (páginas do produto num código só, para mandar ao Claude como referên
+- 6594: v63.73: Fixar, Duplicar e arrastar (Produtos e Páginas)
+- 6637: v63.30: Criar funil (cola o código do Claude → produto + páginas + funil ligado)
+- 7145: v63.152: Guarda. Confere sozinha (so le) se as paginas no ar e os links dos anuncios conti
+- 7230: v63.95: Meus elementos, modelos e referências do Nexo (biblioteca global, vale para todos 
 
 ## Linhas gigantes (mais de 6000 caracteres)
 
-114 (6k), 1277 (7k), 1283 (11k), 5954 (121k)
+114 (6k), 1277 (7k), 1283 (11k), 5958 (121k)

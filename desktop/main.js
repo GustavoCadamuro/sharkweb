@@ -458,16 +458,33 @@ function ckMsg(e){const m=String((e&&e.message)||e)+(e&&e.status?' · erro '+e.s
 /* v63.121: faturamento = o que a Cakto paga ao produtor (liquido: comissao). Pix nao pago nao entra; reembolso pedido sai */
 /* v63.136: a regra de ler os pedidos da Cakto mora no trkx.js (a mesma do celular e do Apex) */
 const SLX0=require('./trkx.js'),ckMap=SLX0.ckMap;
-async function ckOrders(id,sec,from){const tok=await ckToken(id,sec),H={Authorization:'Bearer '+tok};return SLX0.ckOrdersWith(u=>ckGet(u,H),CKU(),from,5)}
+/* ===== v63.164: vendas em dolar entram convertidas em real, pela cotacao de agora =====
+   A Cakto nao informa a cotacao nem o valor em real do pedido, entao a cotacao vem de fora (dolar comercial, compra): 3 fontes em fila; vale 30 min;
+   a ultima que deu certo fica guardada em dolar.json (ate 10 dias) para quando as fontes nao responderem. Sem cotacao nenhuma, as vendas em dolar ficam de fora e a tela avisa (nunca chuta um valor). */
+const USDF=()=>path.join(app.getPath('userData'),'dolar.json');let usdC=null,usdP=null,usdBad=0;
+const usdOk=v=>{v=+v;return v>2.5&&v<20?Math.round(v*1e4)/1e4:0};
+async function usdGet(url,pick){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),7000);try{const r=await fetch(url,{signal:ac.signal,headers:{accept:'application/json'}});if(!r.ok)return 0;return usdOk(pick(await r.json()))}catch(e){return 0}finally{clearTimeout(t)}}
+async function usdRate(){
+if(usdC&&!usdC.old&&Date.now()-usdC.at<18e5)return usdC;if(usdP)return usdP;
+usdP=(async()=>{const T=process.env.SL_FX,md=d=>String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'-'+d.getFullYear(),now=new Date();
+const S=T?[[T,j=>j&&j.USDBRL&&j.USDBRL.bid,'teste']]:[['https://economia.awesomeapi.com.br/json/last/USD-BRL',j=>j&&j.USDBRL&&j.USDBRL.bid,'AwesomeAPI'],
+["https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@a,dataFinalCotacao=@b)?@a='"+md(new Date(now-8*864e5))+"'&@b='"+md(now)+"'&$top=1&$orderby=dataHoraCotacao%20desc&$format=json&$select=cotacaoCompra,dataHoraCotacao",j=>j&&j.value&&j.value[0]&&j.value[0].cotacaoCompra,'Banco Central'],
+['https://open.er-api.com/v6/latest/USD',j=>j&&j.rates&&j.rates.BRL,'ExchangeRate-API']];
+if(T||Date.now()-usdBad>12e4){for(const[u,pk,n]of S){const v=await usdGet(u,pk);if(v){usdC={r:v,at:Date.now(),src:n};try{fs.writeFileSync(USDF(),JSON.stringify(usdC))}catch(e){}return usdC}}usdBad=Date.now()}
+if(!usdC){try{const j=JSON.parse(fs.readFileSync(USDF(),'utf8'));if(usdOk(j.r)&&Date.now()-(+j.at||0)<10*864e5)usdC={r:usdOk(j.r),at:+j.at,src:String(j.src||'')}}catch(e){}}
+return usdC?Object.assign({},usdC,{old:1}):null})();
+try{return await usdP}finally{usdP=null}}
+/* brl=1: so as vendas em real, como sempre foi (e o que o Apex usa; as regras dele nao mudaram) */
+async function ckOrders(id,sec,from,brl,R){const tok=await ckToken(id,sec),H={Authorization:'Bearer '+tok},opt=brl?null:{usd:usdRate};const L=await SLX0.ckOrdersWith(u=>ckGet(u,H),CKU(),from,5,opt);if(opt&&R)R.usd=opt.info||null;return L}
 async function mtRows(token,acct,from,to,ver){const id=String(acct).replace(/\D/g,''),q=new URLSearchParams({level:'campaign',fields:'campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks,account_currency',time_range:JSON.stringify({since:from,until:to}),time_increment:'1',limit:'500',access_token:token});let url=FBU()+'/'+(ver?ver+'/':'')+'act_'+id+'/insights?'+q,pages=0;const out=[];
 while(url&&pages++<100){const j=await jf(url);for(const r of j.data||[])out.push({date:r.date_start,cid:r.campaign_id,name:r.campaign_name,spend:+r.spend||0,imps:+r.impressions||0,clicks:+(r.inline_link_clicks||r.clicks)||0,cur:r.account_currency||'',acc:id});url=(j.paging&&j.paging.next)||null}return out}
 /* v63.146: aba Vendas (so leitura) */
 ipcMain.handle('vend',async(_,{ck,o})=>{try{const tok=await ckToken(String(ck.id||'').trim(),String(ck.sec||'').trim()),H={Authorization:'Bearer '+tok};return{ok:true,rows:await SLX0.ckSales(u=>ckGet(u,H),CKU(),o||{})}}catch(e){return{ok:false,error:ckMsg(e)}}});
-ipcMain.handle('dash',async(_,{ck,mt,tt,tb,gg,trk,from,to,lvl})=>{const R={ok:true,orders:null,ads:null,err:{}};R.rows=[];R.trk=null;R.ms={};const T0=Date.now();
+ipcMain.handle('dash',async(_,{ck,mt,tt,tb,gg,trk,from,to,lvl,brl})=>{const R={ok:true,orders:null,ads:null,err:{},usd:null};R.rows=[];R.trk=null;R.ms={};const T0=Date.now();
 /* v63.95: Cakto, Facebook, TikTok, Taboola, Google e rastreio buscam ao mesmo tempo (antes um esperava o outro terminar) */
 const sub=async(k,f)=>{try{return await f()}catch(e){R.err[k]=(e.status==401||e.status==403||e.status==400)?'Recusado ('+(e.message||e.status)+'). Confira os dados.':String(e.message||e);return null}};
 let fb=null;const ex={tt:null,tb:null,gg:null},jobs=[];
-if(ck&&ck.id&&ck.sec)jobs.push((async()=>{try{R.orders=await ckOrders(ck.id.trim(),ck.sec.trim(),from)}catch(e){R.err.ck=ckMsg(e)}R.ms.ck=Date.now()-T0})());
+if(ck&&ck.id&&ck.sec)jobs.push((async()=>{try{R.orders=await ckOrders(ck.id.trim(),ck.sec.trim(),from,brl,R)}catch(e){R.err.ck=ckMsg(e)}R.ms.ck=Date.now()-T0})());
 if(mt&&mt.tok&&mt.acct)jobs.push((async()=>{try{const L=await Promise.all(String(mt.acct).split(/[,;\s]+/).filter(Boolean).map(a=>SLX.metaRows(mt.tok.trim(),a,from,to,((mt.ver||'').trim()||'v25.0'),lvl||'c')));fb=[].concat(...L);for(const r of fb)r.plat='fb'}catch(e){fb=null;R.err.mt=/token|OAuth|session|expired/i.test(e.message||'')?'O token da Meta expirou ou é inválido. Gere outro. ('+e.message+')':String(e.message||e)}R.ms.fb=Date.now()-T0})());
 if(tt&&tt.tok&&tt.adv)jobs.push(sub('tt',()=>SLX.tiktokRows(tt,from,to)).then(x=>{ex.tt=x}));
 if(tb&&tb.id&&tb.sec&&tb.acct)jobs.push(sub('tb',()=>SLX.taboolaRows(tb,from,to)).then(x=>{ex.tb=x}));
