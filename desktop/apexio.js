@@ -48,6 +48,8 @@ function make(env, opt) {
   const check = async id => { const j = await jf(FB + '/' + ver + '/' + encodeURIComponent(id) + '?' + new URLSearchParams({ fields: 'status,effective_status,daily_budget', access_token: tok })); return { st: j.status, eff: j.effective_status, db: j.daily_budget ? (+j.daily_budget) / 100 : 0 } };
   async function utm() { const out = {}; for (const a of accts) Object.assign(out, await X.metaUtm(tok, a, ver)); return out }
   async function who(since) { const out = []; for (const a of accts) out.push(...await X.metaWho(tok, a, ver, since)); return out }
-  return { raw, set, copy, check, utm, who, X };
+  /* v63.161: com quanto a campanha foi criada e quem mudou o orcamento dela (so leitura) */
+  async function born(id, since) { const R = { ok: true, full: true, v0: 0, app: false, ev: [] }; for (const a of accts) { const r = await X.metaBorn(tok, a, ver, String(id), since); if (!r.full) R.full = false; if (r.v0 > 0) { R.v0 = r.v0; R.app = r.app } R.ev.push(...r.ev) } R.ev.sort((x, y) => x.t - y.t); return R }
+  return { raw, set, copy, check, utm, who, born, X };
 }
 module.exports = { make, jf, spDay, addDay };

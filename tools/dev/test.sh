@@ -2,7 +2,7 @@
 # Roda a bateria inteira e mostra SO o resumo e as falhas. Log completo em /tmp/slw/last.log.
 #   bash tools/dev/test.sh            -> tudo
 #   bash tools/dev/test.sh t166 t152  -> so esses testes do aplicativo (Electron)
-#   bash tools/dev/test.sh apex       -> motor do Apex + nuvem + interface do Apex + aprendizado
+#   bash tools/dev/test.sh apex       -> motor do Apex + nuvem + interface do Apex + aprendizado + inicial proprio (v63.161: lado a lado com o motor anterior, ~4 min)
 #   bash tools/dev/test.sh raiox      -> Raio-x dos Criativos (motor + tela) e Cerebro do Apex
 #   bash tools/dev/test.sh guarda     -> sincronizacao sem copia, regras do servidor (Apache) e Guarda (motor + nuvem)
 #   bash tools/dev/test.sh pw [nomes] -> testes do celular (Playwright)
@@ -15,7 +15,7 @@ sleep 1; : > $W/last.log; ok=0; bad=0
 rep(){ # nome, ok, fail, err  (+ linhas de falha)
   if [ "$3" != 0 ] || [ "${4:-0}" != 0 ]; then bad=$((bad+1)); echo "FALHOU $1 (ok=$2 falha=$3 erro=${4:-0})"; echo "$5" | head -4 | sed 's/^/    /'; else ok=$((ok+1)); fi; }
 runel(){ t=$1; [ "$t" = t166 ] && { runapx; return; }
-   tmo=${TMO:-150}; [ "$t" = t210 ] && tmo=420; [ "$t" = t211 ] && tmo=300; cd $W/spd; out=$(timeout $tmo xvfb-run -a -s "-screen 0 1600x1000x24" ../et/node_modules/.bin/electron --no-sandbox --disable-gpu $t.js 2>&1); rc=$?; echo "== $t" >> $W/last.log; echo "$out" >> $W/last.log
+   tmo=${TMO:-150}; [ "$t" = t210 ] && tmo=420; [ "$t" = t211 ] && tmo=300; [ "$t" = t214 ] && tmo=240; cd $W/spd; out=$(timeout $tmo xvfb-run -a -s "-screen 0 1600x1000x24" ../et/node_modules/.bin/electron --no-sandbox --disable-gpu $t.js 2>&1); rc=$?; echo "== $t" >> $W/last.log; echo "$out" >> $W/last.log
   nok=$(echo "$out"|grep -c '^OK'); ner=$(echo "$out"|grep -c '^ERR '); xl=""
   if [ $rc = 124 ]; then ner=$((ner+1)); xl="ERR  travou: passou de $tmo s sem terminar"; elif [ "$nok" = 0 ]; then ner=$((ner+1)); xl="ERR  nao conferiu nada (o teste morreu antes do primeiro OK)"; elif echo "$out" | grep -q "exited with signal"; then ner=$((ner+1)); xl="ERR  o aplicativo fechou sozinho no meio do teste ($(echo "$out" | grep -o "exited with signal [A-Z]*" | head -1))"; fi
   rep $t $nok $(echo "$out"|grep -c '^FAIL') $ner "$(echo "$out"|grep -E '^(FAIL|ERR )'; echo "$xl")"; }
@@ -27,12 +27,12 @@ runpw(){ t=$1; cd /tmp/v63fx; out=$(timeout 170 python3 $t.py 2>&1); rc=$?; echo
 runnd(){ t=$1; out=$(cd $R && timeout 900 node $D/tests/$t.js 2>&1); rc=$?; echo "== $t" >> $W/last.log; echo "$out" >> $W/last.log
   nok=$(echo "$out"|grep -c '^OK'); ner=0; xl=""; if [ $rc = 124 ]; then ner=1; xl="ERR  travou"; elif [ "$nok" = 0 ]; then ner=1; xl="ERR  nao conferiu nada: $(echo "$out"|tail -1|cut -c1-160)"; fi
   rep $t $nok $(echo "$out"|grep -c '^FAIL') $ner "$(echo "$out"|grep -E '^FAIL'; echo "$xl")"; }
-NDT="pix-engine sync61 rules152 hubpub guard-engine guard-cloud apx-sim apx-learn rx-engine"
+NDT="pix-engine sync61 rules152 hubpub guard-engine guard-cloud apx-sim apx-learn apx-own rx-engine"
 runapx(){ cd $W/apx; out=$(node t1.js 2>&1; bash t3.sh 2>&1; bash t5.sh 2>&1); echo "== apex" >> $W/last.log; echo "$out" >> $W/last.log
   rep apex $(echo "$out"|grep -c '^OK') $(echo "$out"|grep -c '^FAIL') $(echo "$out"|grep -c '^ERR ') "$(echo "$out"|grep -E '^(FAIL|ERR )')"; }
 runvp(){ out=$(node $D/tests/vpr-engine.js 2>&1); echo "== viper" >> $W/last.log; echo "$out" >> $W/last.log
   rep viper $(echo "$out"|grep -c '^OK') $(echo "$out"|grep -c '^FAIL') $(echo "$out"|grep -c '^ERR ') "$(echo "$out"|grep -E '^(FAIL|ERR )')"; }
-if [ "$1" = apex ]; then runapx; runnd apx-learn
+if [ "$1" = apex ]; then runapx; runnd apx-learn; runnd apx-own
 elif [ "$1" = raiox ]; then runnd rx-engine; runnd apx-learn; runel t211
 elif [ "$1" = viper ]; then runvp; shift; for t in "$@"; do runel $t; done
 elif [ "$1" = guarda ]; then for t in $NDT; do runnd $t; done; shift; for t in "$@"; do runel $t; done

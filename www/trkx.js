@@ -119,6 +119,29 @@
       }
       return out;
     }
+    /* v63.161: com quanto UMA campanha foi criada e quem mudou o orcamento dela depois (historico da conta, so leitura).
+       v0 = orcamento do evento "campanha criada" (0 se o Facebook nao mostrar); app = foi criada pelo token do Shark Lab (copia feita pelo app);
+       ev = mudancas de orcamento dela, da mais antiga para a mais nova; full = li o historico ate o fim */
+    async function metaBorn(tok, acct, ver, cid, since) {
+      const id = String(acct).replace(/\D/g, ''), G = FB + '/' + (ver ? ver + '/' : ''), T = 'access_token=' + encodeURIComponent(tok), ev = []; cid = String(cid);
+      const [me, app] = await Promise.all(['me', 'app'].map(k => jf(G + k + '?fields=id&' + T).then(j => String((j && j.id) || '')).catch(() => '')));
+      let url = G + 'act_' + id + '/activities?' + new URLSearchParams({ fields: 'actor_id,application_id,event_time,event_type,object_id,extra_data', since: String(Math.floor(since / 1000)), limit: '200', access_token: tok }), pages = 0, v0 = 0, mk = false;
+      const val = (x, k) => { x = x && x[k]; if (x && typeof x == 'object') x = x[k]; return num(x) / 100 };
+      while (url && pages++ < 15) {
+        const j = await jf(url);
+        for (const r of j.data || []) {
+          if (String(r.object_id || '') != cid) continue; const et = String(r.event_type || '');
+          let x = {}; try { x = JSON.parse(r.extra_data || '{}') || {} } catch (e) { }
+          const t = Date.parse(r.event_time) || (+r.event_time || 0) * 1000, own = !!((app && String(r.application_id || '') == app) || (me && String(r.actor_id || '') == me));
+          if (/^create_campaign/i.test(et)) { const q = val(x, 'new_value'); if (q > 0) v0 = q; mk = own; continue }
+          if (!/budget/i.test(et) || !t) continue;
+          ev.push({ id: cid, t, own, from: val(x, 'old_value'), to: val(x, 'new_value') });
+        }
+        url = (j.paging && j.paging.next) || null;
+      }
+      ev.sort((a, b) => a.t - b.t);
+      return { ok: true, full: !url, v0, app: mk, ev };
+    }
     /* anuncios ativos e o campo "Parametros de URL" (url_tags) de cada um, para conferir a UTM */
     async function metaUtm(tok, acct, ver) {
       const id = String(acct).replace(/\D/g, ''), out = {};
@@ -221,7 +244,7 @@
       const L = (await Promise.all(['MOBILE_FEED_STANDARD', 'INSTAGRAM_REELS', 'FACEBOOK_REELS_MOBILE'].map(one))).filter(Boolean);
       return all ? L : ((L.find(x => x.f == 'INSTAGRAM_REELS') || L[0] || {}).url || '');
     }
-    return { tiktokRows, metaWho, metaUtm, taboolaRows, googleRows, trkReport, metaRows, metaList, metaSet, metaCopy, metaReach, metaInfo, metaCrea, metaAccts, metaPrev, ordersMerge };
+    return { tiktokRows, metaWho, metaBorn, metaUtm, taboolaRows, googleRows, trkReport, metaRows, metaList, metaSet, metaCopy, metaReach, metaInfo, metaCrea, metaAccts, metaPrev, ordersMerge };
   }
   /* v63.136: UMA regra so para ler os pedidos da Cakto, igual no computador, no celular e no Apex (antes o celular tinha uma copia antiga e mostrava lucro, reembolso, pendentes e ticket diferentes) */
   const CK_PAIDLIKE = new Set(['paid', 'refund_requested', 'prechargeback', 'in_protest', 'med']);

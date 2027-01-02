@@ -378,6 +378,8 @@ if(k=='reach'){if(!/^\d{4}-\d\d-\d\d$/.test(from||'')||!/^\d{4}-\d\d-\d\d$/.test
 if(k=='info'){return{ok:true,map:await SLX.metaInfo(tok,ver,ids)}}
 if(k=='utm'){for(const a of String(mt.acct||'').split(/[,;\s]+/).filter(Boolean))Object.assign(out,await SLX.metaUtm(tok,a,ver));return{ok:true,map:out}}
 if(k=='who'){const l=[];for(const a of String(mt.acct||'').split(/[,;\s]+/).filter(Boolean))l.push(...await SLX.metaWho(tok,a,ver,+from||Date.now()-864e5));return{ok:true,list:l}}
+/* v63.161: com quanto a campanha foi criada e quem mudou o orcamento dela (so leitura) */
+if(k=='born'){const id=String((ids&&ids[0])||'');if(!/^\d{5,25}$/.test(id))return{ok:false,error:'id'};const R={ok:true,full:true,v0:0,app:false,ev:[]};for(const a of String(mt.acct||'').split(/[,;\s]+/).filter(Boolean)){const r=await SLX.metaBorn(tok,a,ver,id,+from||Date.now()-864e5);if(!r.full)R.full=false;if(r.v0>0){R.v0=r.v0;R.app=r.app}R.ev.push(...r.ev)}R.ev.sort((x,y)=>x.t-y.t);return R}
 /* v63.154: Raio-x dos Criativos (so leitura) */
 if(k=='crea'){if(!/^\d{4}-\d\d-\d\d$/.test(from||'')||!/^\d{4}-\d\d-\d\d$/.test(to||''))return{ok:false,error:'datas'};const L=[],er=[];let curve=true;for(const a of String(mt.acct||'').split(/[,;\s]+/).filter(Boolean)){try{const r=await SLX.metaCrea(tok,a,from,to,ver);L.push(...r.rows);if(!r.curve)curve=false}catch(e){er.push({acc:String(a).replace(/\D/g,''),error:String(e.message||e)})}}if(!L.length&&er.length)return{ok:false,error:er[0].error,auth:/token|OAuth|session|expired|\b190\b/i.test(er[0].error)};return{ok:true,list:L,curve,errs:er}}
 if(k=='accts')return{ok:true,list:await SLX.metaAccts(tok,ver)};
