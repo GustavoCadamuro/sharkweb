@@ -281,6 +281,50 @@ module.exports=function setup(ipcMain,H){
       ev(4,'Exportando…');const r=await ff(a,{reg,onTime:t=>ev(4+Math.min(1,t/(tot||1))*95,'Exportando…')});try{fs.rmSync(sf,{force:true})}catch{}
       if(process.env.SL_FFDBG&&!r.ok)try{fs.writeFileSync(process.env.SL_FFDBG,fc+'\n----\n'+(r.err||r.error||JSON.stringify(r)))}catch{}if(j.canceled)return fail('Parado.');if(!r.ok)return fail('Não consegui exportar. Confira se os arquivos ainda estão no mesmo lugar.');
       J.delete(id);ev(100,'Pronto');let saved='';if(dest=='downloads'){try{const dd=require('electron').app.getPath('downloads'),ext=path.extname(out),bn=path.basename(out,ext);let tgt=path.join(dd,bn+ext),n=2;while(fs.existsSync(tgt)&&n<200)tgt=path.join(dd,bn+' ('+(n++)+')'+ext);fs.copyFileSync(out,tgt);saved=tgt}catch{}}return{ok:true,id,name:path.basename(out),out,dur:tot,saved}}catch(x){try{J.delete(id)}catch{}return{ok:false,error:String(x&&x.message||x),canceled:j.canceled}}});
+  /* ---------- v63.162: FinCut · legenda automática (pedido dele: "legenda azul automática perfeita, tudo autônomo, para editar quando o Claude acabar").
+     Tudo no próprio computador, sem Claude: 1) ed:words ouve a fala do vídeo exportado, palavra por palavra (whisper); 2) a tela desenha cada estado da legenda;
+     3) ed:caps coloca as imagens por cima do vídeo, no tempo de cada palavra, e salva em Downloads. O vídeo original da linha do tempo nunca é alterado. ---------- */
+  const inJob=f=>typeof f=='string'&&path.resolve(f).indexOf(path.resolve(OUT())+path.sep)===0&&fs.existsSync(f);
+  const toDl=out=>{try{const dd=require('electron').app.getPath('downloads'),ext=path.extname(out),bn=path.basename(out,ext);let tgt=path.join(dd,bn+ext),n=2;while(fs.existsSync(tgt)&&n<200)tgt=path.join(dd,bn+' ('+(n++)+')'+ext);fs.copyFileSync(out,tgt);return tgt}catch{return''}};
+  ipcMain.handle('ed:words',async(e,{id,file})=>{try{
+    if(!inJob(file))return{ok:false,error:'Não achei o vídeo exportado.'};if(!ffOk())return{ok:false,error:'O programa de edição ainda não está instalado.'};if(!(H.vz&&H.vz.ready()))return{ok:false,need:'voz',error:'O reconhecimento de voz ainda não está instalado.'};
+    const wc=e.sender,ev=(pct,txt)=>send(wc,'av:evt',{k:'job',id:String(id||''),pct:Math.max(0,Math.min(100,Math.round(pct))),txt});
+    const pr=await probe(file);if(!pr||!pr.audio)return{ok:false,error:'O vídeo não tem som para legendar.'};
+    const tag='sl-cap-'+Date.now(),wav=path.join(H.vz.tmp(),tag+'.wav'),of=path.join(H.vz.tmp(),tag);
+    const r0=await ff(['-y','-i',file,'-vn','-ac','1','-ar','16000','-c:a','pcm_s16le',wav]);if(!r0.ok)return{ok:false,error:'Não consegui ler o som do vídeo.'};
+    ev(2,'Ouvindo a fala…');
+    const r=await H.vz.run(['-f',wav,'-oj','-of',of,'-ml','1','-sow','-np','-pp','--prompt','Professor, slides, aulas, apostilas, provas, robótica, informática, programação, biologia. Clique em Saiba mais.'],{timeout:1800000,onPct:p=>ev(Math.max(2,p),'Ouvindo a fala…')});
+    try{fs.rmSync(wav,{force:true})}catch{}
+    let words=[];try{const jj=JSON.parse(fs.readFileSync(of+'.json','utf8'));words=(jj.transcription||[]).map(x=>({t:H.vz.fixTerms(String(x.text||'').trim()),a:(x.offsets&&x.offsets.from||0)/1000,b:(x.offsets&&x.offsets.to||0)/1000})).filter(x=>x.t&&!/^[\[(].*[\])]$/.test(x.t))}catch{}
+    try{fs.rmSync(of+'.json',{force:true})}catch{}
+    if(!words.length)return{ok:false,error:r&&r.ok?'Não ouvi fala neste vídeo (pode ser só música).':(r&&r.error)||'Não consegui transcrever a fala.'};
+    return{ok:true,words,dur:pr.dur||0,w:pr.w||0,h:pr.h||0}}catch(x){return{ok:false,error:String(x&&x.message||x)}}});
+  ipcMain.handle('ed:caps',async(e,{id,file,caps,blank,top,dest,plain,cta})=>{
+    id=String(id||Date.now());const wc=e.sender,j={ps:[],canceled:0};J.set(id,j);const reg=p=>j.ps.push(p),ev=(pct,txt)=>send(wc,'av:evt',{k:'job',id,pct:Math.max(0,Math.min(100,Math.round(pct))),txt});
+    const fail=m=>{J.delete(id);return{ok:false,error:m,canceled:j.canceled}};
+    try{if(!inJob(file))return fail('Não achei o vídeo exportado.');
+      if(plain){J.delete(id);const sv=dest=='downloads'?toDl(file):'';return{ok:true,id,out:file,name:path.basename(file),saved:sv}}
+      if(!ffOk())return fail('O programa de edição ainda não está instalado.');
+      const jd=path.dirname(file),cd=path.join(jd,'caps');fs.rmSync(cd,{recursive:true,force:true});fs.mkdirSync(cd,{recursive:true});
+      const dec=d=>{const m=/^data:image\/png;base64,([A-Za-z0-9+\/=]+)$/.exec(String(d||''));return m?Buffer.from(m[1],'base64'):null};
+      const bb=dec(blank);if(!bb)return fail('Legenda inválida.');fs.writeFileSync(path.join(cd,'b.png'),bb);
+      let txt='ffconcat version 1.0\n',n=0,last='b.png',tot=0,real=0;
+      for(const c of (Array.isArray(caps)?caps:[]).slice(0,8000)){const d=+c.b-+c.a;if(!(d>0.001)||!isFinite(d))continue;let f='b.png';if(c.d){const b=dec(c.d);if(b){f='c'+(n++)+'.png';fs.writeFileSync(path.join(cd,f),b);real++}}txt+="file '"+f+"'\nduration "+d.toFixed(3)+'\n';last=f;tot+=d}
+      if(!real)return fail('Não há legenda para colocar.');txt+="file '"+last+"'\n";const lf=path.join(cd,'l.txt');fs.writeFileSync(lf,txt);
+      /* chamada animada (CTA): poucas imagens, repetidas na ordem da lista (entrada + setinha balançando) */
+      let lf2='',Y2=0;if(cta&&Array.isArray(cta.imgs)&&Array.isArray(cta.seq)&&cta.imgs.length&&cta.seq.length){const nm=[];cta.imgs.slice(0,400).forEach((d,i)=>{const b=dec(d);if(b){fs.writeFileSync(path.join(cd,'k'+i+'.png'),b);nm[i]='k'+i+'.png'}});
+        let t2='ffconcat version 1.0\n',l2='b.png',n2=0;for(const q of cta.seq.slice(0,20000)){const d=+q.b-+q.a;if(!(d>0.001)||!isFinite(d))continue;const f=q.i>=0&&nm[q.i]?nm[q.i]:'b.png';if(f!='b.png')n2++;t2+="file '"+f+"'\nduration "+d.toFixed(3)+'\n';l2=f}
+        if(n2){t2+="file '"+l2+"'\n";lf2=path.join(cd,'l2.txt');fs.writeFileSync(lf2,t2);Y2=Math.max(0,Math.round(+cta.top||0))}}
+      const pr=await probe(file),ext=path.extname(file),tmp=path.join(jd,'legenda-'+Date.now()+ext),Y=Math.max(0,Math.round(+top||0)),CRF=pr.h>=1440||pr.w>=2560?'20':'19';
+      ev(2,'Colocando a legenda…');
+      const r=await ff(['-y','-i',file,'-f','concat','-safe','0','-i',lf].concat(lf2?['-f','concat','-safe','0','-i',lf2]:[],['-filter_complex',lf2?'[1:v]format=rgba[c];[2:v]format=rgba[k];[0:v][k]overlay=0:'+Y2+':eof_action=pass:format=auto[v1];[v1][c]overlay=0:'+Y+':eof_action=pass:format=auto[v]':'[1:v]format=rgba[c];[0:v][c]overlay=0:'+Y+':eof_action=pass:format=auto[v]']).concat(['-map','[v]','-map','0:a?','-c:v','libx264','-preset','veryfast','-crf',CRF,'-pix_fmt','yuv420p','-c:a','copy','-movflags','+faststart',tmp]),{reg,onTime:t=>ev(2+Math.min(1,t/((pr.dur||tot)||1))*97,'Colocando a legenda…')});
+      try{fs.rmSync(cd,{recursive:true,force:true})}catch{}
+      if(process.env.SL_FFDBG&&!r.ok)try{fs.writeFileSync(process.env.SL_FFDBG,txt+'\n----\n'+(r.err||''))}catch{}
+      if(j.canceled){try{fs.rmSync(tmp,{force:true})}catch{}return fail('Parado.')}
+      if(!r.ok||!fs.existsSync(tmp)){try{fs.rmSync(tmp,{force:true})}catch{}return fail('Não consegui colocar a legenda no vídeo.')}
+      /* o vídeo com legenda fica com o nome que ele escolheu */
+      fs.rmSync(file,{force:true});fs.renameSync(tmp,file);J.delete(id);ev(100,'Pronto');
+      const saved=dest=='downloads'?toDl(file):'';return{ok:true,id,out:file,name:path.basename(file),saved,n:real}}catch(x){try{J.delete(id)}catch{}return{ok:false,error:String(x&&x.message||x),canceled:j.canceled}}});
   ipcMain.handle('usage:get',()=>USO.refresh());
   /* v63.124: copiar imagem da pagina para a area de transferencia (cola direto no ChatGPT) */
   ipcMain.handle('clip:img',async(_,{url,data})=>{try{const{clipboard,nativeImage,net}=require('electron');let buf,ct='';

@@ -14,7 +14,11 @@ with sync_playwright() as p:
     bA,cA,A=boot(p,412,860);bB,cB,B=boot(p,390,844)
     setup(A,'A')
     A.evaluate("""()=>{cfg.mt={tok:'META-TOK',acct:'act_1'};cfg.ck={id:'CK1',key:'abc'};cfg.cm={cols:['profit','roas'],clean:true,hs:true};cfg.dc={tax:3,cost:1,fees:1};sc()}""")
-    A.evaluate("SYNC.flush()");time.sleep(3)
+    A.evaluate("SYNC.flush()")
+    for k in range(30):  # ate 15 s: se uma sincronizacao ja estava em curso, o envio das configuracoes fica para a proxima rodada (era assim tambem na v63.161: falhava 2 em cada 6 vezes com a espera fixa de 3 s)
+        if 'META-TOK' in json.dumps(SET['d']):break
+        time.sleep(.5)
+        if k%4==3:A.evaluate("SYNC.flush()")
     ok('A (computador) publicou as configurações',len(json.dumps(SET['d']))>50 and 'META-TOK' in json.dumps(SET['d']))
     code=A.evaluate("SYNC.encode(cfg.sync)")
     B.expose_function('hubcall',lambda url,method,b64:hub(url,method,b64))

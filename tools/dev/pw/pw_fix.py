@@ -44,7 +44,7 @@ with sync_playwright() as p:
     # paginas
     pg.evaluate("go('list')");time.sleep(.8)
     x,y,w,h=center(pg,'#gr .card[data-id="pl2"] .pv')
-    touch(cdp,'touchStart',x,y);time.sleep(.6);touch(cdp,'touchEnd',x,y);time.sleep(.3)
+    touch(cdp,'touchStart',x,y);time.sleep(.6);touch(cdp,'touchEnd',x,y);time.sleep(.9)  # o toque logo depois de soltar o dedo (menos de ~0,5 s) e ignorado de proposito; com a maquina carregada 0,3 s nao bastava
     ok('páginas: segurar abre o menu',pg.evaluate("!!document.querySelector('#lmenu')"))
     pg.tap('#lmenu button:has-text("Fixar")');time.sleep(.9)
     ok('página fixada primeiro',pg.evaluate("document.querySelector('#gr .card').dataset.id")=='pl2',pg.evaluate("[...document.querySelectorAll('#gr .card')].map(c=>c.dataset.id).join(',')"))
