@@ -342,7 +342,25 @@ Regras:
   const e429 = e => e && e.status == 429;
   /* v63.136: a regra de ler os pedidos da Cakto e a MESMA do computador (trkx.js): antes o celular tinha uma copia antiga e mostrava lucro, reembolso, pendentes e ticket diferentes */
   const ckMap = o => window.SLX.ckMap(o);
-  async function ckOrders(id, sec, from) { const tok = await ckToken(id, sec), H = { Authorization: 'Bearer ' + tok }; return window.SLX.ckOrdersWith(u => ckGet(u, H), CKU, from, 4) }
+  /* v63.165: vendas em dolar entram convertidas em real pela cotacao de agora (igual ao PC, main.js usdRate): 3 fontes em fila, vale 30 min, a ultima boa fica guardada (ate 10 dias). Sem cotacao nenhuma as vendas em dolar ficam de fora e a tela avisa */
+  let usdC = null, usdP = null, usdBad = 0;
+  const usdOk = v => { v = +v; return v > 2.5 && v < 20 ? Math.round(v * 1e4) / 1e4 : 0 };
+  async function usdGet(url, pick) { try { const r = await Promise.race([nfetch(url, { headers: { accept: 'application/json' } }), new Promise((_, no) => setTimeout(() => no(new Error('demorou')), 7000))]); if (!r.ok) return 0; return usdOk(pick(JSON.parse(await r.text()))) } catch (e) { return 0 } }
+  async function usdRate() {
+    if (usdC && !usdC.old && Date.now() - usdC.at < 18e5) return usdC; if (usdP) return usdP;
+    usdP = (async () => {
+      const T = window.SL_FX, md = d => String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '-' + d.getFullYear(), now = new Date();
+      const S = T ? [[T, j => j && j.USDBRL && j.USDBRL.bid, 'teste']] : [['https://economia.awesomeapi.com.br/json/last/USD-BRL', j => j && j.USDBRL && j.USDBRL.bid, 'AwesomeAPI'],
+        ["https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@a,dataFinalCotacao=@b)?@a='" + md(new Date(now - 8 * 864e5)) + "'&@b='" + md(now) + "'&$top=1&$orderby=dataHoraCotacao%20desc&$format=json&$select=cotacaoCompra,dataHoraCotacao", j => j && j.value && j.value[0] && j.value[0].cotacaoCompra, 'Banco Central'],
+        ['https://open.er-api.com/v6/latest/USD', j => j && j.rates && j.rates.BRL, 'ExchangeRate-API']];
+      if (T || Date.now() - usdBad > 12e4) { for (const [u, pk, n] of S) { const v = await usdGet(u, pk); if (v) { usdC = { r: v, at: Date.now(), src: n }; try { await kvSet('usd', usdC) } catch (e) { } return usdC } } usdBad = Date.now() }
+      if (!usdC) { try { const j = await kvGet('usd'); if (j && usdOk(j.r) && Date.now() - (+j.at || 0) < 10 * 864e5) usdC = { r: usdOk(j.r), at: +j.at, src: String(j.src || '') } } catch (e) { } }
+      return usdC ? Object.assign({}, usdC, { old: 1 }) : null;
+    })();
+    try { return await usdP } finally { usdP = null }
+  }
+  /* brl=1: so as vendas em real (e o que o Apex usa; as regras dele nao mudaram) */
+  async function ckOrders(id, sec, from, brl, R) { const tok = await ckToken(id, sec), H = { Authorization: 'Bearer ' + tok }, opt = brl ? null : { usd: usdRate }; const L = await window.SLX.ckOrdersWith(u => ckGet(u, H), CKU, from, 4, opt); if (opt && R) R.usd = opt.info || null; return L }
   async function mtRows(token, acct, from, to, ver) {
     const id = String(acct).replace(/\D/g, ''), q = new URLSearchParams({ level: 'campaign', fields: 'campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks,account_currency', time_range: JSON.stringify({ since: from, until: to }), time_increment: '1', limit: '500', access_token: token }); let url = FBU + '/' + (ver ? ver + '/' : '') + 'act_' + id + '/insights?' + q, pages = 0; const out = [];
     while (url && pages++ < 100) { const j = await jf(url); for (const r of j.data || []) out.push({ date: r.date_start, cid: r.campaign_id, name: r.campaign_name, spend: +r.spend || 0, imps: +r.impressions || 0, clicks: +(r.inline_link_clicks || r.clicks) || 0, cur: r.account_currency || '', acc: id }); url = (j.paging && j.paging.next) || null } return out;
@@ -666,9 +684,9 @@ Regras:
     },
     /* v63.146: aba Vendas (so leitura) */
     vend: async ({ ck, o }) => { try { const tok = await ckToken(String(ck.id || '').trim(), String(ck.sec || '').trim()), H = { Authorization: 'Bearer ' + tok }; return { ok: true, rows: await window.SLX.ckSales(u => ckGet(u, H), CKU, o || {}) } } catch (e) { if (e && e.status == 401) ckTok = null; return { ok: false, error: e && (e.status == 401 || e.status == 403) ? 'A Cakto recusou a leitura dos pedidos. Confira a chave em Configurações.' : String((e && e.message) || e) } } },
-    dash: async ({ ck, mt, tt, tb, gg, trk, from, to, lvl }) => {
-      const R = { ok: true, orders: null, ads: null, err: {} };
-      const pCk = (async () => { if (ck && ck.id && ck.sec) { try { R.orders = await ckOrders(ck.id.trim(), ck.sec.trim(), from) } catch (e) { R.err.ck = e.status == 401 || e.status == 400 ? 'A Cakto recusou as credenciais (' + (e.message || e.status) + '). Confira o client_id e o client_secret.' : String(e.message || e) } } })();
+    dash: async ({ ck, mt, tt, tb, gg, trk, from, to, lvl, brl }) => {
+      const R = { ok: true, orders: null, ads: null, err: {}, usd: null };
+      const pCk = (async () => { if (ck && ck.id && ck.sec) { try { R.orders = await ckOrders(ck.id.trim(), ck.sec.trim(), from, brl, R) } catch (e) { R.err.ck = e.status == 401 || e.status == 400 ? 'A Cakto recusou as credenciais (' + (e.message || e.status) + '). Confira o client_id e o client_secret.' : String(e.message || e) } } })();
       const pMt = (async () => { if (mt && mt.tok && mt.acct) { try { R.ads = []; for (const a of String(mt.acct).split(/[,;\s]+/).filter(Boolean)) R.ads.push(...(await SLX(jf).metaRows(mt.tok.trim(), a, from, to, ((mt.ver || '').trim() || 'v25.0'), lvl || 'c'))) } catch (e) { R.ads = null; R.err.mt = /token|OAuth|session|expired/i.test(e.message || '') ? 'O token da Meta expirou ou é inválido. Gere outro. (' + e.message + ')' : String(e.message || e) } } })();
       await Promise.all([pCk, pMt]); /* v63.110: Cakto e Facebook ao mesmo tempo */
       R.trk = null; if (R.ads) for (const r of R.ads) r.plat = 'fb';
